@@ -198,6 +198,11 @@ fun RecordedFeatureRow.toCsvRow(): String {
   ).joinToString(",")
 }
 
+internal const val PRACTICE_EVENTS_HEADER = "timestamp_ms,scene,event,value"
+
+internal fun practiceEventCsvRow(timestampMs: Long, scene: String, event: String, value: Float): String =
+  "$timestampMs,$scene,$event,${String.format(Locale.US, "%.4f", value)}"
+
 class SessionRecorder(private val ctx: Context) {
 
   lateinit var sessionDir: File
@@ -207,6 +212,8 @@ class SessionRecorder(private val ctx: Context) {
   // A BufferedWriter, not a PrintWriter: PrintWriter swallows IOExceptions, which would hide a full
   // disk from the caller's failure handling and silently produce a truncated features.csv.
   private var featOut: BufferedWriter? = null
+  // Created on the first practice-scene event, so sessions without a scene get no empty file.
+  private var eventsOut: BufferedWriter? = null
 
   /**
    * Opens the session files. Throws if storage is unavailable; callers should treat that as "not
@@ -248,6 +255,20 @@ class SessionRecorder(private val ctx: Context) {
     out.flush()
   }
 
+  /** One row of practice_events.csv: what a Practice scene did, e.g. a stone dropped or lost. */
+  fun appendPracticeEvent(timestampMs: Long, scene: String, event: String, value: Float) {
+    val out = eventsOut ?: BufferedWriter(
+      OutputStreamWriter(FileOutputStream(File(sessionDir, PRACTICE_EVENTS_FILE)), Charsets.UTF_8)
+    ).also {
+      it.write(PRACTICE_EVENTS_HEADER)
+      it.newLine()
+      eventsOut = it
+    }
+    out.write(practiceEventCsvRow(timestampMs, scene, event, value))
+    out.newLine()
+    out.flush()
+  }
+
   fun stop() {
     try { rawOut?.flush() } catch (_: Throwable) {}
     try { rawOut?.close() } catch (_: Throwable) {}
@@ -255,9 +276,12 @@ class SessionRecorder(private val ctx: Context) {
     try { featOut?.flush() } catch (_: Throwable) {}
     try { featOut?.close() } catch (_: Throwable) {}
     featOut = null
+    try { eventsOut?.close() } catch (_: Throwable) {}
+    eventsOut = null
   }
 
   private companion object {
     const val META_FILE = "meta.txt"
+    const val PRACTICE_EVENTS_FILE = "practice_events.csv"
   }
 }

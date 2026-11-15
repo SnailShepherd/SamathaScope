@@ -2,7 +2,6 @@ package com.mordin.samathascope
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -105,12 +104,7 @@ internal fun sessionEndMetadata(endedAtWallMs: Long, durationMs: Long): Map<Stri
 
 fun appVersionName(context: Context): String {
   return try {
-    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
-    } else {
-      @Suppress("DEPRECATION")
-      context.packageManager.getPackageInfo(context.packageName, 0)
-    }
+    val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
     info.versionName ?: "unknown"
   } catch (_: Exception) {
     "unknown"

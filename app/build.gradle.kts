@@ -9,10 +9,10 @@ android {
 
   defaultConfig {
     applicationId = "com.mordin.samathascope"
-    minSdk = 26
+    minSdk = 33
     targetSdk = 36
-    versionCode = 10
-    versionName = "0.81"
+    versionCode = 11
+    versionName = "0.90"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

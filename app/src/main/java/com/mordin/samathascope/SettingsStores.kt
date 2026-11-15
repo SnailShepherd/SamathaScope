@@ -183,6 +183,7 @@ data class UserSettings(
   val visibleMetrics: Set<PlotType> = defaultVisibleMetrics(),
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val developerOptionsEnabled: Boolean = false,
+  val practiceScene: PracticeSceneKind = PracticeSceneKind.KASINA,
 )
 
 /** Persists [UserSettings]. Values that are out of range or unknown on load fall back to defaults. */
@@ -212,6 +213,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
       visibleMetrics = visible,
       themeMode = ThemeMode.fromStorage(store.getString(KEY_THEME, defaults.themeMode.storageValue)),
       developerOptionsEnabled = store.getBoolean(KEY_DEVELOPER_OPTIONS, defaults.developerOptionsEnabled),
+      practiceScene = PracticeSceneKind.fromStorage(store.getString(KEY_PRACTICE_SCENE, defaults.practiceScene.storageValue)),
     )
   }
 
@@ -227,6 +229,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putString(KEY_VISIBLE_METRICS, settings.visibleMetrics.joinToString(",") { it.name })
     store.putString(KEY_THEME, settings.themeMode.storageValue)
     store.putBoolean(KEY_DEVELOPER_OPTIONS, settings.developerOptionsEnabled)
+    store.putString(KEY_PRACTICE_SCENE, settings.practiceScene.storageValue)
     store.apply()
   }
 
@@ -246,6 +249,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_VISIBLE_METRICS = "visible_metrics"
     const val KEY_THEME = "theme_mode"
     const val KEY_DEVELOPER_OPTIONS = "developer_options_enabled"
+    const val KEY_PRACTICE_SCENE = "practice_scene"
   }
 }
 

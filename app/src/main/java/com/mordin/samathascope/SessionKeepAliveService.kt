@@ -10,11 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
-import androidx.annotation.RequiresApi
 
 /**
  * Keeps the process and CPU alive while a session runs, so turning the screen off during an
@@ -74,9 +72,6 @@ class SessionKeepAliveService : Service() {
    */
   private fun enterForeground(): Boolean {
     val notification = buildNotification()
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-      return tryStartForeground { startForeground(NOTIFICATION_ID, notification) }
-    }
     return foregroundServiceTypes().any { type ->
       tryStartForeground { startForeground(NOTIFICATION_ID, notification, type) }
     }
@@ -96,9 +91,8 @@ class SessionKeepAliveService : Service() {
    * The headset link is the main reason to stay alive; the audio feedback is the fallback, e.g. for
    * a debug-replay session without the Bluetooth permission that connectedDevice requires.
    */
-  @RequiresApi(Build.VERSION_CODES.Q)
   private fun foregroundServiceTypes(): List<Int> {
-    val hasBluetoothConnect = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+    val hasBluetoothConnect =
       checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
     return buildList {
       if (hasBluetoothConnect) add(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)

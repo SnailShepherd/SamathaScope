@@ -3,6 +3,7 @@
   <string name="app_title">SamathaScope v0.81</string>
 
   <string name="tab_dashboard">Dashboard</string>
+  <string name="tab_practice">Practice</string>
   <string name="tab_settings">Settings</string>
   <string name="tab_learn">Learn</string>
 
@@ -303,4 +304,14 @@
   <string name="developer_options_title">Developer</string>
   <string name="developer_options_enabled">Show developer options</string>
   <string name="developer_options_helper">Adds debug raw replay: capture 60 seconds of headset signal and loop it to test the app without wearing the headset.</string>
+
+  <!-- Practice tab -->
+  <string name="practice_scene_kasina">Flame</string>
+  <string name="practice_scene_tree">Tree</string>
+  <string name="practice_scene_tower">Tower</string>
+  <string name="practice_status_no_stream">Connect the headset on the Dashboard, then start a session here.</string>
+  <string name="practice_status_ready">Start a session to bring the scene to life. Practice sessions use the eyes-open baseline.</string>
+  <string name="practice_status_paused">Paused</string>
+  <string name="practice_status_calibrating">Calibrating: %1$ds. %2$s</string>
+  <string name="practice_status_running">%1$d:%2$02d</string>
 </resources>

@@ -1,6 +1,5 @@
 package com.mordin.samathascope
 
-import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -195,7 +194,7 @@ private fun HeadsetSection(
           }
         )
       )
-      if (!ui.btPermissionGranted && Build.VERSION.SDK_INT >= 31) {
+      if (!ui.btPermissionGranted) {
         OutlinedButton(onClick = onGrantPermissions) {
           Text(stringResource(R.string.grant_permissions))
         }

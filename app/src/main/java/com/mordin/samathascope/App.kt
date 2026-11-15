@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +29,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import com.mordin.samathascope.practice.PracticeTab
 
 // App root: tabs, permissions and app-level actions (sharing).
 
@@ -45,11 +45,7 @@ private fun MainScreen(vm: MainViewModel) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
 
-  val permissions = remember {
-    buildList {
-      if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
-    }.toTypedArray()
-  }
+  val permissions = remember { arrayOf(Manifest.permission.BLUETOOTH_CONNECT) }
 
   val shareFailedMessage = stringResource(R.string.share_failed)
   val shareChooserTitle = stringResource(R.string.share_chooser_title)
@@ -83,7 +79,7 @@ private fun MainScreen(vm: MainViewModel) {
     ActivityResultContracts.RequestPermission()
   ) { _ -> vm.startSession() }
   val startSession: () -> Unit = {
-    val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+    val needsNotificationPermission =
       ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
       PackageManager.PERMISSION_GRANTED
     if (needsNotificationPermission) {
@@ -92,6 +88,11 @@ private fun MainScreen(vm: MainViewModel) {
     } else {
       vm.startSession()
     }
+  }
+  // Practice scenes are watched with open eyes, so their sessions use the eyes-open baseline.
+  val startPracticeSession: () -> Unit = {
+    vm.setSessionMode(SessionMode.EYES_OPEN)
+    startSession()
   }
 
   Scaffold(
@@ -147,6 +148,18 @@ private fun MainScreen(vm: MainViewModel) {
           onSkipArtefactCalibration = vm::skipArtefactCalibration,
         )
 
+        AppTab.PRACTICE -> PracticeTab(
+          ui = ui,
+          neuroInput = vm.neuroInput,
+          generation = vm.practiceGeneration,
+          scenes = vm.practiceScenes,
+          onSelectScene = vm::setPracticeScene,
+          onStartSession = startPracticeSession,
+          onTogglePause = vm::togglePause,
+          onStopSession = vm::stopSession,
+          onSceneEvents = vm::recordPracticeEvents,
+        )
+
         AppTab.SETTINGS -> SettingsTab(
           ui = ui,
           onAudioEnabledChange = vm::setAudioEnabled,
@@ -176,6 +189,7 @@ private fun MainScreen(vm: MainViewModel) {
 private fun tabLabel(tab: AppTab): String {
   return when (tab) {
     AppTab.DASHBOARD -> stringResource(R.string.tab_dashboard)
+    AppTab.PRACTICE -> stringResource(R.string.tab_practice)
     AppTab.SETTINGS -> stringResource(R.string.tab_settings)
     AppTab.LEARN -> stringResource(R.string.tab_learn)
   }

@@ -8,11 +8,14 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
-import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.mordin.samathascope.practice.NeuroInput
+import com.mordin.samathascope.practice.NeuroSignalAdapter
+import com.mordin.samathascope.practice.PracticeSceneCache
+import com.mordin.samathascope.practice.SceneEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -72,6 +75,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       selectedMetricInfo = initialSettings.feedbackMetric,
       themeMode = initialSettings.themeMode,
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
+      practiceScene = initialSettings.practiceScene,
     )
   )
   val ui: StateFlow<UiState> = _ui
@@ -84,6 +88,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   // The raw preview changes ~16 times a second, so it has its own flow: only the raw plot recomposes.
   private val _rawPreview = MutableStateFlow(IntArray(0))
   val rawPreview: StateFlow<IntArray> = _rawPreview
+
+  // Practice scenes read the rescaled signal from its own flow (one value per scored window), so a
+  // scene never recomposes the rest of the UI. Null when no scored window exists yet.
+  private val _neuroInput = MutableStateFlow<NeuroInput?>(null)
+  val neuroInput: StateFlow<NeuroInput?> = _neuroInput
+  private val neuroAdapter = NeuroSignalAdapter()
+
+  /** Bumped when a session starts, so Practice scenes begin fresh (a new tower, a new tree). */
+  private val _practiceGeneration = MutableStateFlow(0)
+  val practiceGeneration: StateFlow<Int> = _practiceGeneration
+
+  /** The live Practice scenes; touched only from the main thread by the Practice tab. */
+  internal val practiceScenes = PracticeSceneCache()
 
   private val feedbackAudio = FeedbackAudio(ctx) { onAudioFocusLost() }
 
@@ -102,6 +119,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         visibleMetrics = state.visibleMetrics,
         themeMode = state.themeMode,
         developerOptionsEnabled = state.developerOptionsEnabled,
+        practiceScene = state.practiceScene,
       )
     )
   }
@@ -194,12 +212,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   private fun hasBluetoothConnectPermission(): Boolean {
-    if (Build.VERSION.SDK_INT < 31) return true
     return ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
   }
 
   fun onPermissionsResult(result: Map<String, Boolean>) {
-    val ok = Build.VERSION.SDK_INT < 31 || result[Manifest.permission.BLUETOOTH_CONNECT] == true
+    val ok = result[Manifest.permission.BLUETOOTH_CONNECT] == true
     _ui.update { it.copy(btPermissionGranted = ok) }
     if (ok) refreshBondedDevices()
   }
@@ -210,7 +227,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update { it.copy(connectionError = ctx.getString(R.string.bt_error_unavailable)) }
       return
     }
-    if (!_ui.value.btPermissionGranted && Build.VERSION.SDK_INT >= 31) return
+    if (!_ui.value.btPermissionGranted) return
     // A refresh is the user's way to retry, so it replaces any earlier message.
     val offMessage = if (adapter.isEnabled) null else ctx.getString(R.string.bt_error_off)
     _ui.update { it.copy(connectionError = offMessage) }
@@ -249,6 +266,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     if (_ui.value.sessionRunning) return
     _ui.update { it.copy(sessionMode = mode) }
     sessionModeStore.save(mode)
+  }
+
+  fun setPracticeScene(kind: PracticeSceneKind) {
+    _ui.update { it.copy(practiceScene = kind) }
+    persistUserSettings()
+  }
+
+  /** Writes what the current Practice scene reported to practice_events.csv, if recording. */
+  fun recordPracticeEvents(kind: PracticeSceneKind, events: List<SceneEvent>) = synchronized(lock) {
+    val atWallMs = System.currentTimeMillis()
+    writeRecorderSafely { recorder ->
+      events.forEach { recorder.appendPracticeEvent(atWallMs, kind.storageValue, it.name, it.value) }
+    }
   }
 
   fun selectTab(tab: AppTab) {
@@ -376,6 +406,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       metricHistory.reset()
       resetRawCalibrationStats()
       outputSmoother.reset()
+      neuroAdapter.reset()
+      _neuroInput.value = null
       calibration.resetArtefactCapture()
       sessionBaseline = null
 
@@ -454,6 +486,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // Reached only when the session actually started (the guard above returns from startSession).
     SessionKeepAliveService.start(ctx)
+    _practiceGeneration.update { it + 1 }
 
     sessionJob?.cancel()
     sessionJob = viewModelScope.launch(Dispatchers.Default) {
@@ -519,6 +552,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update { it.copy(recordedSessionAvailable = true) }
     }
     recorder = null
+    _neuroInput.value = null
     calibration.resetArtefactCapture()
     eyesClosedCuePlayed = false
     artefactPromptIndex = 0
@@ -1071,6 +1105,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     metricHistory.add(smoothed.metricHistorySample(_ui.value.meditation, _ui.value.attention))
 
     val feedback = smoothed.feedbackValue(_ui.value.feedbackMetric)
+    _neuroInput.value = neuroAdapter.update(
+      rawMetric = feedback,
+      contaminated = output.quality.isContaminated,
+      state = smoothed.displayedState,
+      drowsy = smoothed.displayedDrowsyScore,
+      atMs = now,
+    )
     val audible = shouldNoiseAudioBeAudible()
     if (audible) {
       ensureSessionAudioEngine()

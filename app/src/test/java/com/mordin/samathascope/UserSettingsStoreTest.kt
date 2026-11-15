@@ -20,6 +20,7 @@ class UserSettingsStoreTest {
       visibleMetrics = linkedSetOf(PlotType.CONTROL, PlotType.MEDITATION_PROXY),
       themeMode = ThemeMode.DARK,
       developerOptionsEnabled = true,
+      practiceScene = PracticeSceneKind.TOWER,
     )
 
     UserSettingsStore(memory).save(settings)

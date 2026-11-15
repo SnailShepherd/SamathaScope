@@ -17,8 +17,20 @@ enum class PlotType {
 
 enum class AppTab {
   DASHBOARD,
+  PRACTICE,
   SETTINGS,
   LEARN,
+}
+
+/** The visual scenes on the Practice tab. */
+enum class PracticeSceneKind(val storageValue: String) {
+  KASINA("kasina"),
+  TREE("tree"),
+  TOWER("tower");
+
+  companion object {
+    fun fromStorage(value: String?): PracticeSceneKind = entries.firstOrNull { it.storageValue == value } ?: KASINA
+  }
 }
 
 enum class EegStreamStatus {
@@ -184,6 +196,7 @@ data class UiState(
   val recordedSessionAvailable: Boolean = false,
 
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
+  val practiceScene: PracticeSceneKind = PracticeSceneKind.KASINA,
   /** Shows the debug raw replay controls. */
   val developerOptionsEnabled: Boolean = false,
 )
