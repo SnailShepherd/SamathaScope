@@ -205,12 +205,33 @@ Plots:
 - the metric explorer uses a `0-100` scale with stable per-metric colours
 - paused or stopped plots can be dragged back through history
 
-Audio (`FeedbackAudio.kt`, `NoiseAudioEngine.kt`):
+Audio (`FeedbackAudio.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `SoundscapeEngine.kt`):
 
+- the feedback sound is *Noise* or *Soundscape*; both run on one streaming engine (`PcmStreamEngine`) that owns mute, fade-in and fade-out, and changing the sound mid-session cross-fades
 - noise level in dB: `gMinDb + mapped^gamma * (gMaxDb - gMinDb)`, where `mapped = 1 - feedback` (better is quieter) or `feedback` with *Invert reward*
 - the engine is created for the session and muted during calibration, artefact capture and pauses
 - it holds audio focus; if another app takes it (a call, a video), the session pauses
 - stop, disconnect, audio-off and app shutdown fade the noise out over `0.6 s`
+
+- soundscape: the feedback value, eased over `3 s`, sets
+  - rain level `0.025 + 0.30 * (1 - v)^1.3` and droplet grains `3 + 45 * (1 - v)` per second
+  - drone detuning of the fifth and octave `0.012 * (1 - v)` (audible beating when restless, a pure fifth when settled)
+  - bells: only after `v >= 0.65` for `8 s`, at least `12 s` apart, with a chance of `0.04 + 0.12 * (v - 0.65) / 0.35` per second
+  - overall volume is the *Soundscape volume* (`gMaxDb`); the value changes the timbre, not the loudness
+
+## Practice scenes (`practice/`)
+
+Scenes don't read the raw metric. `NeuroSignalAdapter` (`NeuroSignal.kt`) turns the feedback value of each scored window into a scene input:
+
+- **rescaling:** the value is the metric's mid-rank percentile among the last `180` clean windows, blended from the raw value over the first `30` windows. A typical window for this person today therefore maps near `0.5`, whatever the absolute level of the metric.
+- **hysteresis:** changes smaller than `0.03` are ignored.
+- **holding:** a contaminated window keeps the last clean value (quality `HELD`, shown as mist); after `10 s` of contamination the quality becomes `LOST`. Before the first clean window, during calibration and outside a session it is `LOST`.
+- **trend:** least-squares slope over the last `10` values, scaled to the change across that window, clamped to `-1..1`.
+- **interpolation:** `NeuroInterpolator` ramps between window values over `1 s` so scenes animate at frame rate.
+
+Scenes step on a fixed timestep (`FixedStepClock`, at most `8` steps per frame). Sessions started from the Practice tab use the eyes-open baseline.
+
+Tower physics (`tower/`): dyn4j 5.0.2 in SI units with `g = 9.81 m/s^2`, granite density, friction `0.65`, restitution `0.08`, no linear damping, angular damping `0.02`, a `1/120 s` step with `20` velocity and `10` position iterations, continuous collision detection and sleeping. The signal only sets initial conditions (crane sway amplitude `0.06-0.75 m` and frequency `0.07-0.22 Hz`, stone flatness); a released stone keeps the crane's velocity. Stones are lowered to `0.12 m` above the top before release. Settled stones asleep for `2 s` and more than `1.2 m` below the top are frozen; at most `25` stay dynamic. Unit tests check the engine against free-fall time, the friction angle, rebound height and resting drift.
 
 Sessions keep running with the screen off through a foreground service with an ongoing notification and a partial wake lock (`SessionKeepAliveService.kt`).
 
@@ -218,6 +239,7 @@ Recording (`SessionRecorder.kt`, `SessionExport.kt`):
 
 - `raw.raw16le`: every sample, lost ones as the held value
 - `features.csv`: per window, wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, drowsiness terms, raw and smoothed probabilities, raw and displayed labels, feedback source and value
+- `practice_events.csv`: Practice scene events (`timestamp_ms,scene,event,value`), only when a scene ran
 - `meta.txt`: app version, start time, window length, eyes mode, notch, feedback source; the baseline (median and MAD per feature, or `none_provisional`) when calibration ends; end time and duration
 - *Share last session* zips the newest session folder for Android's share sheet
 

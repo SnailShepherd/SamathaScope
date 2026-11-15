@@ -1,8 +1,8 @@
 # SamathaScope
 
-SamathaScope is an Android neurofeedback app for the NeuroSky MindWave Mobile 2 headset. It reads the raw single-channel frontal EEG over Bluetooth, builds a personal baseline, and classifies each second of signal with a frontal-state model that rewards relaxed alertness (settled, awake attention) and treats drowsiness separately. Feedback is delivered as calm background noise whose volume follows the metric you choose.
+SamathaScope is an Android neurofeedback app for the NeuroSky MindWave Mobile 2 headset. It reads the raw single-channel frontal EEG over Bluetooth, builds a personal baseline, and classifies each second of signal with a frontal-state model that rewards relaxed alertness (settled, awake attention) and treats drowsiness separately. Feedback is delivered as calm background noise whose volume follows the metric you choose, as an eyes-closed generative soundscape, or as a visual practice scene.
 
-Current version: `0.81` (`versionCode 10`)
+Current version: `0.90` (`versionCode 11`)
 
 ## Features
 
@@ -43,7 +43,20 @@ Current version: `0.81` (`versionCode 10`)
   - The same applies if the timer runs out with too little data in that half (for example after a stream stall): calibration still ends on time.
 - **Optional artefact calibration:** a short guided capture of eye movements, jaw clench and frown. It personalises the blink and muscle (EMG) thresholds and doesn't touch the clean baseline.
 
+### Practice tab
+Visual scenes for eyes-open practice. Sessions started here use the eyes-open baseline, and the screen stays on while one runs. Each scene receives your feedback metric rescaled to your own recent range, so "typical for you today" sits in the middle. While the signal is contaminated the scene keeps the last clean value and a veil of mist drifts over it; nothing is punished for a blink.
+
+- **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha. Calm makes it burn still and bright, restlessness makes it flicker, drowsiness greys it.
+- **Tree:** an ink-wash tree that the view drifts into forever at a constant pace. Calm makes the branches orderly, still and full of blossom; restlessness adds irregularity and wind.
+- **Tower:** a hands-free stone tower with real rigid-body physics. A crane sways above the tower and lowers a stone every 10 seconds. Calm narrows the sway and chooses flatter stones; the signal never pushes a stone. Stones that fall off are counted; a collapse costs height but the tower goes on.
+
 ### Audio feedback
+Choose the **feedback sound** in Settings:
+
+- **Noise:** continuous noise in white, pink, brown or blue.
+- **Soundscape** (for eyes-closed practice): as you settle, the rain thins to a drizzle, a drone resolves to a pure fifth, and after a while of steady calm, soft bells ring. Fully synthesised, never repeating.
+
+Noise options:
 - Continuous noise in white, pink, brown or blue.
 - By default, better feedback makes it quieter. "Invert reward" makes better feedback louder instead.
 - Adjustable sensitivity curve (gamma) and minimum/maximum noise level in dB.
@@ -141,6 +154,7 @@ When recording is on, each session is written to:
   - artefact terms and drowsiness evidence terms
   - classifier probabilities and state
   - the selected feedback source and its value
+- `practice_events.csv`: what a Practice scene did (`timestamp_ms,scene,event,value`), e.g. `stone_dropped`, `stone_lost`, `height`, `tree_rebase`; only written when a scene ran
 - `meta.txt`: `key=value` lines: sample rate and format, app version, start time, window length, eyes mode, notch, feedback source, then the baseline (median and MAD per feature, or `none_provisional`) when calibration ends, and the end time and duration when the session stops
 
 ## Building
@@ -151,7 +165,8 @@ When recording is on, each session is written to:
 | Gradle | 9.9.1 (wrapper included) |
 | Kotlin | 2.4.21 |
 | Compose BOM | 2026.09.00 |
-| compileSdk / targetSdk / minSdk | 37 / 36 / 26 |
+| compileSdk / targetSdk / minSdk | 37 / 36 / 33 (Android 13, for AGSL shaders) |
+| dyn4j | 5.0.2 (2D physics for the stone tower) |
 | Java target | 17 |
 
 Versions are kept in [`gradle/libs.versions.toml`](gradle/libs.versions.toml). You need JDK 17 or newer; Android Studio's bundled JBR works.
@@ -176,9 +191,9 @@ The last command runs the instrumented tests on a connected device, including a 
 
 | Permission | Why |
 |---|---|
-| `BLUETOOTH_CONNECT` (Android 12+), `BLUETOOTH` / `BLUETOOTH_ADMIN` (Android 11 and lower) | Connect to the paired headset. No scanning: only already-paired devices are used. |
+| `BLUETOOTH_CONNECT` | Connect to the paired headset. No scanning: only already-paired devices are used. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` | Keep a running session alive with the screen off. |
-| `POST_NOTIFICATIONS` (Android 13+) | Show the "Session running" notification; asked for at the first session start. |
+| `POST_NOTIFICATIONS` | Show the "Session running" notification; asked for at the first session start. |
 
 Recordings stay in the app's own storage; nothing leaves the phone unless you use **Share last session**.
 
@@ -192,12 +207,18 @@ Recordings stay in the app's own storage; nothing leaves the phone unless you us
   - `MainViewModel.kt`: session lifecycle, signal routing and state
   - `OutputSmoothing.kt`: smoothing and the displayed state label
   - `WindowScore.kt`: per-window session stats, plot history, feedback value and recorded row
-  - `FeedbackAudio.kt`, `FeedbackAudioFocus.kt`, `NoiseAudioEngine.kt`, `BellSoundPlayer.kt`: audio feedback
+  - `FeedbackAudio.kt`, `FeedbackAudioFocus.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `SoundscapeEngine.kt`, `BellSoundPlayer.kt`: audio feedback
   - `SessionRecorder.kt`, `SessionExport.kt`: recording, metadata and sharing
   - `DebugRawLoopStore.kt`, `DebugRawLoopCapture.kt`: debug replay
   - `SessionKeepAliveService.kt`: keeps a session running with the screen off
   - `SettingsStores.kt`: saved settings
   - `MetricGlossary.kt`: metric explanations (text in `res/values/strings.xml`)
+  - `practice/`: the Practice tab
+    - `NeuroSignal.kt`: rescaling, holding and interpolating the signal for scenes
+    - `PracticeScene.kt`, `PracticeScenes.kt`, `PracticeTab.kt`: scene host, frame loop and tab
+    - `kasina/`: AGSL candle flame
+    - `tree/`: endlessly zooming fractal tree (`FractalTree.kt` is the pure model)
+    - `tower/`: stone tower (`StackPhysics.kt` interface and stone generator, `Dyn4jStackPhysics.kt`, `TowerGame.kt`, `TowerScene.kt`)
   - `App.kt`, `DashboardTab.kt`, `SettingsTab.kt`, `LearnTab.kt`, `Plots.kt`, `UiComponents.kt`: Compose UI
 - `gradle/libs.versions.toml`: dependency and plugin versions
 - `docs/`: methodology, Theravada context, and design notes
