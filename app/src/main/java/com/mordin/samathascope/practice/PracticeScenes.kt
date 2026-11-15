@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.practice.kasina.KasinaScene
+import com.mordin.samathascope.practice.tree.TreeScene
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -27,7 +28,7 @@ internal class PracticeSceneCache {
 
 internal fun createPracticeScene(kind: PracticeSceneKind, seed: Long): PracticeScene = when (kind) {
   PracticeSceneKind.KASINA -> KasinaScene()
-  PracticeSceneKind.TREE,
+  PracticeSceneKind.TREE -> TreeScene(seed)
   PracticeSceneKind.TOWER -> PlaceholderScene()
 }
 
