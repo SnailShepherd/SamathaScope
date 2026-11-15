@@ -57,6 +57,11 @@ internal class KasinaScene : PracticeScene {
   private var flame = 0f
   /** 0..1: smoke and guttering while the signal is held (contaminated). */
   private var smoke = 0f
+  private var background = DARK_BACKGROUND
+
+  override fun applyTheme(dark: Boolean) {
+    background = if (dark) DARK_BACKGROUND else LIGHT_BACKGROUND
+  }
 
   override fun step(dt: Float, input: NeuroInput) {
     // Wrapped so the shader's noise inputs stay small; the jump every hour is lost in the flicker.
@@ -79,6 +84,8 @@ internal class KasinaScene : PracticeScene {
     shader.setFloatUniform("steadiness", steadiness)
     shader.setFloatUniform("brightness", brightness)
     shader.setFloatUniform("desaturation", desaturation)
+    shader.setFloatUniform("background", background[0], background[1], background[2])
+    shader.setFloatUniform("backgroundEdge", background[3], background[4], background[5])
     drawRect(brush = ShaderBrush(shader))
   }
 
@@ -87,6 +94,9 @@ internal class KasinaScene : PracticeScene {
     const val TIME_WRAP_SEC = 3_600f
     const val IGNITE_SEC = 2.5f
     const val SMOKE_EASE_SEC = 1.2f
+    /** Centre then edge colour, RGB 0..1. Deep teal in the dark theme, muted teal in the light. */
+    val DARK_BACKGROUND = floatArrayOf(0.085f, 0.235f, 0.255f, 0.035f, 0.125f, 0.140f)
+    val LIGHT_BACKGROUND = floatArrayOf(0.40f, 0.56f, 0.55f, 0.31f, 0.46f, 0.45f)
   }
 }
 
@@ -102,6 +112,8 @@ uniform float brightness;
 uniform float desaturation;
 uniform float flame;
 uniform float smoke;
+uniform float3 background;
+uniform float3 backgroundEdge;
 
 float hash(float2 p) {
   p = fract(p * 0.3183099 + float2(0.71, 0.113));
@@ -161,7 +173,9 @@ half4 main(float2 fragCoord) {
   float glowDist = length(float2(uv.x, uv.y - height * 0.35));
   float glow = exp(-glowDist * 7.0) * (0.25 + 0.35 * brightness) * lit;
 
-  float3 col = float3(0.015, 0.016, 0.022);
+  // Teal backdrop with a soft vignette, so the screen neither glares nor reads as a black hole.
+  float2 centred = (fragCoord - resolution * 0.5) / max(resolution.x, resolution.y);
+  float3 col = mix(background, backgroundEdge, smoothstep(0.1, 0.75, length(centred) * 1.4));
   // The candle: a soft wax column under the flame, lit by its glow.
   float candle = (1.0 - smoothstep(0.045, 0.05, abs(uv.x))) * step(uv.y, -0.025) * step(-0.62, uv.y);
   col = mix(col, float3(0.85, 0.80, 0.70) * (0.12 + 0.9 * glow), candle);

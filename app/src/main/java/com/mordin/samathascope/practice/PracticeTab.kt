@@ -60,7 +60,7 @@ internal fun PracticeTab(
   onSkipCalibration: () -> Unit,
   onStartArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
-  onBlossomThresholdChange: (Float) -> Unit,
+  onBlossomSpeedChange: (BlossomSpeed) -> Unit,
   onSceneEvents: (PracticeSceneKind, List<SceneEvent>) -> Unit,
 ) {
   val generationValue by generation.collectAsStateWithLifecycle()
@@ -94,8 +94,8 @@ internal fun PracticeTab(
 
     if (kind.isScene) {
       val scene = remember(kind, generationValue) { scenes.get(kind, generationValue) }
-      LaunchedEffect(scene, ui.blossomThreshold) {
-        scene.applyTuning(PracticeTuning(blossomThreshold = ui.blossomThreshold))
+      LaunchedEffect(scene, ui.blossomSpeed) {
+        scene.applyTuning(PracticeTuning(blossomSpeed = ui.blossomSpeed))
       }
       Box(
         modifier = Modifier
@@ -127,8 +127,8 @@ internal fun PracticeTab(
       }
     } else {
       PracticeGuide(
-        blossomThreshold = ui.blossomThreshold,
-        onBlossomThresholdChange = onBlossomThresholdChange,
+        blossomSpeed = ui.blossomSpeed,
+        onBlossomSpeedChange = onBlossomSpeedChange,
         modifier = Modifier.weight(1f),
       )
     }
@@ -223,8 +223,8 @@ private fun CalibrationControls(
 /** The Guide page: how the scenes listen, the return insight, and what drives each visual. */
 @Composable
 private fun PracticeGuide(
-  blossomThreshold: Float,
-  onBlossomThresholdChange: (Float) -> Unit,
+  blossomSpeed: BlossomSpeed,
+  onBlossomSpeedChange: (BlossomSpeed) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(
@@ -256,14 +256,13 @@ private fun PracticeGuide(
       title = R.string.practice_scene_tree_long,
       rows = listOf(
         R.string.guide_tree_zoom to R.string.guide_tree_zoom_why,
-        R.string.guide_tree_order to R.string.guide_tree_order_why,
         R.string.guide_tree_sway to R.string.guide_tree_sway_why,
         R.string.guide_tree_blossom to R.string.guide_tree_blossom_why,
         R.string.guide_tree_grey to R.string.guide_tree_grey_why,
         R.string.guide_mist to R.string.guide_mist_why,
       ),
     ) {
-      BlossomThresholdSlider(blossomThreshold, onBlossomThresholdChange)
+      BlossomSpeedSelector(blossomSpeed, onBlossomSpeedChange)
     }
     GuideScene(
       title = R.string.practice_scene_tower_long,
@@ -299,22 +298,30 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
   }
 }
 
-/** The tree's blossom threshold; also shown in Settings. */
+/** How quickly the tree's blossom builds; also shown in Settings. */
 @Composable
-internal fun BlossomThresholdSlider(value: Float, onChange: (Float) -> Unit) {
-  Column {
-    Text(
-      stringResource(R.string.practice_blossom_threshold, (value * 100).roundToInt()),
-      style = MaterialTheme.typography.bodySmall,
-      fontWeight = FontWeight.SemiBold,
-    )
-    Slider(
-      value = value,
-      onValueChange = { onChange((it * 20).roundToInt() / 20f) },
-      valueRange = PracticeTuning.BLOSSOM_THRESHOLD_RANGE,
-      modifier = Modifier.testTag("practice_blossom_threshold"),
-    )
-    Text(stringResource(R.string.practice_blossom_threshold_helper), style = MaterialTheme.typography.bodySmall)
+internal fun BlossomSpeedSelector(value: BlossomSpeed, onChange: (BlossomSpeed) -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(stringResource(R.string.practice_blossom_speed), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+      BlossomSpeed.entries.forEach { option ->
+        ChoiceButton(
+          label = stringResource(
+            when (option) {
+              BlossomSpeed.SLOW -> R.string.practice_blossom_slow
+              BlossomSpeed.NORMAL -> R.string.practice_blossom_normal
+              BlossomSpeed.FAST -> R.string.practice_blossom_fast
+            }
+          ),
+          selected = option == value,
+          onClick = { onChange(option) },
+          modifier = Modifier
+            .weight(1f)
+            .testTag("practice_blossom_${option.storageValue}"),
+        )
+      }
+    }
+    Text(stringResource(R.string.practice_blossom_speed_helper), style = MaterialTheme.typography.bodySmall)
   }
 }
 

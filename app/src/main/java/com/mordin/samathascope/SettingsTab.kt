@@ -1,11 +1,7 @@
 package com.mordin.samathascope
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,12 +12,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
-import com.mordin.samathascope.practice.BlossomThresholdSlider
+import com.mordin.samathascope.practice.BlossomSpeed
+import com.mordin.samathascope.practice.BlossomSpeedSelector
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -38,12 +37,13 @@ internal fun SettingsTab(
   onInvertRewardChange: (Boolean) -> Unit,
   onFeedbackSoundChange: (FeedbackSound) -> Unit,
   onSoundscapeChange: (SoundscapeSettings) -> Unit,
-  onBlossomThresholdChange: (Float) -> Unit,
+  onBlossomSpeedChange: (BlossomSpeed) -> Unit,
   onNoiseColorChange: (NoiseColor) -> Unit,
   onGammaChange: (Float) -> Unit,
   onGMinDbChange: (Int) -> Unit,
   onGMaxDbChange: (Int) -> Unit,
-  onTestBeep: () -> Unit,
+  onToggleSoundPreview: () -> Unit,
+  onSoundPreviewValueChange: (Float) -> Unit,
   onMetricWindowChange: (Int) -> Unit,
   onRecordingChange: (Boolean) -> Unit,
   onShareLatestSession: () -> Unit,
@@ -68,55 +68,38 @@ internal fun SettingsTab(
         onCheckedChange = onAudioEnabledChange,
       )
       Spacer(Modifier.height(6.dp))
-      Text(stringResource(R.string.feedback_sound_label), style = MaterialTheme.typography.bodySmall)
-      Spacer(Modifier.height(6.dp))
+      Text(stringResource(R.string.feedback_sound_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+      Spacer(Modifier.height(4.dp))
       FeedbackSoundSelector(selected = ui.feedbackSound, onSelect = onFeedbackSoundChange)
-      Spacer(Modifier.height(6.dp))
-      when (ui.feedbackSound) {
-        FeedbackSound.NOISE -> {
-          LabeledCheckbox(
-            checked = ui.invertReward,
-            label = stringResource(R.string.invert_reward),
-            onCheckedChange = onInvertRewardChange,
-          )
-          Spacer(Modifier.height(6.dp))
-          Text(stringResource(R.string.noise_color_label), style = MaterialTheme.typography.bodySmall)
-          Spacer(Modifier.height(6.dp))
-          NoiseColorSelector(
-            selected = ui.noiseColor,
-            onSelect = onNoiseColorChange,
-          )
-          Spacer(Modifier.height(6.dp))
-          Text(stringResource(R.string.gamma_value, ui.gamma), style = MaterialTheme.typography.bodySmall)
-          Slider(value = ui.gamma, onValueChange = onGammaChange, valueRange = 0.6f..3.0f)
-          Text(stringResource(R.string.base_noise_range, ui.gMinDb, ui.gMaxDb), style = MaterialTheme.typography.bodySmall)
-          Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(modifier = Modifier.weight(1f)) {
-              Text(stringResource(R.string.base_noise_min), style = MaterialTheme.typography.labelSmall)
-              Slider(value = ui.gMinDb.toFloat(), onValueChange = { onGMinDbChange(it.roundToInt()) }, valueRange = -60f..-10f)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-              Text(stringResource(R.string.base_noise_max), style = MaterialTheme.typography.labelSmall)
-              Slider(value = ui.gMaxDb.toFloat(), onValueChange = { onGMaxDbChange(it.roundToInt()) }, valueRange = -30f..0f)
-            }
+      Text(
+        stringResource(
+          when (ui.feedbackSound) {
+            FeedbackSound.NOISE -> R.string.noise_helper
+            FeedbackSound.SOUNDSCAPE -> R.string.soundscape_helper
           }
-        }
-        FeedbackSound.SOUNDSCAPE -> {
-          Text(stringResource(R.string.soundscape_helper), style = MaterialTheme.typography.bodySmall)
-          Text(stringResource(R.string.soundscape_volume, ui.gMaxDb), style = MaterialTheme.typography.bodySmall)
-          Slider(value = ui.gMaxDb.toFloat(), onValueChange = { onGMaxDbChange(it.roundToInt()) }, valueRange = -30f..0f)
-          SoundscapeControls(ui.soundscape, onSoundscapeChange)
-        }
-      }
-      OutlinedButton(onClick = onTestBeep) {
-        Text(stringResource(R.string.test_beep))
+        ),
+        style = MaterialTheme.typography.bodySmall,
+      )
+      Spacer(Modifier.height(8.dp))
+      SoundPreview(ui, onToggleSoundPreview, onSoundPreviewValueChange)
+      Spacer(Modifier.height(4.dp))
+      when (ui.feedbackSound) {
+        FeedbackSound.NOISE -> NoiseControls(
+          ui = ui,
+          onInvertRewardChange = onInvertRewardChange,
+          onNoiseColorChange = onNoiseColorChange,
+          onGammaChange = onGammaChange,
+          onGMinDbChange = onGMinDbChange,
+          onGMaxDbChange = onGMaxDbChange,
+        )
+        FeedbackSound.SOUNDSCAPE -> SoundscapeControls(ui.soundscape, ui.gMaxDb, onGMaxDbChange, onSoundscapeChange)
       }
     }
 
     Panel {
       Text(stringResource(R.string.settings_practice_title), fontWeight = FontWeight.SemiBold)
       Spacer(Modifier.height(6.dp))
-      BlossomThresholdSlider(ui.blossomThreshold, onBlossomThresholdChange)
+      BlossomSpeedSelector(ui.blossomSpeed, onBlossomSpeedChange)
     }
 
     Panel {
@@ -292,101 +275,193 @@ private fun WindowSecondsSlider(
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Plays the selected sound with the current settings, at a chosen point between restless and settled. */
 @Composable
-private fun NoiseColorSelector(
-  selected: NoiseColor,
-  onSelect: (NoiseColor) -> Unit,
-) {
-  FlowRow(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    NoiseColor.entries.forEach { option ->
-      OutlinedButton(
-        onClick = { onSelect(option) },
-        border = BorderStroke(
-          width = if (selected == option) 2.dp else 1.dp,
-          color = if (selected == option) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        ),
-      ) {
-        Text(noiseColorLabel(option))
-      }
+private fun SoundPreview(ui: UiState, onToggle: () -> Unit, onValueChange: (Float) -> Unit) {
+  SettingsSection(R.string.preview_title) {
+    if (ui.sessionRunning) {
+      Text(stringResource(R.string.preview_during_session), style = MaterialTheme.typography.bodySmall)
+      return@SettingsSection
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      ChoiceButton(
+        label = stringResource(if (ui.soundPreviewPlaying) R.string.preview_stop else R.string.preview_play),
+        selected = ui.soundPreviewPlaying,
+        onClick = onToggle,
+        modifier = Modifier
+          .width(110.dp)
+          .testTag("settings_sound_preview"),
+      )
+      Text(stringResource(R.string.preview_helper), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text(stringResource(R.string.preview_restless), style = MaterialTheme.typography.labelSmall)
+      Slider(value = ui.soundPreviewValue, onValueChange = onValueChange, modifier = Modifier.weight(1f))
+      Text(stringResource(R.string.preview_settled), style = MaterialTheme.typography.labelSmall)
     }
   }
 }
 
-/** Soundscape tuning: layer levels, drone pitch, when bells ring and how fast it responds. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A titled group inside a settings panel, with a thin rule above it. */
 @Composable
-private fun SoundscapeControls(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
-  @Composable
-  fun percentSlider(label: Int, value: Float, range: ClosedFloatingPointRange<Float>, update: (Float) -> SoundscapeSettings) {
-    Text(stringResource(label, (value * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
-    Slider(value = value, onValueChange = { onChange(update((it * 20).roundToInt() / 20f)) }, valueRange = range)
+private fun SettingsSection(title: Int, helper: Int? = null, content: @Composable () -> Unit) {
+  Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+    Spacer(Modifier.height(4.dp))
+    Text(stringResource(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    helper?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+    content()
   }
-  Spacer(Modifier.height(6.dp))
-  percentSlider(R.string.soundscape_rain_level, settings.rainLevel, SoundscapeSettings.LEVEL_RANGE) { settings.copy(rainLevel = it) }
-  percentSlider(R.string.soundscape_drone_level, settings.droneLevel, SoundscapeSettings.LEVEL_RANGE) { settings.copy(droneLevel = it) }
-  percentSlider(R.string.soundscape_bell_level, settings.bellLevel, SoundscapeSettings.LEVEL_RANGE) { settings.copy(bellLevel = it) }
-  percentSlider(R.string.soundscape_bell_threshold, settings.bellThreshold, SoundscapeSettings.BELL_THRESHOLD_RANGE) { settings.copy(bellThreshold = it) }
-  Text(stringResource(R.string.soundscape_response, settings.responseSec), style = MaterialTheme.typography.bodySmall)
-  Slider(
-    value = settings.responseSec,
-    onValueChange = { onChange(settings.copy(responseSec = (it * 2).roundToInt() / 2f)) },
-    valueRange = SoundscapeSettings.RESPONSE_RANGE,
-  )
-  Text(stringResource(R.string.soundscape_drone_pitch), style = MaterialTheme.typography.bodySmall)
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    DroneRoot.entries.forEach { root ->
-      OutlinedButton(
-        onClick = { onChange(settings.copy(droneRoot = root)) },
-        border = BorderStroke(
-          width = if (settings.droneRoot == root) 2.dp else 1.dp,
-          color = if (settings.droneRoot == root) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        ),
-      ) {
-        Text(root.noteName)
+}
+
+/** A row of equal one-of-several buttons. */
+@Composable
+private fun <T> Choices(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
+  Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+    options.forEach { (value, label) ->
+      ChoiceButton(stringResource(label), value == selected, { onSelect(value) }, Modifier.weight(1f))
+    }
+  }
+}
+
+@Composable
+private fun NoiseControls(
+  ui: UiState,
+  onInvertRewardChange: (Boolean) -> Unit,
+  onNoiseColorChange: (NoiseColor) -> Unit,
+  onGammaChange: (Float) -> Unit,
+  onGMinDbChange: (Int) -> Unit,
+  onGMaxDbChange: (Int) -> Unit,
+) {
+  SettingsSection(R.string.noise_direction_title) {
+    Choices(
+      listOf(false to R.string.noise_quieter_when_settled, true to R.string.noise_louder_when_settled),
+      ui.invertReward,
+      onInvertRewardChange,
+    )
+  }
+  SettingsSection(R.string.noise_color_label, R.string.noise_color_helper) {
+    Choices(
+      listOf(
+        NoiseColor.BROWN to R.string.noise_color_brown,
+        NoiseColor.PINK to R.string.noise_color_pink,
+        NoiseColor.WHITE to R.string.noise_color_white,
+        NoiseColor.BLUE to R.string.noise_color_blue,
+      ),
+      ui.noiseColor,
+      onNoiseColorChange,
+    )
+  }
+  SettingsSection(R.string.noise_volume_title) {
+    val restlessDb = if (ui.invertReward) ui.gMinDb else ui.gMaxDb
+    val settledDb = if (ui.invertReward) ui.gMaxDb else ui.gMinDb
+    Text(stringResource(R.string.noise_loudest, ui.gMaxDb, stringResource(if (ui.invertReward) R.string.when_settled else R.string.when_restless)), style = MaterialTheme.typography.bodySmall)
+    Slider(value = ui.gMaxDb.toFloat(), onValueChange = { onGMaxDbChange(it.roundToInt()) }, valueRange = -30f..0f)
+    Text(stringResource(R.string.noise_quietest, ui.gMinDb, stringResource(if (ui.invertReward) R.string.when_restless else R.string.when_settled)), style = MaterialTheme.typography.bodySmall)
+    Slider(value = ui.gMinDb.toFloat(), onValueChange = { onGMinDbChange(it.roundToInt()) }, valueRange = -60f..-10f)
+    Text(stringResource(R.string.noise_range_summary, restlessDb, settledDb), style = MaterialTheme.typography.labelSmall)
+  }
+  SettingsSection(R.string.noise_curve_title, R.string.noise_curve_helper) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text(stringResource(R.string.noise_curve_early), style = MaterialTheme.typography.labelSmall)
+      Slider(value = ui.gamma, onValueChange = onGammaChange, valueRange = 0.6f..3.0f, modifier = Modifier.weight(1f))
+      Text(stringResource(R.string.noise_curve_late), style = MaterialTheme.typography.labelSmall)
+    }
+  }
+}
+
+/** Soundscape tuning, one section per layer, each saying what the signal does to it. */
+@Composable
+private fun SoundscapeControls(
+  settings: SoundscapeSettings,
+  volumeDb: Int,
+  onVolumeChange: (Int) -> Unit,
+  onChange: (SoundscapeSettings) -> Unit,
+) {
+  @Composable
+  fun levelSlider(label: Int, value: Float, update: (Float) -> SoundscapeSettings) {
+    val text = if (value <= 0f) stringResource(R.string.level_off) else "${(value * 100).roundToInt()}%"
+    Text(stringResource(label, text), style = MaterialTheme.typography.bodySmall)
+    Slider(
+      value = value,
+      onValueChange = { onChange(update((it * 20).roundToInt() / 20f)) },
+      valueRange = SoundscapeSettings.LEVEL_RANGE,
+    )
+  }
+
+  SettingsSection(R.string.soundscape_volume_title) {
+    Text(stringResource(R.string.soundscape_volume, volumeDb), style = MaterialTheme.typography.bodySmall)
+    Slider(value = volumeDb.toFloat(), onValueChange = { onVolumeChange(it.roundToInt()) }, valueRange = -30f..0f)
+  }
+  SettingsSection(R.string.soundscape_bed_title, R.string.soundscape_bed_helper) {
+    Text(stringResource(R.string.soundscape_bed_movement), style = MaterialTheme.typography.bodySmall)
+    Choices(
+      listOf(
+        NoiseTexture.WAVES to R.string.texture_waves,
+        NoiseTexture.WIND to R.string.texture_wind,
+        NoiseTexture.STEADY to R.string.texture_steady,
+      ),
+      settings.texture,
+    ) { onChange(settings.copy(texture = it)) }
+    Spacer(Modifier.height(4.dp))
+    Text(stringResource(R.string.noise_color_label), style = MaterialTheme.typography.bodySmall)
+    Choices(
+      listOf(
+        NoiseColor.BROWN to R.string.noise_color_brown,
+        NoiseColor.PINK to R.string.noise_color_pink,
+        NoiseColor.WHITE to R.string.noise_color_white,
+      ),
+      settings.noiseColor,
+    ) { onChange(settings.copy(noiseColor = it)) }
+    levelSlider(R.string.soundscape_layer_level, settings.noiseLevel) { settings.copy(noiseLevel = it) }
+  }
+  SettingsSection(R.string.soundscape_drops_title, R.string.soundscape_drops_helper) {
+    levelSlider(R.string.soundscape_layer_level, settings.dropsLevel) { settings.copy(dropsLevel = it) }
+  }
+  SettingsSection(R.string.soundscape_drone_title, R.string.soundscape_drone_helper) {
+    levelSlider(R.string.soundscape_layer_level, settings.droneLevel) { settings.copy(droneLevel = it) }
+    Text(stringResource(R.string.soundscape_drone_pitch), style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+      DroneRoot.entries.forEach { root ->
+        ChoiceButton(root.noteName, root == settings.droneRoot, { onChange(settings.copy(droneRoot = root)) }, Modifier.weight(1f))
       }
     }
+  }
+  SettingsSection(R.string.soundscape_bells_title, R.string.soundscape_bells_helper) {
+    levelSlider(R.string.soundscape_layer_level, settings.bellLevel) { settings.copy(bellLevel = it) }
+    Text(stringResource(R.string.soundscape_bells_when), style = MaterialTheme.typography.bodySmall)
+    Choices(
+      listOf(
+        SoundscapeSettings.BELLS_LIGHT to R.string.bells_light,
+        SoundscapeSettings.BELLS_STEADY to R.string.bells_steady,
+        SoundscapeSettings.BELLS_DEEP to R.string.bells_deep,
+      ),
+      nearest(settings.bellThreshold, SoundscapeSettings.BELLS_LIGHT, SoundscapeSettings.BELLS_STEADY, SoundscapeSettings.BELLS_DEEP),
+    ) { onChange(settings.copy(bellThreshold = it)) }
+  }
+  SettingsSection(R.string.soundscape_response_title, R.string.soundscape_response_helper) {
+    Choices(
+      listOf(
+        SoundscapeSettings.RESPONSE_QUICK to R.string.response_quick,
+        SoundscapeSettings.RESPONSE_GENTLE to R.string.response_gentle,
+        SoundscapeSettings.RESPONSE_SLOW to R.string.response_slow,
+      ),
+      nearest(settings.responseSec, SoundscapeSettings.RESPONSE_QUICK, SoundscapeSettings.RESPONSE_GENTLE, SoundscapeSettings.RESPONSE_SLOW),
+    ) { onChange(settings.copy(responseSec = it)) }
   }
   TextButton(onClick = { onChange(SoundscapeSettings()) }) {
     Text(stringResource(R.string.soundscape_reset))
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FeedbackSoundSelector(selected: FeedbackSound, onSelect: (FeedbackSound) -> Unit) {
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    FeedbackSound.entries.forEach { option ->
-      OutlinedButton(
-        onClick = { onSelect(option) },
-        border = BorderStroke(
-          width = if (selected == option) 2.dp else 1.dp,
-          color = if (selected == option) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        ),
-      ) {
-        Text(
-          stringResource(
-            when (option) {
-              FeedbackSound.NOISE -> R.string.feedback_sound_noise
-              FeedbackSound.SOUNDSCAPE -> R.string.feedback_sound_soundscape
-            }
-          )
-        )
-      }
-    }
-  }
-}
+/** The option closest to [value], so values saved from the old sliders still select a button. */
+private fun nearest(value: Float, vararg options: Float): Float = options.minBy { kotlin.math.abs(it - value) }
 
 @Composable
-private fun noiseColorLabel(color: NoiseColor): String {
-  return when (color) {
-    NoiseColor.WHITE -> stringResource(R.string.noise_color_white)
-    NoiseColor.PINK -> stringResource(R.string.noise_color_pink)
-    NoiseColor.BROWN -> stringResource(R.string.noise_color_brown)
-    NoiseColor.BLUE -> stringResource(R.string.noise_color_blue)
-  }
+private fun FeedbackSoundSelector(selected: FeedbackSound, onSelect: (FeedbackSound) -> Unit) {
+  Choices(
+    listOf(FeedbackSound.NOISE to R.string.feedback_sound_noise, FeedbackSound.SOUNDSCAPE to R.string.feedback_sound_soundscape),
+    selected,
+    onSelect,
+  )
 }

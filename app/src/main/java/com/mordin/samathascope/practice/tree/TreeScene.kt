@@ -3,10 +3,13 @@ package com.mordin.samathascope.practice.tree
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import com.mordin.samathascope.StateLabel
+import androidx.compose.ui.graphics.luminance
+import com.mordin.samathascope.practice.BlossomSpeed
 import com.mordin.samathascope.practice.NeuroInput
 import com.mordin.samathascope.practice.PracticeScene
 import com.mordin.samathascope.practice.PracticeTuning
@@ -15,80 +18,114 @@ import com.mordin.samathascope.practice.SignalQuality
 import com.mordin.samathascope.practice.drowsyGrey
 import kotlin.math.exp
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * An ink-wash tree the view drifts into forever. The zoom speed is constant and always towards the
- * centre, so the eyes can rest. A settled signal makes the tree orderly, still and full of blossom;
- * restlessness makes the branches irregular and sway; drowsiness greys the paper and blossom.
+ * A tree the view drifts into forever, like a Mandelbrot zoom: the same slow, steady zoom towards
+ * the centre, and the tree's shape never changes. The signal only moves what lives on the tree:
+ * restlessness stirs the small twigs, sustained calm builds blossom, drowsiness greys the colours.
  */
 internal class TreeScene(seed: Long) : PracticeScene {
   override val maxFps: Int get() = 30
-  override val mistColor: Color get() = Color(0xFFF4F2EC)
+  override val mistColor: Color get() = palette.mist
 
   private val tree = FractalTree(seed = FractalTree.mix(seed, 0x7EE))
   private val segments = ArrayList<FractalTree.Segment>(FractalTree.MAX_SEGMENTS)
+  private val paths = HashMap<Int, Path>()
   private val events = ArrayList<SceneEvent>()
+  private val blossom = BlossomMeter()
   private var time = 0.0
   private var calm = 0.5
-  private var swayAmplitude = 0.01
+  private var swayAmplitude = MIN_SWAY
   private var desaturation = 0.0
-  private var lastRebaseCount = 0
-  private var blossomThreshold = PracticeTuning.DEFAULT_BLOSSOM_THRESHOLD.toDouble()
+  private var lastCycles = 0
+  private var palette = DARK
+
+  /** 0..1, for the guide and tests. */
+  internal val blossomLevel: Float get() = blossom.level
 
   override fun step(dt: Float, input: NeuroInput) {
     time += dt
     val targetCalm = if (input.quality == SignalQuality.LOST) 0.5 else input.value.toDouble()
     calm += (targetCalm - calm) * (1.0 - exp(-dt / CALM_EASE_SEC))
-    // Restlessness raises the wind; the amplitude itself eases like a damped spring settling.
+    // Restlessness raises the wind in the twigs; the amplitude eases like a settling spring.
     val targetSway = MIN_SWAY + (MAX_SWAY - MIN_SWAY) * (1.0 - calm)
     swayAmplitude += (targetSway - swayAmplitude) * (1.0 - exp(-dt / SWAY_EASE_SEC))
     val targetDesat = if (input.quality == SignalQuality.LOST) 0.0 else drowsyGrey(input.drowsy).toDouble()
     desaturation += (targetDesat - desaturation) * (1.0 - exp(-dt / CALM_EASE_SEC))
+    blossom.update(dt, input)
 
-    tree.jitter = 1.1 - 0.9 * calm
     tree.advance(dt.toDouble())
-    if (tree.rebaseCount != lastRebaseCount) {
-      lastRebaseCount = tree.rebaseCount
-      events += SceneEvent("tree_rebase", calm.toFloat())
+    if (tree.cycles != lastCycles) {
+      lastCycles = tree.cycles
+      events += SceneEvent("tree_cycle", blossom.level)
     }
   }
 
   override fun applyTuning(tuning: PracticeTuning) {
-    blossomThreshold = tuning.blossomThreshold.toDouble()
+    blossom.speed = tuning.blossomSpeed
+  }
+
+  override fun applyTheme(dark: Boolean) {
+    palette = if (dark) DARK else LIGHT
   }
 
   override fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean) {
     val desat = desaturation.toFloat()
-    val paper = lerp(PAPER_WARM, PAPER_GREY, desat)
+    val p = palette
+    val centre = greyed(p.backgroundCentre, desat)
+    val edge = greyed(p.backgroundEdge, desat)
     drawRect(
       brush = Brush.radialGradient(
-        colors = listOf(paper, lerp(paper, Color(0xFFB9B4A8), 0.55f)),
-        center = Offset(size.width / 2, size.height * 0.5f),
-        radius = max(size.width, size.height) * 0.75f,
+        colors = listOf(centre, edge),
+        center = Offset(size.width / 2, size.height / 2),
+        radius = max(size.width, size.height) * 0.7f,
       ),
     )
 
-    tree.visibleSegments(size.width, size.height, segments) { depth ->
-      swayAmplitude * sin(time * (0.7 + 0.05 * (depth % 5)) + depth * 0.6)
+    val amp = swayAmplitude
+    val t = time
+    val dp = density.toDouble()
+    val swayFull = SWAY_FULL_DP * dp
+    val swayMax = SWAY_MAX_DP * dp
+    tree.visibleSegments(size.width, size.height, segments, minSegmentPx = DETAIL_DP * dp) { lengthPx, key ->
+      val weight = 1.0 - FractalTree.smoothstep(swayFull, swayMax, lengthPx)
+      if (weight <= 0.0) 0.0 else amp * weight * sin(t * (0.6 + 0.5 * FractalTree.unit(key, 21)) + 6.283 * FractalTree.unit(key, 22))
     }
 
-    val blossomDensity = blossomDensity(calm, blossomThreshold)
-    val blossom = lerp(BLOSSOM, Color(0xFF9A9494), desat)
+    val share = blossomDensity(blossom.level.toDouble())
+    val ink = greyed(p.ink, desat)
+    val bloom = greyed(p.blossom, desat * 0.8f)
+    // Curves are batched into one path per (stroke width, alpha) bucket: a few dozen draw calls
+    // instead of thousands. Strokes are capped so big branches stay fine, like Mandelbrot filaments.
+    val maxStroke = (MAX_STROKE_DP * dp).toFloat()
+    paths.values.forEach { it.reset() }
     for (s in segments) {
-      val inkAlpha = s.growth * (0.45f + 0.55f * min(1f, s.widthPx / 3f))
-      drawLine(
-        color = INK.copy(alpha = inkAlpha),
-        start = Offset(s.x0, s.y0),
-        end = Offset(s.x1, s.y1),
-        strokeWidth = s.widthPx,
-        cap = StrokeCap.Round,
-      )
-      if (s.isTip && FractalTree.unit(s.seed, 11) < blossomDensity) {
-        val r = (2.2f + 2.2f * FractalTree.unit(s.seed, 12).toFloat()) * s.growth
-        drawCircle(color = blossom.copy(alpha = 0.85f * s.growth), radius = r, center = Offset(s.x1, s.y1))
-      }
+      val stroke = minOf(s.widthPx, maxStroke)
+      val inkAlpha = s.growth * (0.5f + 0.5f * minOf(1f, stroke / 3f))
+      val widthBucket = (stroke * 2f).toInt().coerceIn(1, 255)
+      val alphaBucket = (inkAlpha * ALPHA_STEPS).toInt().coerceIn(1, ALPHA_STEPS)
+      val path = paths.getOrPut(widthBucket * 16 + alphaBucket) { Path() }
+      path.moveTo(s.x0, s.y0)
+      path.quadraticTo(s.cx, s.cy, s.x1, s.y1)
+    }
+    for ((bucket, path) in paths) {
+      if (path.isEmpty) continue
+      val width = (bucket / 16) / 2f
+      val alpha = (bucket % 16).toFloat() / ALPHA_STEPS
+      drawPath(path, color = ink.copy(alpha = alpha), style = Stroke(width = width, cap = StrokeCap.Round))
+    }
+    // Blossom on twigs of a certain size on screen: as the view zooms, flowers open on the twigs
+    // entering that size and fall from those leaving it, so blossom drifts outward with the zoom.
+    val bloomMin = BLOSSOM_MIN_DP * dp
+    val bloomMax = BLOSSOM_MAX_DP * dp
+    for (s in segments) {
+      val len = s.lengthPx.toDouble()
+      val band = FractalTree.smoothstep(bloomMin, bloomMin * 1.6, len) *
+        (1.0 - FractalTree.smoothstep(bloomMax * 0.6, bloomMax, len))
+      if (band <= 0.01 || FractalTree.unit(s.key, 11) >= share) continue
+      val radius = (len * 0.22 * (0.8 + 0.4 * FractalTree.unit(s.key, 12))).coerceIn(0.9 * dp, 2.8 * dp).toFloat()
+      drawCircle(color = bloom.copy(alpha = (0.9 * band).toFloat()), radius = radius, center = Offset(s.x1, s.y1))
     }
   }
 
@@ -99,23 +136,80 @@ internal class TreeScene(seed: Long) : PracticeScene {
     return drained
   }
 
-  internal companion object {
-    /**
-     * Share of branch tips in blossom: a few buds below the threshold band, opening across the 0.25
-     * below [threshold], full blossom at and above it.
-     */
-    fun blossomDensity(calm: Double, threshold: Double): Double =
-      MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * FractalTree.smoothstep(threshold - 0.25, threshold, calm)
+  /** Colours for one theme. */
+  internal class Palette(
+    val backgroundCentre: Color,
+    val backgroundEdge: Color,
+    val ink: Color,
+    val blossom: Color,
+    val mist: Color,
+  )
 
-    const val MIN_BLOSSOM = 0.04
-    const val MAX_BLOSSOM = 0.75
+  internal companion object {
+    /** Share of blossom-sized twigs in flower for a blossom level 0..1. */
+    fun blossomDensity(level: Double): Double = MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * level.coerceIn(0.0, 1.0)
+
+    const val MIN_BLOSSOM = 0.03
+    const val MAX_BLOSSOM = 0.85
+    const val DETAIL_DP = 2.5
+    const val MAX_STROKE_DP = 3.5
+    const val ALPHA_STEPS = 8
+    const val BLOSSOM_MIN_DP = 3.5
+    const val BLOSSOM_MAX_DP = 15.0
     const val CALM_EASE_SEC = 4.0
     const val SWAY_EASE_SEC = 2.5
     const val MIN_SWAY = 0.004
-    const val MAX_SWAY = 0.035
-    val PAPER_WARM = Color(0xFFF2EDE2)
-    val PAPER_GREY = Color(0xFFD9D9D5)
-    val INK = Color(0xFF1C2124)
-    val BLOSSOM = Color(0xFFD9738E)
+    const val MAX_SWAY = 0.06
+    const val SWAY_FULL_DP = 15.0
+    /** Matches [FractalTree.SWAY_MAX_PX] at the default detail limit; longer branches never sway. */
+    const val SWAY_MAX_DP = 110.0
+
+    /** Teal, deep in the dark theme and muted in the light theme, so neither glares nor swallows. */
+    val DARK = Palette(
+      backgroundCentre = Color(0xFF174045),
+      backgroundEdge = Color(0xFF0A2427),
+      ink = Color(0xFFD5E7E2),
+      blossom = Color(0xFFF0A6BC),
+      mist = Color(0xFF6F8F8E),
+    )
+    val LIGHT = Palette(
+      backgroundCentre = Color(0xFFA7CAC5),
+      backgroundEdge = Color(0xFF82AAA5),
+      ink = Color(0xFF10292C),
+      blossom = Color(0xFFC24F76),
+      mist = Color(0xFFDCE8E6),
+    )
+
+    /** [color] moved towards a grey of the same lightness by [amount]. */
+    fun greyed(color: Color, amount: Float): Color {
+      if (amount <= 0f) return color
+      val l = color.luminance()
+      val grey = Color(l, l, l, color.alpha)
+      return lerp(color, lerp(grey, color, 0.15f), amount.coerceIn(0f, 1f))
+    }
+  }
+}
+
+/**
+ * Blossom as a reward for staying with it: it builds while the value is above your typical level
+ * (0.5), fades half as fast while below, and holds still while the signal is held or lost. The full
+ * build takes [BlossomSpeed.growSec] with the value well above typical.
+ */
+internal class BlossomMeter(var speed: BlossomSpeed = BlossomSpeed.NORMAL) {
+  var level = 0f
+    private set
+
+  fun update(dtSec: Float, input: NeuroInput) {
+    if (input.quality != SignalQuality.CLEAN) return
+    val drive = ((input.value - TYPICAL) / DRIVE_SPAN).coerceIn(-1f, 1f)
+    val rate = if (drive >= 0f) drive / speed.growSec else drive / (speed.growSec * FADE_SLOWER)
+    level = (level + rate * dtSec).coerceIn(0f, 1f)
+  }
+
+  companion object {
+    const val TYPICAL = 0.5f
+    /** How far above typical counts as "well above": full build speed from 0.7 up. */
+    const val DRIVE_SPAN = 0.2f
+    const val FADE_SLOWER = 2f
   }
 }

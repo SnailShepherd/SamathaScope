@@ -3,22 +3,23 @@ package com.mordin.samathascope.practice.tree
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.sin
 
 /**
- * An endlessly zooming fractal tree. Pure model: no Android types, so it is tested on the JVM.
+ * An endlessly zooming, exactly self-similar fractal tree. Pure model: no Android types, so it is
+ * tested on the JVM.
  *
- * Geometry is regenerated on demand: a branch's children come only from its own geometry and seed,
- * so any part of the tree can be rebuilt identically at any time and nothing is stored but the
- * display root and the path the camera follows.
+ * Self-similarity: every branch's shape (child count, angles, length ratios) comes from a key, and
+ * the key of the grandchild reached by the "loop pair" of children (a, then b) is the root's own key.
+ * So the subtree at that grandchild is an exact scaled, rotated copy of the whole tree, reached by
+ * one similarity map T (scale [loopScale]). T has a fixed point P, and zooming towards P by 1/scale
+ * while counter-rotating by T's angle lands on exactly the same picture. The animation is therefore
+ * a seamless loop: zoom and rotation run over one cycle and start again, like a Mandelbrot zoom
+ * video. There is no rebasing, nothing jumps, and the numbers never grow.
  *
- * Endless zoom without precision loss: the camera zooms exponentially towards the branch it
- * follows. When that branch reaches the reference size on screen, the world is *rebased*: the branch
- * becomes the unit-length, upright origin of new coordinates, and the camera is transformed by the
- * same similarity, so the picture is unchanged while every number returns to a small range. Only
- * [ANCESTOR_LEVELS] ancestors are kept for drawing the surroundings, so memory stays bounded too.
+ * The signal never changes the geometry: it only drives sway, blossom and colour in the scene.
  */
 internal class FractalTree(seed: Long) {
 
@@ -28,207 +29,318 @@ internal class FractalTree(seed: Long) {
     val startY: Double,
     val angle: Double,
     val length: Double,
-    val seed: Long,
-    val depth: Int,
+    val key: Long,
+    /** Progress along the loop pair: 0 = at a loop node, 1 = after child a, 2 = left the loop. */
+    val loopState: Int,
+    /** +1 or -1: which way this branch's main shoots curl. */
+    val curl: Double = 1.0,
+    /** Direction of the parent branch; the branch is drawn as a curve leaving in between the two. */
+    val parentAngle: Double = angle,
   ) {
     val endX: Double get() = startX + cos(angle) * length
     val endY: Double get() = startY + sin(angle) * length
   }
 
-  /** A branch to draw, in pixels. [growth] 0..1 fades in branches that just crossed the detail limit. */
+  /**
+   * A branch to draw, in pixels: a quadratic curve from (x0, y0) to (x1, y1) through the control
+   * point (cx, cy), so consecutive branches join smoothly. [growth] 0..1 fades in branches that just
+   * crossed the detail limit.
+   */
   data class Segment(
     val x0: Float,
     val y0: Float,
     val x1: Float,
     val y1: Float,
+    val cx: Float,
+    val cy: Float,
     val widthPx: Float,
+    val lengthPx: Float,
     val growth: Float,
-    val depth: Int,
-    val isTip: Boolean,
-    val seed: Long,
+    val key: Long,
   )
 
-  private var displayRoot = Branch(0.0, 0.0, PI / 2, 1.0, seed, 0)
-  /** Child indices from the display root down to the branch the camera currently follows. */
-  private val path = ArrayDeque<Int>()
+  private val rootKey: Long
+  private val root: Branch
 
-  // Camera: screen = anchor + zoom * Rot(rotation) * (world - focus), in units of the shorter side.
-  private var focusX = 0.0
-  private var focusY = 0.9
-  private var zoom = 0.26
-  private var rotation = 0.0
+  /** Scale of the loop map T: the loop grandchild is this long relative to the root. */
+  val loopScale: Double
+  /** Rotation of the loop map T, radians. */
+  private val loopAngle: Double
+  /** Fixed point of T: the point the camera zooms towards forever. */
+  private val fixedX: Double
+  private val fixedY: Double
+  /** Camera zoom at the start of a cycle (in units of the shorter screen side per world unit). */
+  private val baseZoom: Double
+  /** Rotation that turns the local growth direction near the fixed point upright on screen. */
+  private val baseRotation: Double
 
-  /** 0 = each branch at its seeded angle; higher adds per-branch angular variation. Eased by the scene. */
-  var jitter: Double = 0.5
-
-  var rebaseCount: Int = 0
+  /** 0..1 position within the current zoom cycle. */
+  var cyclePhase: Double = 0.0
     private set
 
-  /** The branch the camera currently follows (the newest rebased origin). */
-  private fun focusRoot(): Branch = path.fold(displayRoot) { branch, index -> child(branch, index) }
+  /** Completed zoom cycles; each one is a seamless return to the starting picture. */
+  var cycles: Int = 0
+    private set
 
-  private fun focusChild(): Branch = focusRoot().let { child(it, pathIndex(it)) }
-
-  /**
-   * Zooms by [zoomPerSec] (e.g. ln 2 / 20 for 2x every 20 s), eases the camera towards the followed
-   * branch and rebases when that branch is large enough.
-   */
-  fun advance(dtSec: Double, zoomPerSec: Double = ln(2.0) / 20.0) {
-    zoom *= exp(zoomPerSec * dtSec)
-    val target = focusChild()
-    val follow = 1.0 - exp(-dtSec / FOCUS_EASE_SEC)
-    focusX += (target.endX - focusX) * follow
-    focusY += (target.endY - focusY) * follow
-    // Turn the view so the followed branch slowly comes upright on screen.
-    val wantedRotation = PI / 2 - target.angle
-    rotation += wrapAngle(wantedRotation - rotation) * (1.0 - exp(-dtSec / ROTATION_EASE_SEC))
-    if (zoom * target.length >= REFERENCE_LENGTH) rebase()
+  init {
+    // Pick the first seed whose loop is well clear of the rest of the tree, so the start of the
+    // cycle can be zoomed in far enough to hide branches that only exist "above" the picture.
+    val layout = (0 until 64).firstNotNullOfOrNull { layoutFor(mix(seed, it.toLong())) }
+      ?: layoutFor(seed, requireClearance = false)!!
+    rootKey = layout.key
+    // The root curves in as if it had the loop grandchild's parent, so the loop's copy of the root
+    // and the root itself are drawn identically.
+    root = rootBranch(rootKey).let { it.copy(parentAngle = it.angle - layout.loopTurn) }
+    loopScale = layout.scale
+    loopAngle = layout.angle
+    fixedX = layout.fixedX
+    fixedY = layout.fixedY
+    baseZoom = VIEW_RADIUS * loopScale / layout.clearance * ZOOM_MARGIN
+    baseRotation = PI / 2 - atan2(fixedY - layout.loopStartY, fixedX - layout.loopStartX)
   }
 
-  /** Makes the followed child the new unit-length, upright origin without changing the picture. */
-  internal fun rebase() {
-    val origin = focusChild()
-    val index = pathIndex(focusRoot())
-    // New coordinates w' relate to old ones by w = origin.start + origin.length * Rot(a) * w',
-    // with a = origin.angle - 90°, so the origin branch points straight up with length 1.
-    val a = origin.angle - PI / 2
-    val l = origin.length
-    fun toNew(x: Double, y: Double): Pair<Double, Double> {
-      val dx = (x - origin.startX) / l
-      val dy = (y - origin.startY) / l
-      return Pair(dx * cos(-a) - dy * sin(-a), dx * sin(-a) + dy * cos(-a))
-    }
+  /** Seconds one zoom cycle takes at [zoomPerSec] (natural-log zoom rate). */
+  fun cycleSeconds(zoomPerSec: Double): Double = ln(1.0 / loopScale) / zoomPerSec
 
-    val (rx, ry) = toNew(displayRoot.startX, displayRoot.startY)
-    displayRoot = displayRoot.copy(startX = rx, startY = ry, angle = displayRoot.angle - a, length = displayRoot.length / l)
-    val (fx, fy) = toNew(focusX, focusY)
-    focusX = fx
-    focusY = fy
-    zoom *= l
-    rotation += a
-    path.addLast(index)
-    if (path.size > ANCESTOR_LEVELS) {
-      displayRoot = child(displayRoot, path.removeFirst())
+  /** Advances the zoom at [zoomPerSec] (ln 2 / 20 = 2x every 20 s). */
+  fun advance(dtSec: Double, zoomPerSec: Double = DEFAULT_ZOOM_PER_SEC) {
+    cyclePhase += dtSec / cycleSeconds(zoomPerSec)
+    while (cyclePhase >= 1.0) {
+      cyclePhase -= 1.0
+      cycles++
     }
-    rebaseCount++
   }
 
+  /** Sets the cycle position directly; for tests. */
+  internal fun setPhase(phase: Double) {
+    cyclePhase = phase
+  }
+
+  internal val cameraZoom: Double get() = baseZoom / Math.pow(loopScale, cyclePhase)
+  private val cameraRotation: Double get() = baseRotation - loopAngle * cyclePhase
+
   /**
-   * Collects the branches to draw, coarse to fine, until branches get smaller than the detail limit
+   * Collects the branches to draw, coarse to fine, until branches are smaller than the detail limit
    * on screen or [maxSegments] is reached. Subtrees that can't reach the screen are skipped.
-   * [swayAt] adds a per-depth angle (radians) for wind; it moves the picture but not the camera.
+   * [swayAt] adds an angle (radians) to a branch from its on-screen length and key; children inherit
+   * it. To keep the loop seamless it must be zero for branches longer than [SWAY_MAX_PX].
    */
   fun visibleSegments(
     widthPx: Float,
     heightPx: Float,
     out: MutableList<Segment>,
     maxSegments: Int = MAX_SEGMENTS,
-    swayAt: (depth: Int) -> Double = { 0.0 },
+    minSegmentPx: Double = MIN_SEGMENT_PX,
+    swayAt: (lengthPx: Double, key: Long) -> Double = { _, _ -> 0.0 },
   ) {
     out.clear()
     val unit = minOf(widthPx, heightPx).toDouble()
     val anchorX = widthPx * 0.5
-    val anchorY = heightPx * ANCHOR_Y
-    val cr = cos(rotation)
-    val sr = sin(rotation)
-    val scale = zoom * unit
-    fun sx(x: Double, y: Double) = anchorX + scale * (cr * (x - focusX) - sr * (y - focusY))
-    fun sy(x: Double, y: Double) = anchorY - scale * (sr * (x - focusX) + cr * (y - focusY))
-
+    val anchorY = heightPx * 0.5
+    val scale = cameraZoom * unit
+    // Two arms: the tree and a copy turned half a turn about the zoom centre, so the spirals pair up
+    // as they do in the Mandelbrot set and fill the screen. Both share the camera, so the loop holds.
     val queue = ArrayDeque<Branch>()
-    queue.addLast(displayRoot)
+    for (arm in 0 until ARMS) {
+      val rotation = cameraRotation + arm * 2 * PI / ARMS
+      val cr = cos(rotation)
+      val sr = sin(rotation)
+      fun sx(x: Double, y: Double) = anchorX + scale * (cr * (x - fixedX) - sr * (y - fixedY))
+      fun sy(x: Double, y: Double) = anchorY - scale * (sr * (x - fixedX) + cr * (y - fixedY))
+      queue.clear()
+      queue.addLast(root)
+      collect(queue, out, maxSegments, minSegmentPx, widthPx, heightPx, scale, ::sx, ::sy, swayAt)
+    }
+  }
+
+  private inline fun collect(
+    queue: ArrayDeque<Branch>,
+    out: MutableList<Segment>,
+    maxSegments: Int,
+    minSegmentPx: Double,
+    widthPx: Float,
+    heightPx: Float,
+    scale: Double,
+    sx: (Double, Double) -> Double,
+    sy: (Double, Double) -> Double,
+    swayAt: (lengthPx: Double, key: Long) -> Double,
+  ) {
     while (queue.isNotEmpty() && out.size < maxSegments) {
       val b = queue.removeFirst()
       val lenPx = b.length * scale
-      // A subtree fits in a circle of radius length / (1 - max ratio) around its start.
+      if (lenPx < minSegmentPx) continue
       val reach = lenPx * SUBTREE_REACH
       val x0 = sx(b.startX, b.startY)
       val y0 = sy(b.startX, b.startY)
       if (x0 + reach < 0 || x0 - reach > widthPx || y0 + reach < 0 || y0 - reach > heightPx) continue
-      // Depth counts from the display root: absolute depth grows with every rebase.
-      if (lenPx < MIN_SEGMENT_PX || b.depth - displayRoot.depth > MAX_DEPTH_BELOW_ROOT) continue
 
-      val growth = smoothstep(MIN_SEGMENT_PX, GROWN_SEGMENT_PX, lenPx)
-      val swayed = b.copy(angle = b.angle + swayAt(b.depth))
-      // New branches fade in rather than grow in length, so children always start at the tip.
+      val swayed = b.copy(angle = b.angle + swayAt(lenPx, b.key))
       val ex = swayed.endX
       val ey = swayed.endY
-      val childrenVisible = lenPx * MIN_CHILD_RATIO >= MIN_SEGMENT_PX
+      // Leave halfway between the parent's direction and this branch's chord: with equal turns,
+      // each curve then ends in exactly the direction the next one starts, so spirals are smooth.
+      val half = wrapAngle(swayed.angle - b.parentAngle) / 2
+      val tangent = b.parentAngle + half
+      val reachToControl = b.length / 2 / maxOf(cos(half), 0.5)
+      val cxWorld = b.startX + cos(tangent) * reachToControl
+      val cyWorld = b.startY + sin(tangent) * reachToControl
       out += Segment(
         x0 = x0.toFloat(),
         y0 = y0.toFloat(),
         x1 = sx(ex, ey).toFloat(),
         y1 = sy(ex, ey).toFloat(),
+        cx = sx(cxWorld, cyWorld).toFloat(),
+        cy = sy(cxWorld, cyWorld).toFloat(),
         widthPx = (lenPx * WIDTH_RATIO).coerceAtLeast(0.6).toFloat(),
-        growth = growth.toFloat(),
-        depth = b.depth,
-        isTip = !childrenVisible,
-        seed = b.seed,
+        lengthPx = lenPx.toFloat(),
+        growth = smoothstep(minSegmentPx, minSegmentPx * GROWN_FACTOR, lenPx).toFloat(),
+        key = b.key,
       )
-      if (childrenVisible) {
-        for (i in 0 until childCount(b.seed)) queue.addLast(child(swayed, i))
-      }
+      for (i in 0 until childCount(b.key)) queue.addLast(child(swayed, i))
     }
   }
 
-  /** Screen position (pixels) of the followed branch's tip; used by tests to check continuity. */
-  internal fun focusChildTipOnScreen(widthPx: Float, heightPx: Float): Pair<Double, Double> =
-    worldToScreen(focusChild().let { it.endX to it.endY }, widthPx, heightPx)
+  /** Screen position of the zoom centre; always the middle of the screen. */
+  internal fun fixedPointOnScreen(widthPx: Float, heightPx: Float): Pair<Double, Double> =
+    worldToScreen(fixedX, fixedY, widthPx, heightPx)
 
-  /** Screen position of the followed branch (the rebased origin) tip. */
-  internal fun focusRootTipOnScreen(widthPx: Float, heightPx: Float): Pair<Double, Double> =
-    worldToScreen(focusRoot().let { it.endX to it.endY }, widthPx, heightPx)
-
-  internal val cameraZoom: Double get() = zoom
-  internal val displayRootLength: Double get() = displayRoot.length
-
-  private fun worldToScreen(p: Pair<Double, Double>, widthPx: Float, heightPx: Float): Pair<Double, Double> {
-    val unit = minOf(widthPx, heightPx).toDouble()
-    val scale = zoom * unit
-    val dx = p.first - focusX
-    val dy = p.second - focusY
+  internal fun worldToScreen(x: Double, y: Double, widthPx: Float, heightPx: Float): Pair<Double, Double> {
+    val scale = cameraZoom * minOf(widthPx, heightPx)
+    val r = cameraRotation
+    val dx = x - fixedX
+    val dy = y - fixedY
     return Pair(
-      widthPx * 0.5 + scale * (cos(rotation) * dx - sin(rotation) * dy),
-      heightPx * ANCHOR_Y - scale * (sin(rotation) * dx + cos(rotation) * dy),
+      widthPx * 0.5 + scale * (cos(r) * dx - sin(r) * dy),
+      heightPx * 0.5 - scale * (sin(r) * dx + cos(r) * dy),
     )
   }
 
-  private fun child(parent: Branch, index: Int): Branch {
-    val count = childCount(parent.seed)
-    val childSeed = mix(parent.seed, index + 1L)
-    val spread = 0.30 + 0.25 * unit(parent.seed, 2)
-    val side = if (count == 2) (if (index == 0) -1.0 else 1.0) else (index - 1).toDouble()
-    val offset = side * spread + (unit(childSeed, 3) - 0.5) * 0.7 * jitter
-    val third = if (count == 3 && index == 1) 0.85 else 1.0
-    val ratio = (MIN_CHILD_RATIO + (MAX_CHILD_RATIO - MIN_CHILD_RATIO) * unit(childSeed, 4)) * third
-    return Branch(
-      startX = parent.endX,
-      startY = parent.endY,
-      angle = parent.angle + offset,
-      length = parent.length * ratio,
-      seed = childSeed,
-      depth = parent.depth + 1,
-    )
-  }
+  private fun child(parent: Branch, index: Int): Branch = childOf(parent, index, rootKey)
 
-  private fun pathIndex(branch: Branch): Int = (unit(branch.seed, 7) * childCount(branch.seed)).toInt()
+  /** Geometry of the loop: the map T and how far the rest of the tree stays from its fixed point. */
+  private class Layout(
+    val key: Long,
+    val scale: Double,
+    val angle: Double,
+    val fixedX: Double,
+    val fixedY: Double,
+    val loopStartX: Double,
+    val loopStartY: Double,
+    val clearance: Double,
+    /** How far the loop grandchild turns from its parent, radians. */
+    val loopTurn: Double,
+  )
 
   internal companion object {
-    const val ANCESTOR_LEVELS = 3
-    const val MAX_SEGMENTS = 3_500
-    const val MAX_DEPTH_BELOW_ROOT = 24
-    const val REFERENCE_LENGTH = 0.30
-    const val ANCHOR_Y = 0.62
-    const val FOCUS_EASE_SEC = 3.0
-    const val ROTATION_EASE_SEC = 7.0
-    const val MIN_CHILD_RATIO = 0.64
-    const val MAX_CHILD_RATIO = 0.78
-    const val SUBTREE_REACH = 1.0 / (1.0 - MAX_CHILD_RATIO) + 0.5
-    const val MIN_SEGMENT_PX = 2.0
-    const val GROWN_SEGMENT_PX = 9.0
+    const val MAX_SEGMENTS = 9_000
+    const val ARMS = 2
+    /** Longest child relative to its parent (a main shoot); bounds how far a subtree reaches. */
+    const val MAX_CHILD_RATIO = 0.89
+    const val SUBTREE_REACH = 1.0 / (1.0 - MAX_CHILD_RATIO) + 0.2
+    /** Detail limit: shorter branches aren't drawn. The scene passes about 2.5 dp. */
+    const val MIN_SEGMENT_PX = 6.5
+    /** Branches fade in between the detail limit and this multiple of it. */
+    const val GROWN_FACTOR = 3.0
     const val WIDTH_RATIO = 0.075
+    /** Branches longer than this on screen (at the default detail limit) never sway. */
+    const val SWAY_MAX_PX = 300.0
+    /** Half the screen diagonal in units of the shorter side, for aspect ratios up to about 1:2.8. */
+    const val VIEW_RADIUS = 1.5
+    const val ZOOM_MARGIN = 1.1
+    const val MIN_CLEARANCE = 0.25
+    val DEFAULT_ZOOM_PER_SEC = ln(2.0) / 20.0
 
-    fun childCount(seed: Long): Int = if (unit(seed, 1) < 0.25) 3 else 2
+    /** The loop follows the main shoot twice: child [LOOP_A], then its child [LOOP_A] again. */
+    const val LOOP_A = 0
+
+    @Suppress("UNUSED_PARAMETER")
+    fun loopB(keyAfterA: Long): Int = LOOP_A
+
+    /** One main shoot plus one or two side shoots. */
+    fun childCount(key: Long): Int = if (unit(key, 1) < 0.35) 3 else 2
+
+    private fun rootBranch(key: Long) = Branch(0.0, 0.0, PI / 2, 1.0, key, loopState = 0)
+
+    /**
+     * The child of [parent] at [index]. Keys follow the loop: after the pair (a, b) the key returns
+     * to the root key, so that grandchild repeats the whole tree.
+     */
+    fun childOf(parent: Branch, index: Int, rootKey: Long): Branch {
+      val (childKey, childState) = when (parent.loopState) {
+        0 -> if (index == LOOP_A) Pair(mix(parent.key, 0x5EED), 1) else Pair(mix(parent.key, index + 1L), 2)
+        1 -> if (index == loopB(parent.key)) Pair(rootKey, 0) else Pair(mix(parent.key, index + 1L), 2)
+        else -> Pair(mix(parent.key, index + 1L), 2)
+      }
+      // Fern-like growth: the main shoot (index 0) curls gently and stays long, so the chain of main
+      // shoots winds into a spiral; side shoots are shorter and splay outwards. The loop chain always
+      // curls the same way, so its fixed point is a spiral centre with branches all around it.
+      val curl = parent.curl
+      val u = unit(mix(parent.key, index + 7L), 3)
+      val v = unit(mix(parent.key, index + 7L), 4)
+      val (offset, ratio) = when (index) {
+        0 -> Pair(curl * (0.42 + 0.10 * u), 0.85 + 0.04 * v)
+        1 -> Pair(-curl * (0.85 + 0.30 * u), 0.30 + 0.07 * v)
+        else -> Pair(curl * (0.95 + 0.30 * u), 0.17 + 0.05 * v)
+      }
+      return Branch(
+        startX = parent.endX,
+        startY = parent.endY,
+        angle = parent.angle + offset,
+        length = parent.length * ratio,
+        key = childKey,
+        loopState = childState,
+        // Side shoots growing outwards curl the other way, like the paired spirals of a fern frond.
+        curl = if (index == 1) -curl else curl,
+        parentAngle = parent.angle,
+      )
+    }
+
+    private fun layoutFor(key: Long, requireClearance: Boolean = true): Layout? {
+      val root = rootBranch(key)
+      val a = childOf(root, LOOP_A, key)
+      val loop = childOf(a, loopB(a.key), key)
+      check(loop.key == key && loop.loopState == 0)
+
+      // T(w) = q + s * Rot(theta) * (w - o), mapping the root onto the loop grandchild.
+      val s = loop.length / root.length
+      val theta = loop.angle - root.angle
+      val c = cos(theta)
+      val sn = sin(theta)
+      // Fixed point: (I - s Rot) P = q - s Rot o, with o = root start = origin.
+      val m00 = 1 - s * c
+      val m01 = s * sn
+      val m10 = -s * sn
+      val m11 = 1 - s * c
+      val det = m00 * m11 - m01 * m10
+      val px = (m11 * loop.startX - m01 * loop.startY) / det
+      val py = (-m10 * loop.startX + m00 * loop.startY) / det
+
+      // Clearance: the closest any branch outside the loop subtree comes to P.
+      var clearance = Double.MAX_VALUE
+      val queue = ArrayDeque<Pair<Branch, Int>>()
+      queue.addLast(root to 0)
+      while (queue.isNotEmpty()) {
+        val (b, depth) = queue.removeFirst()
+        if (depth == 2 && b.loopState == 0) continue // The loop subtree itself.
+        val bound = hypot(b.startX - px, b.startY - py) - b.length * SUBTREE_REACH
+        if (bound > clearance) continue
+        clearance = minOf(clearance, distanceToSegment(px, py, b))
+        if (depth < CLEARANCE_DEPTH) {
+          for (i in 0 until childCount(b.key)) queue.addLast(childOf(b, i, key) to depth + 1)
+        }
+      }
+      if (requireClearance && clearance < MIN_CLEARANCE) return null
+      return Layout(key, s, theta, px, py, loop.startX, loop.startY, clearance, loop.angle - a.angle)
+    }
+
+    private const val CLEARANCE_DEPTH = 16
+
+    private fun distanceToSegment(px: Double, py: Double, b: Branch): Double {
+      val dx = b.endX - b.startX
+      val dy = b.endY - b.startY
+      val t = (((px - b.startX) * dx + (py - b.startY) * dy) / (dx * dx + dy * dy)).coerceIn(0.0, 1.0)
+      return hypot(b.startX + t * dx - px, b.startY + t * dy - py)
+    }
 
     /** SplitMix64 finaliser: a well-mixed 64-bit hash of a seed and a salt. */
     fun mix(seed: Long, salt: Long): Long {
@@ -241,11 +353,11 @@ internal class FractalTree(seed: Long) {
     /** A uniform value in [0, 1) derived from [seed] and [salt]. */
     fun unit(seed: Long, salt: Long): Double = (mix(seed, salt) ushr 11).toDouble() / (1L shl 53).toDouble()
 
+    fun wrapAngle(a: Double): Double = atan2(sin(a), cos(a))
+
     fun smoothstep(edge0: Double, edge1: Double, x: Double): Double {
       val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0.0, 1.0)
       return t * t * (3 - 2 * t)
     }
-
-    fun wrapAngle(a: Double): Double = atan2(sin(a), cos(a))
   }
 }

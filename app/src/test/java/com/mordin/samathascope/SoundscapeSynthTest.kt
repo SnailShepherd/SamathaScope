@@ -1,7 +1,10 @@
 package com.mordin.samathascope
 
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sqrt
 import kotlin.random.Random
 import org.junit.Test
 
@@ -32,24 +35,65 @@ class SoundscapeSynthTest {
   }
 
   @Test
-  fun settling_thinsTheRainAndResolvesTheDrone() {
-    assertThat(SoundscapeSynth.rainLevel(1f)).isLessThan(SoundscapeSynth.rainLevel(0f) / 5f)
+  fun settling_thinsTheNoiseAndDrops_andResolvesTheDrone() {
+    assertThat(SoundscapeSynth.noiseLevel(1f)).isLessThan(SoundscapeSynth.noiseLevel(0f) / 5f)
     assertThat(SoundscapeSynth.dropletRate(1f)).isLessThan(SoundscapeSynth.dropletRate(0f) / 5f)
     assertThat(SoundscapeSynth.droneDetune(1f)).isEqualTo(0.0)
     assertThat(SoundscapeSynth.droneDetune(0f)).isGreaterThan(0.005)
   }
 
   @Test
-  fun restlessSoundscape_hasMoreHighFrequencyEnergy() {
-    // Rain and droplets are the high-frequency content; sample-to-sample differences measure it.
-    fun roughness(feedback: Float): Double {
-      val s = renderSeconds(SoundscapeSynth(rate, Random(7)), 12, feedback, levelDb = -6f)
-      val tail = s.copyOfRange(s.size / 2, s.size) // After the 3 s easing has settled.
+  fun restlessSoundscape_hasMoreSeaAndDrops() {
+    // The drone gets fuller as you settle, so compare the noise bed and drops on their own.
+    val tuning = SoundscapeSettings(droneLevel = 0f, bellLevel = 0f)
+    fun rms(feedback: Float): Double {
+      val synth = SoundscapeSynth(rate, Random(7))
+      val block = FloatArray(960)
       var sum = 0.0
-      for (i in 2 until tail.size step 2) sum += abs(tail[i] - tail[i - 2])
-      return sum
+      var n = 0
+      repeat(rate * 12 / 480) { b ->
+        synth.render(block, 480, feedback, levelDb = -6f, tuning = tuning)
+        if (b >= rate * 6 / 480) for (v in block) { sum += v.toDouble() * v; n++ } // After the easing settles.
+      }
+      return kotlin.math.sqrt(sum / n)
     }
-    assertThat(roughness(0f)).isGreaterThan(roughness(1f) * 2)
+    assertThat(rms(0f)).isGreaterThan(rms(1f) * 3)
+  }
+
+  @Test
+  fun drops_areAtLeastAnOctaveBelowTheOldPings() {
+    // The old drops were 1.8-6 kHz sine pings.
+    assertThat(WaterDrops.DROP_MIN_HZ).isAtMost(1_800.0 / 2)
+    assertThat(WaterDrops.DROP_MAX_HZ).isAtMost(6_000.0 / 2)
+  }
+
+  @Test
+  fun aDrop_isShort_audible_andDark() {
+    val drops = WaterDrops(rate, Random(21))
+    val peaks = ArrayList<Float>()
+    var highEnergy = 0.0
+    var total = 0.0
+    repeat(40) {
+      drops.trigger()
+      var peak = 0f
+      var previous = 0f
+      repeat((0.25f * rate).toInt()) { i ->
+        drops.tick()
+        val v = drops.left + drops.right
+        peak = maxOf(peak, abs(v))
+        // First differences emphasise highs: a crude brightness measure.
+        highEnergy += ((v - previous) * (v - previous)).toDouble()
+        total += (v * v).toDouble()
+        previous = v
+        if (i == (0.2f * rate).toInt()) assertThat(abs(v)).isLessThan(1e-3f) // Gone within 0.2 s.
+      }
+      peaks += peak
+    }
+    println("drop peaks: min=${peaks.min()} max=${peaks.max()} brightness=${highEnergy / total}")
+    assertThat(peaks.min()).isGreaterThan(0.02f)
+    assertThat(peaks.max()).isLessThan(0.35f)
+    // Ratio of difference energy to energy is (2 sin(pi f / fs))^2 for a tone at f: 0.067 at 2 kHz.
+    assertThat(highEnergy / total).isLessThan(0.067)
   }
 
   @Test
@@ -57,6 +101,99 @@ class SoundscapeSynthTest {
     val loud = renderSeconds(SoundscapeSynth(rate, Random(3)), 2, 0.5f, levelDb = -6f).maxOf { abs(it) }
     val quiet = renderSeconds(SoundscapeSynth(rate, Random(3)), 2, 0.5f, levelDb = -26f).maxOf { abs(it) }
     assertThat(quiet).isLessThan(loud / 5f)
+  }
+}
+
+/** The noise bed on its own: colours, the high cut and the moving textures. */
+class NoiseBedTest {
+
+  private val rate = 48_000
+
+  private fun bed(color: NoiseColor, texture: NoiseTexture, seconds: Int = 20, calm: Float = 0.3f, seed: Int = 4): FloatArray {
+    val bed = NoiseBed(rate, Random(seed))
+    val out = FloatArray(rate * seconds)
+    var i = 0
+    repeat(rate * seconds / 480) {
+      bed.prepare(0.01f, calm, color, texture)
+      repeat(480) { out[i++] = bed.left() }
+    }
+    return out.copyOfRange(rate, out.size) // Skip the filters' start-up.
+  }
+
+  private fun rms(x: FloatArray) = sqrt(x.sumOf { it.toDouble() * it } / x.size)
+
+  /** Power at [hz] by the Goertzel algorithm, Hann-windowed so strong lows don't leak into the bin. */
+  private fun power(x: FloatArray, hz: Double): Double {
+    val w = 2 * PI * hz / rate
+    val c = 2 * cos(w)
+    var s1 = 0.0
+    var s2 = 0.0
+    for ((n, v) in x.withIndex()) {
+      val hann = 0.5 - 0.5 * cos(2 * PI * n / (x.size - 1))
+      val s0 = v * hann + c * s1 - s2
+      s2 = s1
+      s1 = s0
+    }
+    return s1 * s1 + s2 * s2 - c * s1 * s2
+  }
+
+  @Test
+  fun everyColourAndTexture_isAudible_balanced_andNeverClips() {
+    val levels = HashMap<String, Double>()
+    for (color in SoundscapeSettings.BED_COLORS) for (texture in NoiseTexture.entries) {
+      val x = bed(color, texture)
+      assertThat(x.maxOf { abs(it) }).isLessThan(1f)
+      levels["$color/$texture"] = rms(x)
+    }
+    println(levels.entries.sortedBy { it.key }.joinToString("\n") { "${it.key} rms=${"%.4f".format(it.value)}" })
+    val loudest = levels.values.max()
+    val quietest = levels.values.min()
+    // Within about 6 dB of each other, so switching colour or texture doesn't jump in volume.
+    assertThat(loudest / quietest).isLessThan(2.0)
+    assertThat(quietest).isGreaterThan(0.05)
+  }
+
+  @Test
+  fun highsAreCut_forEveryColour() {
+    for (color in SoundscapeSettings.BED_COLORS) {
+      val x = bed(color, NoiseTexture.STEADY, seconds = 6)
+      val low = power(x, 300.0)
+      val high = power(x, 6_000.0)
+      // At least 40 dB less power at 6 kHz than at 300 Hz.
+      assertThat(high).isLessThan(low * 1e-4)
+    }
+  }
+
+  @Test
+  fun windAndWaves_move_steadyDoesNot() {
+    /** Spread of loudness and brightness across half-second windows. */
+    fun movement(texture: NoiseTexture): Double {
+      val x = bed(NoiseColor.BROWN, texture, seconds = 40)
+      val window = rate / 2
+      val feats = (0 until x.size / window).map { w ->
+        val seg = x.copyOfRange(w * window, (w + 1) * window)
+        var crossings = 0
+        for (i in 1 until seg.size) if ((seg[i] >= 0f) != (seg[i - 1] >= 0f)) crossings++
+        Pair(rms(seg), crossings.toDouble())
+      }
+      fun cv(v: List<Double>): Double {
+        val mean = v.average()
+        return sqrt(v.sumOf { (it - mean) * (it - mean) } / v.size) / mean
+      }
+      return cv(feats.map { it.first }) + cv(feats.map { it.second })
+    }
+    val steady = movement(NoiseTexture.STEADY)
+    println("movement steady=$steady wind=${movement(NoiseTexture.WIND)} waves=${movement(NoiseTexture.WAVES)}")
+    assertThat(movement(NoiseTexture.WIND)).isGreaterThan(steady * 2)
+    assertThat(movement(NoiseTexture.WAVES)).isGreaterThan(steady * 2)
+  }
+
+  @Test
+  fun waveEnvelope_risesThenFalls() {
+    assertThat(NoiseBed.waveEnvelope(0.0)).isWithin(1e-9).of(0.0)
+    assertThat(NoiseBed.waveEnvelope(0.4)).isWithin(1e-9).of(1.0)
+    assertThat(NoiseBed.waveEnvelope(0.7)).isLessThan(1.0)
+    assertThat(NoiseBed.waveEnvelope(1.0)).isWithin(1e-9).of(0.0)
   }
 }
 
@@ -110,13 +247,13 @@ class SoundscapeTuningTest {
 
   @Test
   fun everyLayerAtZero_isSilent() {
-    assertThat(peak(SoundscapeSettings(rainLevel = 0f, droneLevel = 0f, bellLevel = 0f))).isLessThan(1e-4f)
+    assertThat(peak(SoundscapeSettings(noiseLevel = 0f, dropsLevel = 0f, droneLevel = 0f, bellLevel = 0f))).isLessThan(1e-4f)
   }
 
   @Test
   fun layerLevels_scaleTheOutput() {
-    val quiet = peak(SoundscapeSettings(rainLevel = 0.3f, droneLevel = 0.3f))
-    val loud = peak(SoundscapeSettings(rainLevel = 1.5f, droneLevel = 1.5f))
+    val quiet = peak(SoundscapeSettings(noiseLevel = 0.3f, dropsLevel = 0.3f, droneLevel = 0.3f))
+    val loud = peak(SoundscapeSettings(noiseLevel = 1.5f, dropsLevel = 1.5f, droneLevel = 1.5f))
     assertThat(loud).isGreaterThan(quiet * 2)
   }
 
@@ -124,10 +261,15 @@ class SoundscapeTuningTest {
   fun maxLevelsAtFullVolume_neverClip() {
     val synth = SoundscapeSynth(rate, Random(5))
     val block = FloatArray(960)
-    val tuning = SoundscapeSettings(rainLevel = 1.5f, droneLevel = 1.5f, bellLevel = 1.5f, bellThreshold = 0.4f, responseSec = 1f)
-    repeat(rate * 30 / 480) {
-      synth.render(block, 480, feedback = if (it < 1500) 0f else 1f, levelDb = 0f, tuning = tuning)
-      assertThat(block.maxOf { abs(it) }).isAtMost(1f)
+    for (texture in NoiseTexture.entries) for (color in SoundscapeSettings.BED_COLORS) {
+      val tuning = SoundscapeSettings(
+        noiseLevel = 1.5f, noiseColor = color, texture = texture, dropsLevel = 1.5f,
+        droneLevel = 1.5f, bellLevel = 1.5f, bellThreshold = 0.4f, responseSec = 1f,
+      )
+      repeat(rate * 30 / 480) {
+        synth.render(block, 480, feedback = if (it < 1500) 0f else 1f, levelDb = 0f, tuning = tuning)
+        assertThat(block.maxOf { abs(it) }).isAtMost(1f)
+      }
     }
   }
 

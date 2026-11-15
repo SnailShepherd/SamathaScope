@@ -1,6 +1,7 @@
 package com.mordin.samathascope.practice
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,20 +13,27 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlin.coroutines.coroutineContext
 
-/** User-adjustable scene settings (Settings → Practice scenes). */
-data class PracticeTuning(
-  /** Rescaled value (0..1) at which the tree is in full blossom; blossom starts 0.25 below it. */
-  val blossomThreshold: Float = DEFAULT_BLOSSOM_THRESHOLD,
-) {
+/**
+ * How quickly the tree's blossom builds while you stay above your typical level. [growSec] is the
+ * time from bare to full blossom with the value held well above typical; it fades half as fast.
+ */
+enum class BlossomSpeed(val storageValue: String, val growSec: Float) {
+  SLOW("slow", 180f),
+  NORMAL("normal", 90f),
+  FAST("fast", 40f);
+
   companion object {
-    const val DEFAULT_BLOSSOM_THRESHOLD = 0.6f
-    val BLOSSOM_THRESHOLD_RANGE = 0.3f..0.9f
+    fun fromStorage(value: String?): BlossomSpeed = entries.firstOrNull { it.storageValue == value } ?: NORMAL
   }
 }
+
+/** User-adjustable scene settings (Settings → Practice scenes). */
+data class PracticeTuning(val blossomSpeed: BlossomSpeed = BlossomSpeed.NORMAL)
 
 /** Something a scene reports for the session recording, e.g. a stone dropped or lost. */
 data class SceneEvent(val name: String, val value: Float = 0f)
@@ -59,6 +67,9 @@ interface PracticeScene {
   /** The user's scene settings; called whenever they change, on the main thread. */
   fun applyTuning(tuning: PracticeTuning) {}
 
+  /** The app's light or dark theme; called before every draw, on the main thread. */
+  fun applyTheme(dark: Boolean) {}
+
   /** Events since the last call; the host records them. */
   fun drainEvents(): List<SceneEvent> = emptyList()
 }
@@ -91,6 +102,7 @@ fun SceneCanvas(
   val isActive by rememberUpdatedState(active)
 
   val eventSink by rememberUpdatedState(onEvents)
+  val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
   LaunchedEffect(scene) {
     var lastFrameNs = 0L
@@ -134,6 +146,7 @@ fun SceneCanvas(
   Canvas(modifier = modifier) {
     // Reading the tick here ties redraws to the frame loop without recomposing.
     @Suppress("UNUSED_EXPRESSION") frameTick
+    scene.applyTheme(darkTheme)
     with(scene) { draw(clock.alpha, frame.input, frame.active) }
     if (frame.mist > 0.01f) drawRect(color = scene.mistColor.copy(alpha = frame.mist))
   }

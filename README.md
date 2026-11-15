@@ -48,21 +48,29 @@ Visual scenes for eyes-open practice. Sessions started here use the eyes-open ba
 
 Scenes stay still until a session starts (the candle is unlit). The first page, **Guide**, explains what drives every visual in each scene. During a session the baseline can be skipped and the artefact calibration run from below the scene.
 
+Flame and Tree sit on a teal background: deep in the dark theme, muted in the light theme.
+
 - **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha. Calm makes it burn still and bright, restlessness makes it flicker, clear drowsiness (above 55%) greys it, and a contaminated signal makes it gutter and smoke.
-- **Tree:** an ink-wash tree that the view drifts into forever at a constant pace. Calm makes the branches orderly, still and full of blossom; restlessness adds irregularity and wind. The **blossom threshold** is adjustable in the Guide and in Settings.
+- **Tree:** a fern-like double spiral the view zooms into forever, like a Mandelbrot zoom video. The tree is exactly self-similar, so the zoom loops seamlessly at a steady pace and the shape never changes. Restlessness stirs the small twigs. **Blossom builds** while you stay above your typical level and fades half as fast while you drift, so every return adds to it; its speed (Slow, Normal, Fast) is set in the Guide and in Settings.
 - **Tower:** a hands-free stone tower with real rigid-body physics. A crane sways above the tower and lowers a stone every 10 seconds. Calm narrows the sway and chooses flatter stones; the signal never pushes a stone. Stones that fall off are counted; a collapse costs height but the tower goes on.
 
 ### Audio feedback
 Choose the **feedback sound** in Settings:
 
 - **Noise:** continuous noise in white, pink, brown or blue.
-- **Soundscape** (for eyes-closed practice): as you settle, the rain thins to a drizzle, a drone resolves to a pure fifth, and after a while of steady calm, soft bells ring. Fully synthesised, never repeating. Tunable: volume, rain, drone and bell levels, drone key (the bells follow it), the level bells need, and response time.
+- **Soundscape** (for eyes-closed practice), fully synthesised and never repeating, with one section per layer in Settings:
+  - **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*. Louder and busier when restless, a faint hush when settled.
+  - **Drops:** water drops on a still surface, many when restless, a few when settled.
+  - **Drone:** a low chord that beats when restless and resolves to a pure fifth; its key is selectable and the bells follow it.
+  - **Bells:** rare soft bells after staying lightly, plainly or deeply settled for 8 seconds.
+  - **How closely it follows you:** quickly, gently or slowly.
+
+**Preview** plays the selected sound with the current settings outside a session; a Restless/Settled slider shows how it changes, and every setting is heard as it is changed.
 
 Noise options:
-- Continuous noise in white, pink, brown or blue.
-- By default, better feedback makes it quieter. "Invert reward" makes better feedback louder instead.
-- Adjustable sensitivity curve (gamma) and minimum/maximum noise level in dB.
-- A test beep checks the output.
+- Continuous noise in brown, pink, white or blue.
+- By default the noise gets quieter as you settle; it can get louder instead.
+- Loudest and quietest level in dB, and when the change happens (early or late as you settle).
 - If another app takes the audio (a call, a video), the session pauses; tap Resume when ready. Notification sounds only duck it briefly.
 - Stopping a session fades the noise out instead of cutting it.
 
@@ -156,7 +164,7 @@ When recording is on, each session is written to:
   - artefact terms and drowsiness evidence terms
   - classifier probabilities and state
   - the selected feedback source and its value
-- `practice_events.csv`: what a Practice scene did (`timestamp_ms,scene,event,value`), e.g. `stone_dropped`, `stone_lost`, `height`, `tree_rebase`; only written when a scene ran
+- `practice_events.csv`: what a Practice scene did (`timestamp_ms,scene,event,value`), e.g. `stone_dropped`, `stone_lost`, `height`, `tree_cycle`; only written when a scene ran
 - `meta.txt`: `key=value` lines: sample rate and format, app version, start time, window length, eyes mode, notch, feedback source, then the baseline (median and MAD per feature, or `none_provisional`) when calibration ends, and the end time and duration when the session stops
 
 ## Building
@@ -219,7 +227,7 @@ Recordings stay in the app's own storage; nothing leaves the phone unless you us
     - `NeuroSignal.kt`: rescaling, holding and interpolating the signal for scenes
     - `PracticeScene.kt`, `PracticeScenes.kt`, `PracticeTab.kt`: scene host, frame loop and tab
     - `kasina/`: AGSL candle flame
-    - `tree/`: endlessly zooming fractal tree (`FractalTree.kt` is the pure model)
+    - `tree/`: endlessly zooming, self-similar fractal tree (`FractalTree.kt` is the pure model)
     - `tower/`: stone tower (`StackPhysics.kt` interface and stone generator, `Dyn4jStackPhysics.kt`, `TowerGame.kt`, `TowerScene.kt`)
   - `App.kt`, `DashboardTab.kt`, `SettingsTab.kt`, `LearnTab.kt`, `Plots.kt`, `UiComponents.kt`: Compose UI
 - `gradle/libs.versions.toml`: dependency and plugin versions

@@ -22,8 +22,8 @@ class UserSettingsStoreTest {
       developerOptionsEnabled = true,
       practiceScene = PracticeSceneKind.TOWER,
       feedbackSound = FeedbackSound.SOUNDSCAPE,
-      soundscape = SoundscapeSettings(rainLevel = 0.5f, droneLevel = 1.25f, bellLevel = 0f, droneRoot = DroneRoot.D3, bellThreshold = 0.8f, responseSec = 6f),
-      blossomThreshold = 0.45f,
+      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, bellLevel = 0f, droneRoot = DroneRoot.D3, bellThreshold = 0.8f, responseSec = 6f),
+      blossomSpeed = com.mordin.samathascope.practice.BlossomSpeed.FAST,
     )
 
     UserSettingsStore(memory).save(settings)

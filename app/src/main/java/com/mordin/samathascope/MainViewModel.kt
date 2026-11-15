@@ -7,7 +7,6 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -78,7 +77,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       practiceScene = initialSettings.practiceScene,
       feedbackSound = initialSettings.feedbackSound,
       soundscape = initialSettings.soundscape,
-      blossomThreshold = initialSettings.blossomThreshold,
+      blossomSpeed = initialSettings.blossomSpeed,
     )
   )
   val ui: StateFlow<UiState> = _ui
@@ -106,6 +105,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   internal val practiceScenes = PracticeSceneCache()
 
   private val feedbackAudio = FeedbackAudio(ctx) { onAudioFocusLost() }
+  /** The Settings preview's own sound, separate from the session's. */
+  private var previewAudio: FeedbackAudio? = null
 
   private fun persistUserSettings() {
     val state = _ui.value
@@ -125,7 +126,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         practiceScene = state.practiceScene,
         feedbackSound = state.feedbackSound,
         soundscape = state.soundscape,
-        blossomThreshold = state.blossomThreshold,
+        blossomSpeed = state.blossomSpeed,
       )
     )
   }
@@ -152,6 +153,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val artefactPromptOrder = listOf(
     ArtefactPrompt.LOOK_LEFT_RIGHT,
     ArtefactPrompt.LOOK_UP_DOWN,
+    ArtefactPrompt.BLINK,
     ArtefactPrompt.JAW_CLENCH,
     ArtefactPrompt.FROWN,
     ArtefactPrompt.RELAX,
@@ -288,6 +290,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun selectTab(tab: AppTab) {
+    if (tab != AppTab.SETTINGS) stopSoundPreview()
     _ui.update { it.copy(selectedTab = tab) }
   }
 
@@ -400,6 +403,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun startSession() {
+    stopSoundPreview()
     synchronized(lock) {
       if (_ui.value.sessionRunning || !_ui.value.eegStreamReady) return
 
@@ -652,6 +656,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun setAudioEnabled(value: Boolean) = synchronized(lock) {
+    if (!value) stopSoundPreview()
     _ui.update { it.copy(audioEnabled = value) }
     persistUserSettings()
     if (!value) {
@@ -666,43 +671,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   fun setInvertReward(value: Boolean) {
     _ui.update { it.copy(invertReward = value) }
     persistUserSettings()
+    refreshSoundPreview()
   }
 
   fun setNoiseColor(value: NoiseColor) {
     _ui.update { it.copy(noiseColor = value) }
     noiseColorStore.save(value)
+    refreshSoundPreview()
   }
 
   /** Takes effect at the next scored window, cross-fading from the old sound to the new one. */
   fun setFeedbackSound(value: FeedbackSound) {
     _ui.update { it.copy(feedbackSound = value) }
     persistUserSettings()
+    refreshSoundPreview()
   }
 
   /** Soundscape tuning; the running synth picks it up with the next scored window. */
   fun setSoundscape(value: SoundscapeSettings) {
     _ui.update { it.copy(soundscape = value) }
     persistUserSettings()
+    refreshSoundPreview()
   }
 
-  fun setBlossomThreshold(value: Float) {
-    _ui.update { it.copy(blossomThreshold = value.coerceIn(0.3f, 0.9f)) }
+  fun setBlossomSpeed(value: com.mordin.samathascope.practice.BlossomSpeed) {
+    _ui.update { it.copy(blossomSpeed = value) }
     persistUserSettings()
   }
 
   fun setGamma(value: Float) {
     _ui.update { it.copy(gamma = value) }
     persistUserSettings()
+    refreshSoundPreview()
   }
 
   fun setGMinDb(value: Int) {
     _ui.update { it.copy(gMinDb = min(value, it.gMaxDb - 1)) }
     persistUserSettings()
+    refreshSoundPreview()
   }
 
   fun setGMaxDb(value: Int) {
     _ui.update { it.copy(gMaxDb = max(value, it.gMinDb + 1)) }
     persistUserSettings()
+    refreshSoundPreview()
   }
 
   /** Takes effect from the next session. */
@@ -867,6 +879,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     calibration.resetArtefactCapture()
     artefactPromptIndex = 0
     artefactPromptStartMs = nowMs()
+    playArtefactCue()
     _ui.update {
       it.copy(
         artefactCalibrationState = ArtefactCalibrationUiState(
@@ -918,19 +931,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     finishCleanCalibration(now = nowMs(), skipped = true)
   }
 
-  fun testBeep() {
-    viewModelScope.launch(Dispatchers.Default) {
-      try {
-        val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
-        try {
-          tg.startTone(ToneGenerator.TONE_PROP_BEEP, 220)
-          delay(250)
-        } finally {
-          tg.release()
-        }
-      } catch (_: Throwable) {
-      }
+  /**
+   * Plays the selected feedback sound with the current settings at [UiState.soundPreviewValue], so
+   * changes can be heard as they are made. Only outside a session: during one, the sound is live.
+   */
+  fun toggleSoundPreview() = synchronized(lock) {
+    if (previewAudio != null) {
+      stopSoundPreview()
+      return@synchronized
     }
+    if (_ui.value.sessionRunning) return@synchronized
+    val audio = FeedbackAudio(ctx) { stopSoundPreview() }
+    previewAudio = audio
+    val settings = _ui.value.feedbackAudioSettings()
+    audio.ensureStarted(settings, fadeIn = true)
+    audio.update(_ui.value.soundPreviewValue, settings)
+    audio.setMuted(false)
+    _ui.update { it.copy(soundPreviewPlaying = true) }
+  }
+
+  fun setSoundPreviewValue(value: Float) = synchronized(lock) {
+    _ui.update { it.copy(soundPreviewValue = value.coerceIn(0f, 1f)) }
+    refreshSoundPreview()
+  }
+
+  fun stopSoundPreview() = synchronized(lock) {
+    previewAudio?.shutdown()
+    previewAudio = null
+    if (_ui.value.soundPreviewPlaying) _ui.update { it.copy(soundPreviewPlaying = false) }
+  }
+
+  /** Hands changed settings to a playing preview. */
+  private fun refreshSoundPreview() = synchronized(lock) {
+    previewAudio?.update(_ui.value.soundPreviewValue, _ui.value.feedbackAudioSettings())
   }
 
   private fun startRecorderOrNull(): SessionRecorder? {
@@ -1114,7 +1147,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     if (_ui.value.artefactCalibrationState.running) {
       _ui.value.artefactCalibrationState.prompt?.let { prompt ->
-        calibration.addArtefactSample(prompt = prompt, features = features)
+        if (artefactWindowCounts(features.windowStartMs, features.windowEndMs, artefactPromptStartMs)) {
+          calibration.addArtefactSample(prompt = prompt, features = features)
+        }
       }
       return
     }
@@ -1244,10 +1279,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             artefactEmgNormalizationHfRatio = artefactCalibrationProfile.emgNormalizationHfRatio,
           )
         }
+        if (_ui.value.audioEnabled) BellSoundPlayer.playCalibrationComplete()
         syncFeedbackAudioState(fadeIn = true)
         return
       }
       artefactPromptStartMs = now
+      playArtefactCue()
     }
 
     val prompt = artefactPromptOrder[artefactPromptIndex]
@@ -1267,6 +1304,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
       )
     }
+  }
+
+  /** A soft chime at each artefact task change: the eyes may be busy, so the cue is a sound. */
+  private fun playArtefactCue() {
+    if (_ui.value.audioEnabled) BellSoundPlayer.playCue()
   }
 
   private fun maybeUpdateAdaptiveCalibration(now: Long) {
@@ -1475,6 +1517,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     return when (prompt) {
       ArtefactPrompt.LOOK_LEFT_RIGHT -> ctx.getString(R.string.artifact_prompt_look_left_right)
       ArtefactPrompt.LOOK_UP_DOWN -> ctx.getString(R.string.artifact_prompt_look_up_down)
+      ArtefactPrompt.BLINK -> ctx.getString(R.string.artifact_prompt_blink)
       ArtefactPrompt.JAW_CLENCH -> ctx.getString(R.string.artifact_prompt_jaw_clench)
       ArtefactPrompt.FROWN -> ctx.getString(R.string.artifact_prompt_frown)
       ArtefactPrompt.RELAX -> ctx.getString(R.string.artifact_prompt_relax)
@@ -1486,6 +1529,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   override fun onCleared() {
+    stopSoundPreview()
     sessionJob?.cancel()
     streamMonitorJob?.cancel()
     rawPreviewJob?.cancel()

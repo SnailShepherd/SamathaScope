@@ -166,6 +166,10 @@ class CalibrationManagerTest {
       features = feature(index = 3, logBeta = 0.3f, hfRatio = 0.82f)
     )
     manager.addArtefactSample(
+      prompt = ArtefactPrompt.BLINK,
+      features = feature(index = 5, logBeta = 0.3f, blinkRateHz = 3.0f)
+    )
+    manager.addArtefactSample(
       prompt = ArtefactPrompt.FROWN,
       features = feature(index = 4, logBeta = 0.3f, hfRatio = 0.68f)
     )
@@ -173,7 +177,9 @@ class CalibrationManagerTest {
     val profile = manager.buildArtefactCalibrationProfile()
 
     assertThat(profile.eyeMotionBlinkPeakHz).isWithin(1e-6f).of(2.2f)
-    assertThat(profile.blinkNormalizationHz).isWithin(1e-6f).of(1.32f)
+    // The deliberate-blink task sets the blink threshold: 60 % of its 3.0 Hz peak.
+    assertThat(profile.blinkTaskPeakHz).isWithin(1e-6f).of(3.0f)
+    assertThat(profile.blinkNormalizationHz).isWithin(1e-6f).of(1.8f)
     assertThat(profile.jawClenchHfPeakRatio).isWithin(1e-6f).of(0.82f)
     assertThat(profile.frownHfPeakRatio).isWithin(1e-6f).of(0.68f)
     assertThat(profile.emgNormalizationHfRatio).isWithin(1e-6f).of(0.492f)
@@ -217,5 +223,22 @@ class CalibrationManagerTest {
       lineNoiseRatio = 0.02f,
       signalGapMs = signalGapMs,
     )
+  }
+
+  @Test
+  fun artefactWindow_countsOnlyWhenMostlyInsideTheTask() {
+    val promptStart = 100_000L
+    val window = ANALYSIS_WINDOW_SECONDS * 1_000L
+    // A window that ends right as the task begins shows only the previous task.
+    assertThat(artefactWindowCounts(promptStart - window, promptStart, promptStart)).isFalse()
+    // Ending 2 s into the task: 1.5 s after the reaction time, too little.
+    assertThat(artefactWindowCounts(promptStart + 2_000L - window, promptStart + 2_000L, promptStart)).isFalse()
+    // Ending 3 s in: 2.5 s of task, enough.
+    assertThat(artefactWindowCounts(promptStart + 3_000L - window, promptStart + 3_000L, promptStart)).isTrue()
+    // The task is long enough to give at least three one-second windows of its own.
+    val counted = (0..ARTEFACT_PROMPT_SECONDS).count { endS ->
+      artefactWindowCounts(promptStart + endS * 1_000L - window, promptStart + endS * 1_000L, promptStart)
+    }
+    assertThat(counted).isAtLeast(3)
   }
 }

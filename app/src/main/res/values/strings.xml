@@ -101,29 +101,18 @@
 
   <string name="settings_audio_title">Audio</string>
   <string name="audio_enabled">Enable audio feedback</string>
-  <string name="invert_reward">Invert reward (louder means better)</string>
   <string name="noise_color_label">Noise color</string>
   <string name="feedback_sound_label">Feedback sound</string>
   <string name="feedback_sound_noise">Noise</string>
   <string name="feedback_sound_soundscape">Soundscape</string>
-  <string name="soundscape_helper">For eyes-closed practice. As you settle, the rain thins to a drizzle, the drone resolves to a pure fifth, and after a while of steady calm, soft bells ring.</string>
-  <string name="soundscape_volume">Soundscape volume: %1$d dB</string>
-  <string name="soundscape_rain_level">Rain: %1$d%%</string>
-  <string name="soundscape_drone_level">Drone: %1$d%%</string>
-  <string name="soundscape_bell_level">Bells: %1$d%% (0 turns them off)</string>
-  <string name="soundscape_bell_threshold">Bells ring above: %1$d%% for 8 s</string>
-  <string name="soundscape_response">Response time: %1$.1f s (how quickly the soundscape follows you)</string>
-  <string name="soundscape_drone_pitch">Drone key (bells are tuned to it)</string>
-  <string name="soundscape_reset">Reset soundscape tuning</string>
+  <string name="soundscape_helper">For eyes-closed practice. Restless: louder sea or wind, many drops, a wavering drone. Settled: a faint hush, a few drops, a pure chord, and after a while soft bells.</string>
+  <string name="soundscape_volume">Overall volume: %1$d dB</string>
+  <string name="soundscape_drone_pitch">Key (the bells are tuned to it)</string>
+  <string name="soundscape_reset">Reset soundscape settings</string>
   <string name="noise_color_white">White</string>
   <string name="noise_color_pink">Pink</string>
   <string name="noise_color_brown">Brown</string>
   <string name="noise_color_blue">Blue</string>
-  <string name="gamma_value">Sensitivity (gamma): %1$.2f</string>
-  <string name="base_noise_range">Base noise range (dB): min %1$d  max %2$d</string>
-  <string name="base_noise_min">Minimum (quiet)</string>
-  <string name="base_noise_max">Maximum (loud)</string>
-  <string name="test_beep">Test beep</string>
 
 
   <string name="settings_plot_title">Plots</string>
@@ -159,6 +148,7 @@
   <string name="artifact_calibration_complete">Artefact calibration saved. Blink and EMG thresholds now use your own capture examples.</string>
   <string name="artifact_prompt_look_left_right">Look left and right</string>
   <string name="artifact_prompt_look_up_down">Look up and down</string>
+  <string name="artifact_prompt_blink">Blink firmly, about once a second</string>
   <string name="artifact_prompt_jaw_clench">Clench your jaw</string>
   <string name="artifact_prompt_frown">Frown and tense your forehead</string>
   <string name="artifact_prompt_relax">Relax and return to neutral</string>
@@ -168,7 +158,7 @@
   <string name="learn_calibration_title">How calibration works</string>
   <string name="learn_calibration_body">The clean baseline calibration lasts 60 seconds. For the first 30 seconds you sit still with your eyes open; for the second 30 seconds you relax your face and close your eyes. Each half sets its own personal median and MAD baselines, and a session is scored against the half that matches its eyes setting (closed or open). During the session the baseline adapts slowly, over a 30-minute window blended with the calibration, so it follows electrode drift without erasing a sustained good state.</string>
   <string name="learn_artifact_calibration_title">Optional artefact calibration</string>
-  <string name="learn_artifact_calibration_body">After the clean baseline, you can run a short 25-second artefact capture. It records eye movements, jaw clench, and forehead tension so blink and EMG thresholds can be personalised without contaminating the clean meditation baseline.</string>
+  <string name="learn_artifact_calibration_body">After the clean baseline, you can run a short artefact capture of about 36 seconds: six 6-second tasks (look left and right, look up and down, blink, clench the jaw, frown, relax), each announced by a soft chime so your eyes can stay on the task. Blink and muscle thresholds are then personalised from your own examples, without touching the clean meditation baseline.</string>
   <string name="learn_score_title">Frontal-state feedback proxy</string>
   <string name="learn_score_body">The live reward is a personalised frontal-state classifier built from 5-second raw EEG windows, updated every second. Dashboard audio uses the source chosen in the Session card.</string>
   <string name="learn_metric_difference_title">Settled is not drowsy</string>
@@ -330,10 +320,13 @@
   <string name="practice_scene_tree_long">Tree</string>
   <string name="practice_scene_tower_long">Tower</string>
   <string name="practice_calibrating_hint">Calibrating your baseline. Follow the prompt on the scene.</string>
-  <string name="practice_artefact_offer">Optional: a 25-second artefact capture personalises blink and muscle thresholds.</string>
+  <string name="practice_artefact_offer">Optional: a 36-second artefact capture personalises blink and muscle thresholds. A soft chime announces each task.</string>
   <string name="practice_artefact_running">Artefact calibration: %1$s (%2$d s)</string>
-  <string name="practice_blossom_threshold">Blossom threshold: %1$d%%</string>
-  <string name="practice_blossom_threshold_helper" formatted="false">Full blossom when your value reaches this level; blossom starts opening 25 points below it. 50% is your typical level today, so lower it to see blossom sooner.</string>
+  <string name="practice_blossom_speed">Tree: how fast blossom builds</string>
+  <string name="practice_blossom_slow">Slow</string>
+  <string name="practice_blossom_normal">Normal</string>
+  <string name="practice_blossom_fast">Fast</string>
+  <string name="practice_blossom_speed_helper">Blossom builds while you stay above your typical level and fades half as fast while you drift, so every return adds to it. With your value well above typical, a bare tree reaches full blossom in about 3 minutes (Slow), 1.5 minutes (Normal) or 40 seconds (Fast).</string>
   <string name="settings_practice_title">Practice scenes</string>
 
   <string name="practice_guide_common_title">How the scenes listen</string>
@@ -354,14 +347,12 @@
   <string name="guide_flame_unlit">Unlit candle</string>
   <string name="guide_flame_unlit_why">No session running. The flame is lit when the session starts.</string>
   <string name="guide_tree_zoom">Zoom</string>
-  <string name="guide_tree_zoom_why">Always the same slow pace towards the centre, so the eyes can rest. It does not depend on the signal.</string>
-  <string name="guide_tree_order">Orderly, symmetric branches</string>
-  <string name="guide_tree_order_why">Calm. Restlessness gives newly drawn branches more irregular angles.</string>
-  <string name="guide_tree_sway">Wind sway</string>
-  <string name="guide_tree_sway_why">Restlessness. The tree goes still as you settle.</string>
+  <string name="guide_tree_zoom_why">Always the same slow, steady zoom towards the centre, like a Mandelbrot zoom video. The tree\'s shape never changes, so the eyes can rest.</string>
+  <string name="guide_tree_sway">Twigs stirring in the wind</string>
+  <string name="guide_tree_sway_why">Restlessness. Only the small twigs move, and they go still as you settle.</string>
   <string name="guide_tree_blossom">Blossom</string>
-  <string name="guide_tree_blossom_why">Calm at or above the blossom threshold (below). It follows a slowly eased value, so it needs a few steady seconds.</string>
-  <string name="guide_tree_grey">Grey paper and blossom</string>
+  <string name="guide_tree_blossom_why">Blossom builds while you stay above your typical level and fades half as fast while you drift. It holds while the signal is poor. Set its speed below.</string>
+  <string name="guide_tree_grey">Colours fading to grey</string>
   <string name="guide_tree_grey_why" formatted="false">Clear drowsiness (score above 55%).</string>
   <string name="guide_tower_sway">Crane sway: width and speed</string>
   <string name="guide_tower_sway_why">Restlessness. Calm brings the crane to the tower\'s centre and slows it, so stones are released where they can rest.</string>
@@ -391,4 +382,51 @@
   <string name="learn_link_hasenkamp">Hasenkamp et al. (2012), NeuroImage</string>
   <string name="learn_link_brewer">Brewer et al. (2011), PNAS</string>
   <string name="learn_deep_dive_title">Deep dive: choose a metric</string>
+  <!-- Sound settings -->
+  <string name="noise_helper">Plain noise whose loudness follows your value. It is the clearest signal, good for training with eyes open or closed.</string>
+  <string name="preview_title">Preview</string>
+  <string name="preview_play">Play</string>
+  <string name="preview_stop">Stop</string>
+  <string name="preview_helper">Hear the selected sound with these settings. Move the slider to hear how it changes as you settle.</string>
+  <string name="preview_restless">Restless</string>
+  <string name="preview_settled">Settled</string>
+  <string name="preview_during_session">A session is running, so you are hearing the sound live.</string>
+  <string name="noise_direction_title">As you settle, the noise gets</string>
+  <string name="noise_quieter_when_settled">Quieter</string>
+  <string name="noise_louder_when_settled">Louder</string>
+  <string name="noise_color_helper">Brown is the deepest and softest, white the brightest. Pink lies between.</string>
+  <string name="noise_volume_title">Volume range</string>
+  <string name="noise_loudest">Loudest: %1$d dB (%2$s)</string>
+  <string name="noise_quietest">Quietest: %1$d dB (%2$s)</string>
+  <string name="noise_range_summary">Restless %1$d dB to settled %2$d dB</string>
+  <string name="when_restless">when restless</string>
+  <string name="when_settled">when settled</string>
+  <string name="noise_curve_title">When the change happens</string>
+  <string name="noise_curve_helper">Early: the volume starts changing as soon as you begin to settle. Late: it stays put until you are clearly settled, then changes quickly.</string>
+  <string name="noise_curve_early">Early</string>
+  <string name="noise_curve_late">Late</string>
+  <string name="level_off">off</string>
+  <string name="soundscape_volume_title">Volume</string>
+  <string name="soundscape_layer_level">Level: %1$s</string>
+  <string name="soundscape_bed_title">Sea and wind</string>
+  <string name="soundscape_bed_helper">A noise bed with the high frequencies cut. Louder and busier when restless, a faint hush when settled.</string>
+  <string name="soundscape_bed_movement">Movement</string>
+  <string name="texture_waves">Waves</string>
+  <string name="texture_wind">Wind</string>
+  <string name="texture_steady">Steady</string>
+  <string name="soundscape_drops_title">Drops</string>
+  <string name="soundscape_drops_helper">Soft water drops. Many when restless, only a few when settled.</string>
+  <string name="soundscape_drone_title">Drone</string>
+  <string name="soundscape_drone_helper">A low chord. It beats and wavers when restless and becomes a pure, still fifth as you settle.</string>
+  <string name="soundscape_bells_title">Bells</string>
+  <string name="soundscape_bells_helper">Rare soft bells, a reward for staying settled for at least 8 seconds.</string>
+  <string name="soundscape_bells_when">Ring when you stay</string>
+  <string name="bells_light">Lightly settled</string>
+  <string name="bells_steady">Settled</string>
+  <string name="bells_deep">Deeply settled</string>
+  <string name="soundscape_response_title">How closely it follows you</string>
+  <string name="soundscape_response_helper">Quickly: every change in your value is heard within a second or two. Slowly: the soundscape drifts, smoothing over brief changes.</string>
+  <string name="response_quick">Quickly</string>
+  <string name="response_gentle">Gently</string>
+  <string name="response_slow">Slowly</string>
 </resources>

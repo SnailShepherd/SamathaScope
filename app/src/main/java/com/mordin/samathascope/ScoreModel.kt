@@ -36,6 +36,8 @@ data class ArtefactCalibrationProfile(
   val eyeMotionBlinkPeakHz: Float = 0f,
   val jawClenchHfPeakRatio: Float = 0f,
   val frownHfPeakRatio: Float = 0f,
+  /** Peak blink rate during the deliberate-blink task; 0 if that task gave no sample. */
+  val blinkTaskPeakHz: Float = 0f,
 )
 
 data class FeatureZScores(

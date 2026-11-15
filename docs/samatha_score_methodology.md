@@ -113,7 +113,7 @@ Rules:
 
 ### 2. Optional artefact calibration
 
-After the clean baseline, the app offers a `25 s` artefact capture: `5 s` each of looking left/right, looking up/down, jaw clench, frown, and relaxing. These windows only personalise the blink and EMG normalisation thresholds; they never enter the clean baseline.
+After the clean baseline, the app offers a `36 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking firmly about once a second, jaw clench, frown, and relaxing. A soft chime announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink normalisation is `max(1.0, 0.6 * blink-task peak)` (eye movements stand in if the blink task gave no sample); the EMG normalisation is `max(0.35, 0.6 * max(jaw peak, frown peak))`. These windows never enter the clean baseline.
 
 ## Stage 1: quality gate (`ScoreModel.kt`)
 
@@ -214,9 +214,11 @@ Audio (`FeedbackAudio.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `Soundscap
 - stop, disconnect, audio-off and app shutdown fade the noise out over `0.6 s`
 
 - soundscape: the feedback value, eased over `3 s`, sets
-  - rain level `0.025 + 0.30 * (1 - v)^1.3` and droplet grains `3 + 45 * (1 - v)` per second
+  - noise-bed level `0.08 + 0.92 * (1 - v)^1.3`: brown, pink or white noise (each normalised to about the same loudness) through two cascaded `2.4 kHz` low-passes, then a texture: *Steady* (`900 Hz` low-pass), *Wind* (two band-pass resonances at `200-1100 Hz` and `650-1950 Hz` drifting at random, plus gusts; restlessness speeds them up and deepens the gusts) or *Waves* (swells every `6.5-12.5 s`, slower when settled, with the low-pass opening from `220 Hz` to `1.8 kHz` at each crest). Filters are topology-preserving state-variable filters.
+  - drops `1.5 + 22 * (1 - v)` per second: a `2-5 ms` noise burst exciting a body resonance at `500-1600 Hz` (Q `18-32`) and a weaker upper mode, with no pitch glide, through a `2.8 kHz` low-pass
   - drone detuning of the fifth and octave `0.012 * (1 - v)` (audible beating when restless, a pure fifth when settled)
-  - bells: only after `v >= 0.65` for `8 s`, at least `12 s` apart, with a chance of `0.04 + 0.12 * (v - 0.65) / 0.35` per second
+  - bells: only after `v >= t` for `8 s`, at least `12 s` apart, with a chance of `0.04 + 0.12 * (v - t) / (1 - t)` per second, where `t` is `0.55`, `0.65` or `0.75` (lightly, plainly or deeply settled)
+  - the easing time is `1.5`, `3` or `6 s` (follows quickly, gently or slowly)
   - overall volume is the *Soundscape volume* (`gMaxDb`); the value changes the timbre, not the loudness
 
 ## Practice scenes (`practice/`)
@@ -230,6 +232,8 @@ Scenes don't read the raw metric. `NeuroSignalAdapter` (`NeuroSignal.kt`) turns 
 - **interpolation:** `NeuroInterpolator` ramps between window values over `1 s` so scenes animate at frame rate.
 
 Scenes step on a fixed timestep (`FixedStepClock`, at most `8` steps per frame). Sessions started from the Practice tab use the eyes-open baseline.
+
+Tree (`tree/`): every branch's shape comes from a hashed key, and the key of the grandchild reached along the main shoots returns to the root's key, so that subtree is an exact scaled, rotated copy of the whole tree, related by one similarity map `T`. The camera zooms towards `T`'s fixed point at `2x` per `20 s` while counter-rotating by `T`'s angle; after one cycle (`ln(1/scale) / rate`) the picture is identical and the cycle restarts, so the zoom is seamless and needs no rebasing. The start zoom is deep enough that branches outside the loop's subtree can't reach the screen. Two copies turned half a turn about the centre form a double spiral. Branches are quadratic curves leaving halfway between the parent's direction and their own, so the spirals are smooth. Only branches shorter than about `110 dp` on screen sway, which keeps the loop seamless. Blossom is a level `0..1` that rises at `(v - 0.5) / 0.2` (capped at `1`) per `growSec` (`180`, `90` or `40 s`) while above typical, falls half as fast below it, and holds while the signal is held or lost.
 
 Tower physics (`tower/`): dyn4j 6.0.0 in SI units with `g = 9.81 m/s^2`, granite density, friction `0.65`, restitution `0.08`, no linear damping, angular damping `0.02`, a `1/120 s` step with `20` velocity and `10` position iterations, continuous collision detection and sleeping. The signal only sets initial conditions (crane sway amplitude `0.06-0.75 m` and frequency `0.07-0.22 Hz`, stone flatness); a released stone keeps the crane's velocity. Stones are lowered to `0.12 m` above the top before release. Settled stones asleep for `2 s` and more than `1.2 m` below the top are frozen; at most `25` stay dynamic. Unit tests check the engine against free-fall time, the friction angle, rebound height and resting drift.
 

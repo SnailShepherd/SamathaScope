@@ -17,6 +17,8 @@ class SceneShaderTest {
       setFloatUniform("desaturation", 0.2f)
       setFloatUniform("flame", 1f)
       setFloatUniform("smoke", 0.5f)
+      setFloatUniform("background", 0.05f, 0.15f, 0.16f)
+      setFloatUniform("backgroundEdge", 0.02f, 0.06f, 0.07f)
     }
   }
 }

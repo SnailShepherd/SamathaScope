@@ -4,7 +4,27 @@ package com.mordin.samathascope
 internal const val CALIBRATION_SECONDS = 60
 
 /** Length of each guided artefact-calibration prompt (look left/right, jaw clench, ...). */
-internal const val ARTEFACT_PROMPT_SECONDS = 5
+/**
+ * Each artefact task lasts this long. Analysis windows are [ANALYSIS_WINDOW_SECONDS] long, so a task
+ * must outlast the reaction time plus [ARTEFACT_MIN_OVERLAP_MS] to yield samples of its own.
+ */
+internal const val ARTEFACT_PROMPT_SECONDS = 6
+
+/** Time to react to the chime that announces a task; windows before it don't count. */
+internal const val ARTEFACT_REACTION_MS = 500L
+
+/** A window counts towards a task only with at least this much of it inside the task. */
+internal const val ARTEFACT_MIN_OVERLAP_MS = 2_500L
+
+/**
+ * True when an analysis window ([windowStartMs]..[windowEndMs]) mostly shows the task that started at
+ * [promptStartMs]: at least [ARTEFACT_MIN_OVERLAP_MS] of it lies after the task began (plus the
+ * reaction time). Without this, a window would mix the end of one task with the start of the next.
+ */
+internal fun artefactWindowCounts(windowStartMs: Long, windowEndMs: Long, promptStartMs: Long): Boolean {
+  val insideMs = windowEndMs - maxOf(windowStartMs, promptStartMs + ARTEFACT_REACTION_MS)
+  return insideMs >= ARTEFACT_MIN_OVERLAP_MS
+}
 
 data class RobustBaselineStat(
   val median: Float,
@@ -235,6 +255,10 @@ class CalibrationManager(
       .filter { it.prompt == ArtefactPrompt.LOOK_LEFT_RIGHT || it.prompt == ArtefactPrompt.LOOK_UP_DOWN }
       .maxOfOrNull { it.features.blinkRateHz }
       ?: 0f
+    val blinkTaskPeak = artefactSamples
+      .filter { it.prompt == ArtefactPrompt.BLINK }
+      .maxOfOrNull { it.features.blinkRateHz }
+      ?: 0f
     val jawPeak = artefactSamples
       .filter { it.prompt == ArtefactPrompt.JAW_CLENCH }
       .maxOfOrNull { it.features.hfRatio }
@@ -245,11 +269,14 @@ class CalibrationManager(
       ?: 0f
 
     return ArtefactCalibrationProfile(
-      blinkNormalizationHz = maxOf(1.0f, eyeMotionBlinkPeak * 0.6f),
+      // Deliberate blinks are the best example of what a blink looks like in this person's signal;
+      // eye movements stand in when the blink task gave no sample.
+      blinkNormalizationHz = maxOf(1.0f, (if (blinkTaskPeak > 0f) blinkTaskPeak else eyeMotionBlinkPeak) * 0.6f),
       emgNormalizationHfRatio = maxOf(0.35f, maxOf(jawPeak, frownPeak) * 0.6f),
       eyeMotionBlinkPeakHz = eyeMotionBlinkPeak,
       jawClenchHfPeakRatio = jawPeak,
       frownHfPeakRatio = frownPeak,
+      blinkTaskPeakHz = blinkTaskPeak,
     )
   }
 

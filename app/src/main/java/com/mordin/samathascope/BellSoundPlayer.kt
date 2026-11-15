@@ -8,23 +8,35 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 object BellSoundPlayer {
-  fun playCalibrationComplete() {
+  /** A fuller three-partial chime: calibration finished. */
+  fun playCalibrationComplete() = play(
+    durationSeconds = 0.9,
+    decayPerSecond = 4.2,
+    gain = 0.18f,
+    partials = listOf(660.0 to 1.0, 990.0 to 0.45, 1320.0 to 0.20),
+  )
+
+  /** A short, soft single chime: the next artefact-calibration task starts now. */
+  fun playCue() = play(
+    durationSeconds = 0.45,
+    decayPerSecond = 7.0,
+    gain = 0.12f,
+    partials = listOf(784.0 to 1.0, 1568.0 to 0.25),
+  )
+
+  private fun play(durationSeconds: Double, decayPerSecond: Double, gain: Float, partials: List<Pair<Double, Double>>) {
     Thread {
       try {
         val sampleRate = 24_000
-        val durationSeconds = 0.9
         val sampleCount = (sampleRate * durationSeconds).toInt()
         val pcm = ShortArray(sampleCount)
 
         for (i in 0 until sampleCount) {
           val time = i / sampleRate.toDouble()
-          val envelope = exp(-4.2 * time).toFloat()
-          val tone = (
-            sin(2.0 * PI * 660.0 * time) +
-              (0.45 * sin(2.0 * PI * 990.0 * time)) +
-              (0.20 * sin(2.0 * PI * 1320.0 * time))
-            ).toFloat()
-          pcm[i] = (tone * envelope * 0.18f * 32767f).toInt().toShort()
+          // A 5 ms attack so the chime starts without a click.
+          val envelope = (exp(-decayPerSecond * time) * minOf(1.0, time / 0.005)).toFloat()
+          val tone = partials.sumOf { (hz, amp) -> amp * sin(2.0 * PI * hz * time) }.toFloat()
+          pcm[i] = (tone * envelope * gain * 32767f).toInt().toShort()
         }
 
         val track = AudioTrack.Builder()
