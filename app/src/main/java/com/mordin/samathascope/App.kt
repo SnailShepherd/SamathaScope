@@ -157,6 +157,10 @@ private fun MainScreen(vm: MainViewModel) {
           onStartSession = startPracticeSession,
           onTogglePause = vm::togglePause,
           onStopSession = vm::stopSession,
+          onSkipCalibration = vm::skipCalibration,
+          onStartArtefactCalibration = vm::startArtefactCalibration,
+          onSkipArtefactCalibration = vm::skipArtefactCalibration,
+          onBlossomThresholdChange = vm::setBlossomThreshold,
           onSceneEvents = vm::recordPracticeEvents,
         )
 
@@ -165,6 +169,8 @@ private fun MainScreen(vm: MainViewModel) {
           onAudioEnabledChange = vm::setAudioEnabled,
           onInvertRewardChange = vm::setInvertReward,
           onFeedbackSoundChange = vm::setFeedbackSound,
+          onSoundscapeChange = vm::setSoundscape,
+          onBlossomThresholdChange = vm::setBlossomThreshold,
           onNoiseColorChange = vm::setNoiseColor,
           onGammaChange = vm::setGamma,
           onGMinDbChange = vm::setGMinDb,

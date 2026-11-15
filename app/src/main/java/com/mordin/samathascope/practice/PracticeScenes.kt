@@ -23,6 +23,7 @@ internal class PracticeSceneCache {
 }
 
 internal fun createPracticeScene(kind: PracticeSceneKind, seed: Long): PracticeScene = when (kind) {
+  PracticeSceneKind.GUIDE -> error("The guide is not a scene")
   PracticeSceneKind.KASINA -> KasinaScene()
   PracticeSceneKind.TREE -> TreeScene(seed)
   PracticeSceneKind.TOWER -> TowerScene(seed)

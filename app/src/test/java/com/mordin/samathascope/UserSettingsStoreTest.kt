@@ -22,6 +22,8 @@ class UserSettingsStoreTest {
       developerOptionsEnabled = true,
       practiceScene = PracticeSceneKind.TOWER,
       feedbackSound = FeedbackSound.SOUNDSCAPE,
+      soundscape = SoundscapeSettings(rainLevel = 0.5f, droneLevel = 1.25f, bellLevel = 0f, droneRoot = DroneRoot.D3, bellThreshold = 0.8f, responseSec = 6f),
+      blossomThreshold = 0.45f,
     )
 
     UserSettingsStore(memory).save(settings)

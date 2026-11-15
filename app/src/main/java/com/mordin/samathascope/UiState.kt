@@ -22,14 +22,18 @@ enum class AppTab {
   LEARN,
 }
 
-/** The visual scenes on the Practice tab. */
+/** The pages of the Practice tab: the guide, then the visual scenes. */
 enum class PracticeSceneKind(val storageValue: String) {
+  /** How each scene responds to the signal. Not a scene. */
+  GUIDE("guide"),
   KASINA("kasina"),
   TREE("tree"),
   TOWER("tower");
 
+  val isScene: Boolean get() = this != GUIDE
+
   companion object {
-    fun fromStorage(value: String?): PracticeSceneKind = entries.firstOrNull { it.storageValue == value } ?: KASINA
+    fun fromStorage(value: String?): PracticeSceneKind = entries.firstOrNull { it.storageValue == value } ?: GUIDE
   }
 }
 
@@ -180,6 +184,7 @@ data class UiState(
   val invertReward: Boolean = false,
   val noiseColor: NoiseColor = NoiseColor.WHITE,
   val feedbackSound: FeedbackSound = FeedbackSound.NOISE,
+  val soundscape: SoundscapeSettings = SoundscapeSettings(),
   val gamma: Float = 1.6f,
   val gMinDb: Int = -30,
   val gMaxDb: Int = -3,
@@ -197,7 +202,9 @@ data class UiState(
   val recordedSessionAvailable: Boolean = false,
 
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
-  val practiceScene: PracticeSceneKind = PracticeSceneKind.KASINA,
+  val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
+  /** Rescaled value at which the tree is in full blossom (see PracticeTuning). */
+  val blossomThreshold: Float = 0.6f,
   /** Shows the debug raw replay controls. */
   val developerOptionsEnabled: Boolean = false,
 )

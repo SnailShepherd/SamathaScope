@@ -10,6 +10,7 @@ internal data class FeedbackAudioSettings(
   val gMinDb: Int,
   val gMaxDb: Int,
   val sound: FeedbackSound = FeedbackSound.NOISE,
+  val soundscape: SoundscapeSettings = SoundscapeSettings(),
 ) {
   companion object {
     val DEFAULT = FeedbackAudioSettings(
@@ -29,6 +30,7 @@ internal fun UiState.feedbackAudioSettings() = FeedbackAudioSettings(
   gMinDb = gMinDb,
   gMaxDb = gMaxDb,
   sound = feedbackSound,
+  soundscape = soundscape,
 )
 
 /**

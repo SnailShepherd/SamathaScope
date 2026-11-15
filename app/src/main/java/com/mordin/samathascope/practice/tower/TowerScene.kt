@@ -34,7 +34,7 @@ internal class TowerScene(seed: Long) : PracticeScene {
 
   override fun drainEvents(): List<SceneEvent> = game.drainEvents()
 
-  override fun DrawScope.draw(alpha: Float, input: NeuroInput) {
+  override fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean) {
     val scale = size.height / TowerGame.VIEW_HEIGHT.toFloat()
     val bottom = game.cameraBottom
     fun sx(x: Double) = (size.width / 2 + x * scale).toFloat()

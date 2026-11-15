@@ -14,6 +14,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
+import kotlin.coroutines.coroutineContext
+
+/** User-adjustable scene settings (Settings → Practice scenes). */
+data class PracticeTuning(
+  /** Rescaled value (0..1) at which the tree is in full blossom; blossom starts 0.25 below it. */
+  val blossomThreshold: Float = DEFAULT_BLOSSOM_THRESHOLD,
+) {
+  companion object {
+    const val DEFAULT_BLOSSOM_THRESHOLD = 0.6f
+    val BLOSSOM_THRESHOLD_RANGE = 0.3f..0.9f
+  }
+}
 
 /** Something a scene reports for the session recording, e.g. a stone dropped or lost. */
 data class SceneEvent(val name: String, val value: Float = 0f)
@@ -35,8 +47,14 @@ interface PracticeScene {
 
   fun step(dt: Float, input: NeuroInput)
 
-  /** [alpha] is how far render time is past the last step (0..1), for interpolating poses. */
-  fun DrawScope.draw(alpha: Float, input: NeuroInput)
+  /**
+   * [alpha] is how far render time is past the last step (0..1), for interpolating poses. [active]
+   * is false outside a session: the scene shows its still, resting form (the candle is unlit).
+   */
+  fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean)
+
+  /** The user's scene settings; called whenever they change, on the main thread. */
+  fun applyTuning(tuning: PracticeTuning) {}
 
   /** Events since the last call; the host records them. */
   fun drainEvents(): List<SceneEvent> = emptyList()
@@ -47,13 +65,15 @@ interface PracticeScene {
  * interpolated [NeuroInput], and redraws at most [PracticeScene.maxFps] times a second. Redraws
  * invalidate only the draw phase, never recomposition.
  *
- * [running] false freezes the simulation (a paused session); the last frame stays on screen.
+ * Scenes only move during a session: [active] says a session runs, [running] that it is also not
+ * paused. Outside a session the scene is drawn once, still, and the frame loop costs nothing.
  * While the signal is held, a soft veil drifts over the scene, so contamination reads as weather.
  */
 @Composable
 fun SceneCanvas(
   scene: PracticeScene,
   input: StateFlow<NeuroInput?>,
+  active: Boolean,
   running: Boolean,
   onEvents: (List<SceneEvent>) -> Unit,
   modifier: Modifier = Modifier,
@@ -65,14 +85,18 @@ fun SceneCanvas(
   // redraw, so the fps cap holds.
   val frame = remember(scene) { FrameState() }
   val isRunning by rememberUpdatedState(running)
+  val isActive by rememberUpdatedState(active)
+
   val eventSink by rememberUpdatedState(onEvents)
 
   LaunchedEffect(scene) {
     var lastFrameNs = 0L
     var lastDrawNs = 0L
     var lastSubmitted: NeuroInput? = null
+    // A still scene needs one redraw whenever its state changes (start, pause, stop), none otherwise.
+    var lastDrawnState: Pair<Boolean, Boolean>? = null
     val minDrawIntervalNs = (1_000_000_000L / scene.maxFps) * 9 / 10
-    while (isActive) {
+    while (coroutineContext.isActive) {
       withFrameNanos { nowNs ->
         val nowMs = nowNs / 1_000_000L
         val latest = input.value ?: NeuroInput.IDLE
@@ -89,8 +113,13 @@ fun SceneCanvas(
           frame.mist += (mistTarget - frame.mist) * (frameDt / MIST_EASE_SEC).coerceIn(0f, 1f)
         }
         frame.input = sample
-        if (nowNs - lastDrawNs >= minDrawIntervalNs) {
+        frame.active = isActive
+        if (!isActive) frame.mist = 0f
+        val state = isActive to isRunning
+        val stateChanged = state != lastDrawnState
+        if (stateChanged || (isRunning && nowNs - lastDrawNs >= minDrawIntervalNs)) {
           lastDrawNs = nowNs
+          lastDrawnState = state
           frameTick = nowNs
         }
         val events = scene.drainEvents()
@@ -102,7 +131,7 @@ fun SceneCanvas(
   Canvas(modifier = modifier) {
     // Reading the tick here ties redraws to the frame loop without recomposing.
     @Suppress("UNUSED_EXPRESSION") frameTick
-    with(scene) { draw(clock.alpha, frame.input) }
+    with(scene) { draw(clock.alpha, frame.input, frame.active) }
     if (frame.mist > 0.01f) drawRect(color = scene.mistColor.copy(alpha = frame.mist))
   }
 }
@@ -110,6 +139,7 @@ fun SceneCanvas(
 private class FrameState {
   var input: NeuroInput = NeuroInput.IDLE
   var mist: Float = 0f
+  var active: Boolean = false
 }
 
 private const val MIST_HELD = 0.45f

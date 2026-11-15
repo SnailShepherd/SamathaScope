@@ -77,6 +77,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
       practiceScene = initialSettings.practiceScene,
       feedbackSound = initialSettings.feedbackSound,
+      soundscape = initialSettings.soundscape,
+      blossomThreshold = initialSettings.blossomThreshold,
     )
   )
   val ui: StateFlow<UiState> = _ui
@@ -122,6 +124,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         developerOptionsEnabled = state.developerOptionsEnabled,
         practiceScene = state.practiceScene,
         feedbackSound = state.feedbackSound,
+        soundscape = state.soundscape,
+        blossomThreshold = state.blossomThreshold,
       )
     )
   }
@@ -672,6 +676,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   /** Takes effect at the next scored window, cross-fading from the old sound to the new one. */
   fun setFeedbackSound(value: FeedbackSound) {
     _ui.update { it.copy(feedbackSound = value) }
+    persistUserSettings()
+  }
+
+  /** Soundscape tuning; the running synth picks it up with the next scored window. */
+  fun setSoundscape(value: SoundscapeSettings) {
+    _ui.update { it.copy(soundscape = value) }
+    persistUserSettings()
+  }
+
+  fun setBlossomThreshold(value: Float) {
+    _ui.update { it.copy(blossomThreshold = value.coerceIn(0.3f, 0.9f)) }
     persistUserSettings()
   }
 

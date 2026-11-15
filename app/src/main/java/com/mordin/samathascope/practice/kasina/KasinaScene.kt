@@ -51,10 +51,13 @@ internal class KasinaScene : PracticeScene {
   private var steadiness = KasinaParams.RESTING.steadiness
   private var brightness = KasinaParams.RESTING.brightness
   private var desaturation = KasinaParams.RESTING.desaturation
+  /** 0 = unlit candle; rises to 1 over a couple of seconds once the session starts. */
+  private var flame = 0f
 
   override fun step(dt: Float, input: NeuroInput) {
     // Wrapped so the shader's noise inputs stay small; the jump every hour is lost in the flicker.
     time = (time + dt) % TIME_WRAP_SEC
+    flame = (flame + dt / IGNITE_SEC).coerceAtMost(1f)
     val target = KasinaParams.from(input)
     val k = 1f - exp(-dt / PARAM_EASE_SEC)
     steadiness += (target.steadiness - steadiness) * k
@@ -62,7 +65,8 @@ internal class KasinaScene : PracticeScene {
     desaturation += (target.desaturation - desaturation) * k
   }
 
-  override fun DrawScope.draw(alpha: Float, input: NeuroInput) {
+  override fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean) {
+    shader.setFloatUniform("flame", if (active) flame else 0f)
     shader.setFloatUniform("resolution", size.width, size.height)
     shader.setFloatUniform("time", time)
     shader.setFloatUniform("steadiness", steadiness)
@@ -74,6 +78,7 @@ internal class KasinaScene : PracticeScene {
   private companion object {
     const val PARAM_EASE_SEC = 1.5f
     const val TIME_WRAP_SEC = 3_600f
+    const val IGNITE_SEC = 2.5f
   }
 }
 
@@ -87,6 +92,7 @@ uniform float time;
 uniform float steadiness;
 uniform float brightness;
 uniform float desaturation;
+uniform float flame;
 
 float hash(float2 p) {
   p = fract(p * 0.3183099 + float2(0.71, 0.113));
@@ -123,7 +129,9 @@ half4 main(float2 fragCoord) {
   uv.y = -uv.y;
 
   float flicker = mix(0.24, 0.025, steadiness);
-  float height = 0.24 + 0.09 * brightness;
+  // Igniting: the flame grows from the wick, so an unlit candle (flame = 0) shows no fire at all.
+  float lit = smoothstep(0.0, 1.0, flame);
+  float height = (0.24 + 0.09 * brightness) * mix(0.15, 1.0, lit);
   float rise = max(uv.y, 0.0) / height;
 
   // Noise rising through the flame bends it; the whole flame sways slowly.
@@ -138,9 +146,10 @@ half4 main(float2 fragCoord) {
   float body = (1.0 - smoothstep(halfWidth * 0.35, halfWidth, abs(p.x)));
   body *= smoothstep(-0.28, 0.0, y) * (1.0 - smoothstep(tip * 0.8, tip, y));
 
+  body *= lit;
   float core = pow(body, 3.0) * (1.0 - smoothstep(0.1, 0.65, y));
   float glowDist = length(float2(uv.x, uv.y - height * 0.35));
-  float glow = exp(-glowDist * 7.0) * (0.25 + 0.35 * brightness);
+  float glow = exp(-glowDist * 7.0) * (0.25 + 0.35 * brightness) * lit;
 
   float3 col = float3(0.015, 0.016, 0.022);
   // The candle: a soft wax column under the flame, lit by its glow.

@@ -1,7 +1,6 @@
 package com.mordin.samathascope
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -30,32 +29,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-// Learn tab: metric deep dive and foundations.
+// Learn tab: one "Learn focus" panel whose two views (metrics, foundations) sit inside it.
 
 private enum class LearnViewMode {
   METRICS,
   FOUNDATIONS,
 }
 
+/** An external link shown under a Learn card. */
+private data class LearnLink(val label: Int, val url: String)
+
 @Composable
 internal fun LearnTab() {
-  val uriHandler = LocalUriHandler.current
   var viewMode by rememberSaveable { mutableStateOf(LearnViewMode.METRICS) }
-  var selectedMetricName by rememberSaveable { mutableStateOf(PlotType.MEDITATION_PROXY.name) }
-
-  val selectedMetric = PlotType.entries.firstOrNull { it.name == selectedMetricName } ?: PlotType.MEDITATION_PROXY
-  val selectedEntry = MetricGlossary.entryFor(selectedMetric)
 
   Column(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
       .padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp)
   ) {
     Panel {
       Text(stringResource(R.string.learn_mode_title), fontWeight = FontWeight.SemiBold)
-      Spacer(Modifier.height(8.dp))
+      Spacer(Modifier.height(4.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CompactActionButton(
           label = stringResource(R.string.learn_mode_metrics),
@@ -70,113 +66,123 @@ internal fun LearnTab() {
           onClick = { viewMode = LearnViewMode.FOUNDATIONS },
         )
       }
-    }
-
-    if (viewMode == LearnViewMode.METRICS) {
-      LearnCard(
-        title = stringResource(R.string.learn_how_metrics_title),
-        body = stringResource(R.string.learn_how_metrics_body),
-      )
-
-      LearnCard(
-        title = stringResource(R.string.learn_eeg_assumptions_title),
-        body = stringResource(R.string.learn_eeg_assumptions_body),
-      )
-
-      Panel {
-        Text(stringResource(R.string.learn_select_metric_title), fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          MetricGlossary.learnEntries().forEach { entry ->
-            CompactActionButton(
-              label = entry.abbreviation,
-              enabled = true,
-              filled = selectedMetric == entry.type,
-              onClick = { selectedMetricName = entry.type.name },
-            )
-          }
-        }
-      }
-
-      Panel {
-        Text(
-          stringResource(R.string.learn_metric_details_title, stringResource(selectedEntry.plainName), selectedEntry.abbreviation),
-          fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(8.dp))
-        MetricExplainer(selectedEntry)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(selectedEntry.longMeaning), style = MaterialTheme.typography.bodySmall)
-        selectedEntry.interpretiveNote?.let { note ->
-          Spacer(Modifier.height(8.dp))
-          Text(
-            stringResource(R.string.learn_interpretive_note_title),
-            fontWeight = FontWeight.SemiBold,
-            style = MaterialTheme.typography.bodySmall,
-          )
-          Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
-        }
-      }
-    } else {
-      LearnCard(
-        title = stringResource(R.string.learn_samatha_title),
-        body = stringResource(R.string.learn_samatha_body),
-      )
-      LearnCard(
-        title = stringResource(R.string.learn_score_title),
-        body = stringResource(R.string.learn_score_body),
-      )
-      LearnCard(
-        title = stringResource(R.string.learn_metric_difference_title),
-        body = stringResource(R.string.learn_metric_difference_body),
-      )
-      LearnCard(
-        title = stringResource(R.string.learn_calibration_title),
-        body = stringResource(R.string.learn_calibration_body),
-      )
-      LearnCard(
-        title = stringResource(R.string.learn_artifact_calibration_title),
-        body = stringResource(R.string.learn_artifact_calibration_body),
-      )
-      LearnCard(
-        title = stringResource(R.string.learn_caveat_title),
-        body = stringResource(R.string.learn_caveat_body),
-      )
-    }
-
-    Panel {
-      Text(stringResource(R.string.learn_sources_title), fontWeight = FontWeight.SemiBold)
       Spacer(Modifier.height(8.dp))
-      Text(stringResource(R.string.learn_sources_intro), style = MaterialTheme.typography.bodySmall)
-      Spacer(Modifier.height(8.dp))
-
-      TextButton(onClick = { uriHandler.openUri("https://www.accesstoinsight.org/tipitaka/an/an11/an11.002.than.html") }) {
-        Text(stringResource(R.string.learn_source_1))
-      }
-      TextButton(onClick = { uriHandler.openUri("https://suttacentral.net/an4.41/en/sujato") }) {
-        Text(stringResource(R.string.learn_source_2))
-      }
-      TextButton(onClick = { uriHandler.openUri("https://www.dhammatalks.org/books/WithEachAndEveryBreath/Section0005.html") }) {
-        Text(stringResource(R.string.learn_source_3))
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when (viewMode) {
+          LearnViewMode.METRICS -> MetricsView()
+          LearnViewMode.FOUNDATIONS -> FoundationsView()
+        }
       }
     }
   }
 }
 
 @Composable
-private fun LearnCard(title: String, body: String) {
+private fun MetricsView() {
+  var selectedMetricName by rememberSaveable { mutableStateOf(PlotType.MEDITATION_PROXY.name) }
+  val selectedMetric = PlotType.entries.firstOrNull { it.name == selectedMetricName } ?: PlotType.MEDITATION_PROXY
+  val entry = MetricGlossary.entryFor(selectedMetric)
+
+  LearnBox {
+    Text(stringResource(R.string.learn_deep_dive_title), fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.learn_how_metrics_body), style = MaterialTheme.typography.bodySmall)
+    FlowRow(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      MetricGlossary.learnEntries().forEach { option ->
+        CompactActionButton(
+          label = option.abbreviation,
+          enabled = true,
+          filled = selectedMetric == option.type,
+          onClick = { selectedMetricName = option.type.name },
+        )
+      }
+    }
+    Spacer(Modifier.height(4.dp))
+    Text(
+      stringResource(R.string.learn_metric_details_title, stringResource(entry.plainName), entry.abbreviation),
+      fontWeight = FontWeight.SemiBold,
+    )
+    MetricExplainer(entry)
+    Text(stringResource(entry.longMeaning), style = MaterialTheme.typography.bodySmall)
+    entry.interpretiveNote?.let { note ->
+      Text(
+        stringResource(R.string.learn_interpretive_note_title),
+        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.bodySmall,
+      )
+      Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
+    }
+  }
+
+  LearnCard(R.string.learn_eeg_assumptions_title, R.string.learn_eeg_assumptions_body)
+}
+
+@Composable
+private fun FoundationsView() {
+  LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
+  LearnCard(R.string.learn_samatha_title, R.string.learn_samatha_body)
+  LearnCard(
+    R.string.learn_suttas_title,
+    R.string.learn_suttas_body,
+    links = listOf(
+      LearnLink(R.string.learn_link_mn20, "https://suttacentral.net/mn20/en/sujato"),
+      LearnLink(R.string.learn_link_mn19, "https://suttacentral.net/mn19/en/sujato"),
+      LearnLink(R.string.learn_link_mn118, "https://suttacentral.net/mn118/en/sujato"),
+    ),
+  )
+  LearnCard(
+    R.string.learn_cycle_title,
+    R.string.learn_cycle_body,
+    links = listOf(
+      LearnLink(R.string.learn_link_hasenkamp, "https://doi.org/10.1016/j.neuroimage.2011.07.008"),
+      LearnLink(R.string.learn_link_brewer, "https://doi.org/10.1073/pnas.1112029108"),
+    ),
+  )
+  LearnCard(R.string.learn_score_title, R.string.learn_score_body)
+  LearnCard(R.string.learn_metric_difference_title, R.string.learn_metric_difference_body)
+  LearnCard(R.string.learn_calibration_title, R.string.learn_calibration_body)
+  LearnCard(R.string.learn_artifact_calibration_title, R.string.learn_artifact_calibration_body)
+  LearnCard(R.string.learn_caveat_title, R.string.learn_caveat_body)
+  LearnCard(
+    R.string.learn_sources_title,
+    R.string.learn_sources_intro,
+    links = listOf(
+      LearnLink(R.string.learn_source_1, "https://www.accesstoinsight.org/tipitaka/an/an11/an11.002.than.html"),
+      LearnLink(R.string.learn_source_2, "https://suttacentral.net/an4.41/en/sujato"),
+      LearnLink(R.string.learn_source_3, "https://www.dhammatalks.org/books/WithEachAndEveryBreath/Section0005.html"),
+    ),
+  )
+}
+
+@Composable
+private fun LearnCard(title: Int, body: Int, highlighted: Boolean = false, links: List<LearnLink> = emptyList()) {
+  val uriHandler = LocalUriHandler.current
+  LearnBox(highlighted) {
+    Text(stringResource(title), fontWeight = FontWeight.SemiBold)
+    Text(stringResource(body), style = MaterialTheme.typography.bodySmall)
+    links.forEach { link ->
+      TextButton(onClick = { uriHandler.openUri(link.url) }) {
+        Text(stringResource(link.label), style = MaterialTheme.typography.bodySmall)
+      }
+    }
+  }
+}
+
+/** A card nested inside the Learn focus panel, on the plain surface colour so it stands out. */
+@Composable
+private fun LearnBox(highlighted: Boolean = false, content: @Composable () -> Unit) {
+  val colors = MaterialTheme.colorScheme
   Card(
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    modifier = Modifier.fillMaxWidth(),
+    colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surface),
     shape = RoundedCornerShape(4.dp),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    border = BorderStroke(if (highlighted) 2.dp else 1.dp, if (highlighted) colors.primary else colors.outline.copy(alpha = 0.6f)),
   ) {
     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Text(title, fontWeight = FontWeight.SemiBold)
-      Text(body, style = MaterialTheme.typography.bodySmall)
+      content()
     }
   }
 }

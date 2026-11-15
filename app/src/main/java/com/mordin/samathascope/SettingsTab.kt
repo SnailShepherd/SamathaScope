@@ -17,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import com.mordin.samathascope.practice.BlossomThresholdSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +37,8 @@ internal fun SettingsTab(
   onAudioEnabledChange: (Boolean) -> Unit,
   onInvertRewardChange: (Boolean) -> Unit,
   onFeedbackSoundChange: (FeedbackSound) -> Unit,
+  onSoundscapeChange: (SoundscapeSettings) -> Unit,
+  onBlossomThresholdChange: (Float) -> Unit,
   onNoiseColorChange: (NoiseColor) -> Unit,
   onGammaChange: (Float) -> Unit,
   onGMinDbChange: (Int) -> Unit,
@@ -101,11 +105,18 @@ internal fun SettingsTab(
           Text(stringResource(R.string.soundscape_helper), style = MaterialTheme.typography.bodySmall)
           Text(stringResource(R.string.soundscape_volume, ui.gMaxDb), style = MaterialTheme.typography.bodySmall)
           Slider(value = ui.gMaxDb.toFloat(), onValueChange = { onGMaxDbChange(it.roundToInt()) }, valueRange = -30f..0f)
+          SoundscapeControls(ui.soundscape, onSoundscapeChange)
         }
       }
       OutlinedButton(onClick = onTestBeep) {
         Text(stringResource(R.string.test_beep))
       }
+    }
+
+    Panel {
+      Text(stringResource(R.string.settings_practice_title), fontWeight = FontWeight.SemiBold)
+      Spacer(Modifier.height(6.dp))
+      BlossomThresholdSlider(ui.blossomThreshold, onBlossomThresholdChange)
     }
 
     Panel {
@@ -303,6 +314,45 @@ private fun NoiseColorSelector(
         Text(noiseColorLabel(option))
       }
     }
+  }
+}
+
+/** Soundscape tuning: layer levels, drone pitch, when bells ring and how fast it responds. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SoundscapeControls(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
+  @Composable
+  fun percentSlider(label: Int, value: Float, range: ClosedFloatingPointRange<Float>, update: (Float) -> SoundscapeSettings) {
+    Text(stringResource(label, (value * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
+    Slider(value = value, onValueChange = { onChange(update((it * 20).roundToInt() / 20f)) }, valueRange = range)
+  }
+  Spacer(Modifier.height(6.dp))
+  percentSlider(R.string.soundscape_rain_level, settings.rainLevel, SoundscapeSettings.LEVEL_RANGE) { settings.copy(rainLevel = it) }
+  percentSlider(R.string.soundscape_drone_level, settings.droneLevel, SoundscapeSettings.LEVEL_RANGE) { settings.copy(droneLevel = it) }
+  percentSlider(R.string.soundscape_bell_level, settings.bellLevel, SoundscapeSettings.LEVEL_RANGE) { settings.copy(bellLevel = it) }
+  percentSlider(R.string.soundscape_bell_threshold, settings.bellThreshold, SoundscapeSettings.BELL_THRESHOLD_RANGE) { settings.copy(bellThreshold = it) }
+  Text(stringResource(R.string.soundscape_response, settings.responseSec), style = MaterialTheme.typography.bodySmall)
+  Slider(
+    value = settings.responseSec,
+    onValueChange = { onChange(settings.copy(responseSec = (it * 2).roundToInt() / 2f)) },
+    valueRange = SoundscapeSettings.RESPONSE_RANGE,
+  )
+  Text(stringResource(R.string.soundscape_drone_pitch), style = MaterialTheme.typography.bodySmall)
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    DroneRoot.entries.forEach { root ->
+      OutlinedButton(
+        onClick = { onChange(settings.copy(droneRoot = root)) },
+        border = BorderStroke(
+          width = if (settings.droneRoot == root) 2.dp else 1.dp,
+          color = if (settings.droneRoot == root) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        ),
+      ) {
+        Text(root.noteName)
+      }
+    }
+  }
+  TextButton(onClick = { onChange(SoundscapeSettings()) }) {
+    Text(stringResource(R.string.soundscape_reset))
   }
 }
 

@@ -92,3 +92,57 @@ class BellSchedulerTest {
     repeat(700) { assertThat(scheduler.tick(0.01f, calm = 1f)).isFalse() }
   }
 }
+
+class SoundscapeTuningTest {
+
+  private val rate = 48_000
+
+  private fun peak(tuning: SoundscapeSettings, feedback: Float = 0.2f, seconds: Int = 3): Float {
+    val synth = SoundscapeSynth(rate, Random(11))
+    val block = FloatArray(960)
+    var peak = 0f
+    repeat(rate * seconds / 480) {
+      synth.render(block, 480, feedback, levelDb = -6f, tuning = tuning)
+      peak = maxOf(peak, block.maxOf { abs(it) })
+    }
+    return peak
+  }
+
+  @Test
+  fun everyLayerAtZero_isSilent() {
+    assertThat(peak(SoundscapeSettings(rainLevel = 0f, droneLevel = 0f, bellLevel = 0f))).isLessThan(1e-4f)
+  }
+
+  @Test
+  fun layerLevels_scaleTheOutput() {
+    val quiet = peak(SoundscapeSettings(rainLevel = 0.3f, droneLevel = 0.3f))
+    val loud = peak(SoundscapeSettings(rainLevel = 1.5f, droneLevel = 1.5f))
+    assertThat(loud).isGreaterThan(quiet * 2)
+  }
+
+  @Test
+  fun maxLevelsAtFullVolume_neverClip() {
+    val synth = SoundscapeSynth(rate, Random(5))
+    val block = FloatArray(960)
+    val tuning = SoundscapeSettings(rainLevel = 1.5f, droneLevel = 1.5f, bellLevel = 1.5f, bellThreshold = 0.4f, responseSec = 1f)
+    repeat(rate * 30 / 480) {
+      synth.render(block, 480, feedback = if (it < 1500) 0f else 1f, levelDb = 0f, tuning = tuning)
+      assertThat(block.maxOf { abs(it) }).isAtMost(1f)
+    }
+  }
+
+  @Test
+  fun bellThreshold_isRespected() {
+    val scheduler = BellScheduler(Random(9), sustainSec = 1f, minGapSec = 0f)
+    repeat(100 * 60) { assertThat(scheduler.tick(0.01f, calm = 0.75f, threshold = 0.8f)).isFalse() }
+    var rang = false
+    repeat(100 * 120) { if (scheduler.tick(0.01f, calm = 0.75f, threshold = 0.5f)) rang = true }
+    assertThat(rang).isTrue()
+  }
+
+  @Test
+  fun droneRoots_coverAUsableRange() {
+    assertThat(DroneRoot.entries.map { it.hz }).isInOrder()
+    assertThat(DroneRoot.fromStorage("nonsense")).isEqualTo(DroneRoot.A2)
+  }
+}

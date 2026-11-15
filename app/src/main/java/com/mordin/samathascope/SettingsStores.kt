@@ -183,8 +183,10 @@ data class UserSettings(
   val visibleMetrics: Set<PlotType> = defaultVisibleMetrics(),
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val developerOptionsEnabled: Boolean = false,
-  val practiceScene: PracticeSceneKind = PracticeSceneKind.KASINA,
+  val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
   val feedbackSound: FeedbackSound = FeedbackSound.NOISE,
+  val soundscape: SoundscapeSettings = SoundscapeSettings(),
+  val blossomThreshold: Float = 0.6f,
 )
 
 /** Persists [UserSettings]. Values that are out of range or unknown on load fall back to defaults. */
@@ -216,6 +218,15 @@ class UserSettingsStore(private val store: KeyValueStore) {
       developerOptionsEnabled = store.getBoolean(KEY_DEVELOPER_OPTIONS, defaults.developerOptionsEnabled),
       practiceScene = PracticeSceneKind.fromStorage(store.getString(KEY_PRACTICE_SCENE, defaults.practiceScene.storageValue)),
       feedbackSound = FeedbackSound.fromStorage(store.getString(KEY_FEEDBACK_SOUND, defaults.feedbackSound.storageValue)),
+      soundscape = SoundscapeSettings(
+        rainLevel = store.getFloat(KEY_SC_RAIN, defaults.soundscape.rainLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
+        droneLevel = store.getFloat(KEY_SC_DRONE, defaults.soundscape.droneLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
+        bellLevel = store.getFloat(KEY_SC_BELLS, defaults.soundscape.bellLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
+        droneRoot = DroneRoot.fromStorage(store.getString(KEY_SC_ROOT, defaults.soundscape.droneRoot.storageValue)),
+        bellThreshold = store.getFloat(KEY_SC_BELL_THRESHOLD, defaults.soundscape.bellThreshold).coerceIn(SoundscapeSettings.BELL_THRESHOLD_RANGE),
+        responseSec = store.getFloat(KEY_SC_RESPONSE, defaults.soundscape.responseSec).coerceIn(SoundscapeSettings.RESPONSE_RANGE),
+      ),
+      blossomThreshold = store.getFloat(KEY_BLOSSOM_THRESHOLD, defaults.blossomThreshold).coerceIn(0.3f, 0.9f),
     )
   }
 
@@ -233,6 +244,13 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putBoolean(KEY_DEVELOPER_OPTIONS, settings.developerOptionsEnabled)
     store.putString(KEY_PRACTICE_SCENE, settings.practiceScene.storageValue)
     store.putString(KEY_FEEDBACK_SOUND, settings.feedbackSound.storageValue)
+    store.putFloat(KEY_SC_RAIN, settings.soundscape.rainLevel)
+    store.putFloat(KEY_SC_DRONE, settings.soundscape.droneLevel)
+    store.putFloat(KEY_SC_BELLS, settings.soundscape.bellLevel)
+    store.putString(KEY_SC_ROOT, settings.soundscape.droneRoot.storageValue)
+    store.putFloat(KEY_SC_BELL_THRESHOLD, settings.soundscape.bellThreshold)
+    store.putFloat(KEY_SC_RESPONSE, settings.soundscape.responseSec)
+    store.putFloat(KEY_BLOSSOM_THRESHOLD, settings.blossomThreshold)
     store.apply()
   }
 
@@ -254,6 +272,13 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_DEVELOPER_OPTIONS = "developer_options_enabled"
     const val KEY_PRACTICE_SCENE = "practice_scene"
     const val KEY_FEEDBACK_SOUND = "audio_feedback_sound"
+    const val KEY_SC_RAIN = "soundscape_rain"
+    const val KEY_SC_DRONE = "soundscape_drone"
+    const val KEY_SC_BELLS = "soundscape_bells"
+    const val KEY_SC_ROOT = "soundscape_root"
+    const val KEY_SC_BELL_THRESHOLD = "soundscape_bell_threshold"
+    const val KEY_SC_RESPONSE = "soundscape_response"
+    const val KEY_BLOSSOM_THRESHOLD = "practice_blossom_threshold"
   }
 }
 

@@ -8,11 +8,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -22,17 +29,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mordin.samathascope.ARTEFACT_PROMPT_SECONDS
 import com.mordin.samathascope.CompactActionButton
+import com.mordin.samathascope.Panel
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.R
 import com.mordin.samathascope.UiState
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The Practice tab: a scene picker, the scene itself, and a compact session bar. Sessions started
- * here use the eyes-open baseline, because the scenes are watched with open eyes.
+ * The Practice tab: a page picker (the guide, then the scenes), the selected page, and a compact
+ * session bar with the calibration controls. Sessions started here use the eyes-open baseline,
+ * because the scenes are watched with open eyes.
  */
 @Composable
 internal fun PracticeTab(
@@ -44,11 +56,14 @@ internal fun PracticeTab(
   onStartSession: () -> Unit,
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
+  onSkipCalibration: () -> Unit,
+  onStartArtefactCalibration: () -> Unit,
+  onSkipArtefactCalibration: () -> Unit,
+  onBlossomThresholdChange: (Float) -> Unit,
   onSceneEvents: (PracticeSceneKind, List<SceneEvent>) -> Unit,
 ) {
   val generationValue by generation.collectAsStateWithLifecycle()
   val kind = ui.practiceScene
-  val scene = remember(kind, generationValue) { scenes.get(kind, generationValue) }
 
   // The screen must not time out while the user watches a scene during a session.
   val view = LocalView.current
@@ -63,7 +78,7 @@ internal fun PracticeTab(
       .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
       PracticeSceneKind.entries.forEach { option ->
         CompactActionButton(
           label = stringResource(sceneLabel(option)),
@@ -77,33 +92,53 @@ internal fun PracticeTab(
       }
     }
 
-    Box(
-      modifier = Modifier
-        .weight(1f)
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(6.dp))
-        .background(Color.Black),
-    ) {
-      SceneCanvas(
-        scene = scene,
-        input = neuroInput,
-        running = !ui.sessionPaused,
-        onEvents = { events -> if (ui.sessionRunning) onSceneEvents(kind, events) },
+    if (kind.isScene) {
+      val scene = remember(kind, generationValue) { scenes.get(kind, generationValue) }
+      LaunchedEffect(scene, ui.blossomThreshold) {
+        scene.applyTuning(PracticeTuning(blossomThreshold = ui.blossomThreshold))
+      }
+      Box(
         modifier = Modifier
-          .fillMaxSize()
-          .testTag("practice_scene_canvas"),
-      )
-      Text(
-        text = practiceStatus(ui),
-        style = MaterialTheme.typography.bodySmall,
-        color = Color.White.copy(alpha = 0.85f),
-        modifier = Modifier
-          .align(Alignment.TopStart)
-          .padding(10.dp)
-          .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-          .padding(horizontal = 8.dp, vertical = 4.dp),
+          .weight(1f)
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(6.dp))
+          .background(Color.Black),
+      ) {
+        SceneCanvas(
+          scene = scene,
+          input = neuroInput,
+          active = ui.sessionRunning,
+          running = ui.sessionRunning && !ui.sessionPaused,
+          onEvents = { events -> if (ui.sessionRunning) onSceneEvents(kind, events) },
+          modifier = Modifier
+            .fillMaxSize()
+            .testTag("practice_scene_canvas"),
+        )
+        Text(
+          text = practiceStatus(ui),
+          style = MaterialTheme.typography.bodySmall,
+          color = Color.White.copy(alpha = 0.9f),
+          modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(10.dp)
+            .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+      }
+    } else {
+      PracticeGuide(
+        blossomThreshold = ui.blossomThreshold,
+        onBlossomThresholdChange = onBlossomThresholdChange,
+        modifier = Modifier.weight(1f),
       )
     }
+
+    CalibrationControls(
+      ui = ui,
+      onSkipCalibration = onSkipCalibration,
+      onStartArtefactCalibration = onStartArtefactCalibration,
+      onSkipArtefactCalibration = onSkipArtefactCalibration,
+    )
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       CompactActionButton(
@@ -133,6 +168,156 @@ internal fun PracticeTab(
   }
 }
 
+/** Skip for the clean baseline, then the optional artefact capture, as on the Dashboard. */
+@Composable
+private fun CalibrationControls(
+  ui: UiState,
+  onSkipCalibration: () -> Unit,
+  onStartArtefactCalibration: () -> Unit,
+  onSkipArtefactCalibration: () -> Unit,
+) {
+  val artefact = ui.artefactCalibrationState
+  when {
+    !ui.sessionRunning -> Unit
+    ui.calibrating -> Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(
+        stringResource(R.string.practice_calibrating_hint),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.weight(1f),
+      )
+      TextButton(onClick = onSkipCalibration, modifier = Modifier.testTag("practice_skip_calibration")) {
+        Text(stringResource(R.string.skip_calibration))
+      }
+    }
+    artefact.running -> Column {
+      Text(
+        stringResource(R.string.practice_artefact_running, artefact.promptLabel, artefact.remainingSec),
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.SemiBold,
+      )
+      LinearProgressIndicator(
+        progress = {
+          ((artefact.completedPrompts * ARTEFACT_PROMPT_SECONDS) + (ARTEFACT_PROMPT_SECONDS - artefact.remainingSec)) /
+            (artefact.totalPrompts * ARTEFACT_PROMPT_SECONDS).toFloat()
+        },
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
+    artefact.available && !artefact.skipped && !artefact.completed -> Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(
+        stringResource(R.string.practice_artefact_offer),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.weight(1f),
+      )
+      OutlinedButton(onClick = onStartArtefactCalibration, modifier = Modifier.testTag("practice_run_artefact_calibration")) {
+        Text(stringResource(R.string.artifact_calibration_run))
+      }
+      TextButton(onClick = onSkipArtefactCalibration) {
+        Text(stringResource(R.string.artifact_calibration_skip))
+      }
+    }
+    else -> Unit
+  }
+}
+
+/** The Guide page: how the scenes listen, the return insight, and what drives each visual. */
+@Composable
+private fun PracticeGuide(
+  blossomThreshold: Float,
+  onBlossomThresholdChange: (Float) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier
+      .fillMaxWidth()
+      .verticalScroll(rememberScrollState()),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Panel {
+      Text(stringResource(R.string.practice_guide_common_title), fontWeight = FontWeight.SemiBold)
+      Text(stringResource(R.string.practice_guide_common_body), style = MaterialTheme.typography.bodySmall)
+    }
+    Panel {
+      Text(stringResource(R.string.insight_return_title), fontWeight = FontWeight.SemiBold)
+      Text(stringResource(R.string.insight_return_short), style = MaterialTheme.typography.bodySmall)
+    }
+    GuideScene(
+      title = R.string.practice_scene_kasina_long,
+      rows = listOf(
+        R.string.guide_flame_flicker to R.string.guide_flame_flicker_why,
+        R.string.guide_flame_bright to R.string.guide_flame_bright_why,
+        R.string.guide_flame_grey to R.string.guide_flame_grey_why,
+        R.string.guide_mist to R.string.guide_mist_why,
+        R.string.guide_flame_resting to R.string.guide_flame_resting_why,
+        R.string.guide_flame_unlit to R.string.guide_flame_unlit_why,
+      ),
+    )
+    GuideScene(
+      title = R.string.practice_scene_tree_long,
+      rows = listOf(
+        R.string.guide_tree_zoom to R.string.guide_tree_zoom_why,
+        R.string.guide_tree_order to R.string.guide_tree_order_why,
+        R.string.guide_tree_sway to R.string.guide_tree_sway_why,
+        R.string.guide_tree_blossom to R.string.guide_tree_blossom_why,
+        R.string.guide_tree_grey to R.string.guide_tree_grey_why,
+        R.string.guide_mist to R.string.guide_mist_why,
+      ),
+    ) {
+      BlossomThresholdSlider(blossomThreshold, onBlossomThresholdChange)
+    }
+    GuideScene(
+      title = R.string.practice_scene_tower_long,
+      rows = listOf(
+        R.string.guide_tower_sway to R.string.guide_tower_sway_why,
+        R.string.guide_tower_stones to R.string.guide_tower_stones_why,
+        R.string.guide_tower_sky to R.string.guide_tower_sky_why,
+        R.string.guide_tower_cadence to R.string.guide_tower_cadence_why,
+        R.string.guide_tower_falls to R.string.guide_tower_falls_why,
+        R.string.guide_tower_line to R.string.guide_tower_line_why,
+        R.string.guide_mist to R.string.guide_mist_why,
+      ),
+    )
+  }
+}
+
+@Composable
+private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composable () -> Unit = {}) {
+  Panel {
+    Text(stringResource(title), fontWeight = FontWeight.SemiBold)
+    rows.forEach { (what, why) ->
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+        Text(
+          stringResource(what),
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.SemiBold,
+          modifier = Modifier.weight(0.42f),
+        )
+        Text(stringResource(why), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.58f))
+      }
+    }
+    extra()
+  }
+}
+
+/** The tree's blossom threshold; also shown in Settings. */
+@Composable
+internal fun BlossomThresholdSlider(value: Float, onChange: (Float) -> Unit) {
+  Column {
+    Text(
+      stringResource(R.string.practice_blossom_threshold, (value * 100).roundToInt()),
+      style = MaterialTheme.typography.bodySmall,
+      fontWeight = FontWeight.SemiBold,
+    )
+    Slider(
+      value = value,
+      onValueChange = { onChange((it * 20).roundToInt() / 20f) },
+      valueRange = PracticeTuning.BLOSSOM_THRESHOLD_RANGE,
+      modifier = Modifier.testTag("practice_blossom_threshold"),
+    )
+    Text(stringResource(R.string.practice_blossom_threshold_helper), style = MaterialTheme.typography.bodySmall)
+  }
+}
+
 @Composable
 private fun practiceStatus(ui: UiState): String = when {
   !ui.sessionRunning && !ui.eegStreamReady -> stringResource(R.string.practice_status_no_stream)
@@ -144,6 +329,7 @@ private fun practiceStatus(ui: UiState): String = when {
 }
 
 private fun sceneLabel(kind: PracticeSceneKind): Int = when (kind) {
+  PracticeSceneKind.GUIDE -> R.string.practice_scene_guide
   PracticeSceneKind.KASINA -> R.string.practice_scene_kasina
   PracticeSceneKind.TREE -> R.string.practice_scene_tree
   PracticeSceneKind.TOWER -> R.string.practice_scene_tower

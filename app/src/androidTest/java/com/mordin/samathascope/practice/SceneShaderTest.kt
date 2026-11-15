@@ -15,6 +15,7 @@ class SceneShaderTest {
       setFloatUniform("steadiness", 0.5f)
       setFloatUniform("brightness", 0.5f)
       setFloatUniform("desaturation", 0.2f)
+      setFloatUniform("flame", 1f)
     }
   }
 }

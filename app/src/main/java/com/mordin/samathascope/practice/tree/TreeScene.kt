@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.lerp
 import com.mordin.samathascope.StateLabel
 import com.mordin.samathascope.practice.NeuroInput
 import com.mordin.samathascope.practice.PracticeScene
+import com.mordin.samathascope.practice.PracticeTuning
 import com.mordin.samathascope.practice.SceneEvent
 import com.mordin.samathascope.practice.SignalQuality
 import kotlin.math.exp
@@ -33,6 +34,7 @@ internal class TreeScene(seed: Long) : PracticeScene {
   private var swayAmplitude = 0.01
   private var desaturation = 0.0
   private var lastRebaseCount = 0
+  private var blossomThreshold = PracticeTuning.DEFAULT_BLOSSOM_THRESHOLD.toDouble()
 
   override fun step(dt: Float, input: NeuroInput) {
     time += dt
@@ -53,7 +55,11 @@ internal class TreeScene(seed: Long) : PracticeScene {
     }
   }
 
-  override fun DrawScope.draw(alpha: Float, input: NeuroInput) {
+  override fun applyTuning(tuning: PracticeTuning) {
+    blossomThreshold = tuning.blossomThreshold.toDouble()
+  }
+
+  override fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean) {
     val desat = desaturation.toFloat()
     val paper = lerp(PAPER_WARM, PAPER_GREY, desat)
     drawRect(
@@ -68,7 +74,7 @@ internal class TreeScene(seed: Long) : PracticeScene {
       swayAmplitude * sin(time * (0.7 + 0.05 * (depth % 5)) + depth * 0.6)
     }
 
-    val blossomDensity = 0.12 + 0.6 * calm
+    val blossomDensity = blossomDensity(calm, blossomThreshold)
     val blossom = lerp(BLOSSOM, Color(0xFF9A9494), desat)
     for (s in segments) {
       val inkAlpha = s.growth * (0.45f + 0.55f * min(1f, s.widthPx / 3f))
@@ -93,7 +99,16 @@ internal class TreeScene(seed: Long) : PracticeScene {
     return drained
   }
 
-  private companion object {
+  internal companion object {
+    /**
+     * Share of branch tips in blossom: a few buds below the threshold band, opening across the 0.25
+     * below [threshold], full blossom at and above it.
+     */
+    fun blossomDensity(calm: Double, threshold: Double): Double =
+      MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * FractalTree.smoothstep(threshold - 0.25, threshold, calm)
+
+    const val MIN_BLOSSOM = 0.04
+    const val MAX_BLOSSOM = 0.75
     const val CALM_EASE_SEC = 4.0
     const val SWAY_EASE_SEC = 2.5
     const val MIN_SWAY = 0.004
