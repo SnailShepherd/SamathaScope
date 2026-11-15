@@ -179,6 +179,7 @@ data class UiState(
   val audioEnabled: Boolean = true,
   val invertReward: Boolean = false,
   val noiseColor: NoiseColor = NoiseColor.WHITE,
+  val feedbackSound: FeedbackSound = FeedbackSound.NOISE,
   val gamma: Float = 1.6f,
   val gMinDb: Int = -30,
   val gMaxDb: Int = -3,

@@ -184,6 +184,7 @@ data class UserSettings(
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val developerOptionsEnabled: Boolean = false,
   val practiceScene: PracticeSceneKind = PracticeSceneKind.KASINA,
+  val feedbackSound: FeedbackSound = FeedbackSound.NOISE,
 )
 
 /** Persists [UserSettings]. Values that are out of range or unknown on load fall back to defaults. */
@@ -214,6 +215,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
       themeMode = ThemeMode.fromStorage(store.getString(KEY_THEME, defaults.themeMode.storageValue)),
       developerOptionsEnabled = store.getBoolean(KEY_DEVELOPER_OPTIONS, defaults.developerOptionsEnabled),
       practiceScene = PracticeSceneKind.fromStorage(store.getString(KEY_PRACTICE_SCENE, defaults.practiceScene.storageValue)),
+      feedbackSound = FeedbackSound.fromStorage(store.getString(KEY_FEEDBACK_SOUND, defaults.feedbackSound.storageValue)),
     )
   }
 
@@ -230,6 +232,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putString(KEY_THEME, settings.themeMode.storageValue)
     store.putBoolean(KEY_DEVELOPER_OPTIONS, settings.developerOptionsEnabled)
     store.putString(KEY_PRACTICE_SCENE, settings.practiceScene.storageValue)
+    store.putString(KEY_FEEDBACK_SOUND, settings.feedbackSound.storageValue)
     store.apply()
   }
 
@@ -250,6 +253,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_THEME = "theme_mode"
     const val KEY_DEVELOPER_OPTIONS = "developer_options_enabled"
     const val KEY_PRACTICE_SCENE = "practice_scene"
+    const val KEY_FEEDBACK_SOUND = "audio_feedback_sound"
   }
 }
 

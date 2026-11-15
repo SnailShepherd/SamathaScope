@@ -21,6 +21,7 @@ class UserSettingsStoreTest {
       themeMode = ThemeMode.DARK,
       developerOptionsEnabled = true,
       practiceScene = PracticeSceneKind.TOWER,
+      feedbackSound = FeedbackSound.SOUNDSCAPE,
     )
 
     UserSettingsStore(memory).save(settings)

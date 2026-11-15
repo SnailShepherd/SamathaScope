@@ -9,7 +9,18 @@ internal data class FeedbackAudioSettings(
   val gamma: Float,
   val gMinDb: Int,
   val gMaxDb: Int,
-)
+  val sound: FeedbackSound = FeedbackSound.NOISE,
+) {
+  companion object {
+    val DEFAULT = FeedbackAudioSettings(
+      invertReward = false,
+      noiseColor = NoiseColor.WHITE,
+      gamma = 1.6f,
+      gMinDb = -30,
+      gMaxDb = -3,
+    )
+  }
+}
 
 internal fun UiState.feedbackAudioSettings() = FeedbackAudioSettings(
   invertReward = invertReward,
@@ -17,16 +28,19 @@ internal fun UiState.feedbackAudioSettings() = FeedbackAudioSettings(
   gamma = gamma,
   gMinDb = gMinDb,
   gMaxDb = gMaxDb,
+  sound = feedbackSound,
 )
 
 /**
- * The session's feedback noise: the [NoiseAudioEngine] and the audio focus it holds, created and
- * released together. Not thread-safe; [MainViewModel] calls it with its lock held, so the engine can
+ * The session's feedback sound: the [FeedbackSynth] for the chosen [FeedbackSound] and the audio
+ * focus it holds, created and released together. Switching the sound mid-session cross-fades to a
+ * new synth. Not thread-safe; [MainViewModel] calls it with its lock held, so the engine can
  * never be created twice or outlive the session.
  */
 internal class FeedbackAudio(context: Context, onFocusLost: () -> Unit) {
   private val focus = FeedbackAudioFocus(context, onFocusLost)
-  private var engine: NoiseAudioEngine? = null
+  private var engine: FeedbackSynth? = null
+  private var engineSound: FeedbackSound? = null
 
   val isActive: Boolean get() = engine != null
 
@@ -37,17 +51,37 @@ internal class FeedbackAudio(context: Context, onFocusLost: () -> Unit) {
   fun ensureStarted(settings: FeedbackAudioSettings, fadeIn: Boolean) {
     if (engine == null) {
       focus.request()
-      engine = NoiseAudioEngine().apply {
-        start()
-        setMuted(true)
-        apply(feedbackValue = 0f, settings = settings)
-      }
+      engine = createSynth(settings, feedbackValue = 0f)
     }
     if (fadeIn) engine?.beginFadeIn()
   }
 
   fun update(feedbackValue: Float, settings: FeedbackAudioSettings) {
-    engine?.apply(feedbackValue, settings)
+    val running = engine ?: return
+    if (engineSound != settings.sound) {
+      // The old synth fades itself out; the new one starts muted, takes the old one's mute state
+      // on the next setMuted call, and fades in.
+      running.stop()
+      engine = createSynth(settings, feedbackValue).apply {
+        setMuted(false)
+        beginFadeIn()
+      }
+      return
+    }
+    running.update(feedbackValue, settings)
+  }
+
+  private fun createSynth(settings: FeedbackAudioSettings, feedbackValue: Float): FeedbackSynth {
+    engineSound = settings.sound
+    val synth: FeedbackSynth = when (settings.sound) {
+      FeedbackSound.NOISE -> NoiseAudioEngine()
+      FeedbackSound.SOUNDSCAPE -> SoundscapeEngine()
+    }
+    return synth.apply {
+      update(feedbackValue, settings)
+      start()
+      setMuted(true)
+    }
   }
 
   fun setMuted(muted: Boolean) {
@@ -66,16 +100,6 @@ internal class FeedbackAudio(context: Context, onFocusLost: () -> Unit) {
     running.setMuted(true)
     running.stop()
     engine = null
-  }
-
-  private fun NoiseAudioEngine.apply(feedbackValue: Float, settings: FeedbackAudioSettings) {
-    update(
-      feedbackValue = feedbackValue,
-      invertReward = settings.invertReward,
-      noiseColor = settings.noiseColor,
-      gamma = settings.gamma,
-      gMinDb = settings.gMinDb,
-      gMaxDb = settings.gMaxDb,
-    )
+    engineSound = null
   }
 }

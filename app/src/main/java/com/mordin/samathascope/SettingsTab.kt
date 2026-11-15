@@ -34,6 +34,7 @@ internal fun SettingsTab(
   ui: UiState,
   onAudioEnabledChange: (Boolean) -> Unit,
   onInvertRewardChange: (Boolean) -> Unit,
+  onFeedbackSoundChange: (FeedbackSound) -> Unit,
   onNoiseColorChange: (NoiseColor) -> Unit,
   onGammaChange: (Float) -> Unit,
   onGMinDbChange: (Int) -> Unit,
@@ -62,29 +63,43 @@ internal fun SettingsTab(
         label = stringResource(R.string.audio_enabled),
         onCheckedChange = onAudioEnabledChange,
       )
-      LabeledCheckbox(
-        checked = ui.invertReward,
-        label = stringResource(R.string.invert_reward),
-        onCheckedChange = onInvertRewardChange,
-      )
       Spacer(Modifier.height(6.dp))
-      Text(stringResource(R.string.noise_color_label), style = MaterialTheme.typography.bodySmall)
+      Text(stringResource(R.string.feedback_sound_label), style = MaterialTheme.typography.bodySmall)
       Spacer(Modifier.height(6.dp))
-      NoiseColorSelector(
-        selected = ui.noiseColor,
-        onSelect = onNoiseColorChange,
-      )
+      FeedbackSoundSelector(selected = ui.feedbackSound, onSelect = onFeedbackSoundChange)
       Spacer(Modifier.height(6.dp))
-      Text(stringResource(R.string.gamma_value, ui.gamma), style = MaterialTheme.typography.bodySmall)
-      Slider(value = ui.gamma, onValueChange = onGammaChange, valueRange = 0.6f..3.0f)
-      Text(stringResource(R.string.base_noise_range, ui.gMinDb, ui.gMaxDb), style = MaterialTheme.typography.bodySmall)
-      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(stringResource(R.string.base_noise_min), style = MaterialTheme.typography.labelSmall)
-          Slider(value = ui.gMinDb.toFloat(), onValueChange = { onGMinDbChange(it.roundToInt()) }, valueRange = -60f..-10f)
+      when (ui.feedbackSound) {
+        FeedbackSound.NOISE -> {
+          LabeledCheckbox(
+            checked = ui.invertReward,
+            label = stringResource(R.string.invert_reward),
+            onCheckedChange = onInvertRewardChange,
+          )
+          Spacer(Modifier.height(6.dp))
+          Text(stringResource(R.string.noise_color_label), style = MaterialTheme.typography.bodySmall)
+          Spacer(Modifier.height(6.dp))
+          NoiseColorSelector(
+            selected = ui.noiseColor,
+            onSelect = onNoiseColorChange,
+          )
+          Spacer(Modifier.height(6.dp))
+          Text(stringResource(R.string.gamma_value, ui.gamma), style = MaterialTheme.typography.bodySmall)
+          Slider(value = ui.gamma, onValueChange = onGammaChange, valueRange = 0.6f..3.0f)
+          Text(stringResource(R.string.base_noise_range, ui.gMinDb, ui.gMaxDb), style = MaterialTheme.typography.bodySmall)
+          Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(stringResource(R.string.base_noise_min), style = MaterialTheme.typography.labelSmall)
+              Slider(value = ui.gMinDb.toFloat(), onValueChange = { onGMinDbChange(it.roundToInt()) }, valueRange = -60f..-10f)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+              Text(stringResource(R.string.base_noise_max), style = MaterialTheme.typography.labelSmall)
+              Slider(value = ui.gMaxDb.toFloat(), onValueChange = { onGMaxDbChange(it.roundToInt()) }, valueRange = -30f..0f)
+            }
+          }
         }
-        Column(modifier = Modifier.weight(1f)) {
-          Text(stringResource(R.string.base_noise_max), style = MaterialTheme.typography.labelSmall)
+        FeedbackSound.SOUNDSCAPE -> {
+          Text(stringResource(R.string.soundscape_helper), style = MaterialTheme.typography.bodySmall)
+          Text(stringResource(R.string.soundscape_volume, ui.gMaxDb), style = MaterialTheme.typography.bodySmall)
           Slider(value = ui.gMaxDb.toFloat(), onValueChange = { onGMaxDbChange(it.roundToInt()) }, valueRange = -30f..0f)
         }
       }
@@ -286,6 +301,31 @@ private fun NoiseColorSelector(
         ),
       ) {
         Text(noiseColorLabel(option))
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FeedbackSoundSelector(selected: FeedbackSound, onSelect: (FeedbackSound) -> Unit) {
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FeedbackSound.entries.forEach { option ->
+      OutlinedButton(
+        onClick = { onSelect(option) },
+        border = BorderStroke(
+          width = if (selected == option) 2.dp else 1.dp,
+          color = if (selected == option) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        ),
+      ) {
+        Text(
+          stringResource(
+            when (option) {
+              FeedbackSound.NOISE -> R.string.feedback_sound_noise
+              FeedbackSound.SOUNDSCAPE -> R.string.feedback_sound_soundscape
+            }
+          )
+        )
       }
     }
   }

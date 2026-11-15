@@ -1,8 +1,5 @@
 package com.mordin.samathascope
 
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.random.Random
@@ -17,10 +14,8 @@ internal fun feedbackBaseDb(feedback: Float, invertReward: Boolean, gamma: Float
   return gMinDb + mapped.pow(gamma) * (gMaxDb - gMinDb)
 }
 
-class NoiseAudioEngine(
-  private val sampleRate: Int = 48_000,
-  private val frameSize: Int = 480,
-) {
+/** Coloured noise whose level follows the feedback value (see [feedbackBaseDb]). */
+internal class NoiseAudioEngine : PcmStreamEngine() {
   private data class NoiseState(
     var brown: Float = 0f,
     var lastWhite: Float = 0f,
@@ -34,182 +29,29 @@ class NoiseAudioEngine(
     var pink6: Float = 0f,
   )
 
-  private var track: AudioTrack? = null
-  private var thread: Thread? = null
-  // Set from the caller's thread; everything below the volatile fields is touched only by the audio
-  // thread once it runs.
-  @Volatile private var fadeInRequested = false
-  @Volatile private var stopRequested = false
+  // Audio thread only.
   private val leftNoise = NoiseState()
   private val rightNoise = NoiseState()
+  private var baseAmp = 0f
 
-  @Volatile private var running = false
-  @Volatile private var muted = true
+  override fun render(out: FloatArray, frames: Int, dt: Float) {
+    val s = settings
+    val baseDb = feedbackBaseDb(targetFeedback, s.invertReward, s.gamma, s.gMinDb, s.gMaxDb)
+    debugBaseDb = baseDb
+    val targetAmp = dbToAmp(baseDb)
+    val tau = if (targetAmp > baseAmp) ATTACK_SECONDS else RELEASE_SECONDS
+    baseAmp += (1f - exp(-dt / tau)) * (targetAmp - baseAmp)
 
-  @Volatile private var targetFeedback: Float = 0f
-  @Volatile private var invertReward: Boolean = false
-  @Volatile private var noiseColor: NoiseColor = NoiseColor.WHITE
-  @Volatile private var gamma: Float = 1.6f
-  @Volatile private var gMinDb: Int = -30
-  @Volatile private var gMaxDb: Int = -3
-
-  @Volatile var debugBaseDb: Float = -120f
-    private set
-
-  private var baseAmp: Float = 0f
-  private var fadeIn: Float = 0f
-  private var fading = false
-  private var masterAudibility: Float = 0f
-  private var fadeOut: Float = 1f
-
-  private val attackMs = 300f
-  private val releaseMs = 1500f
-
-  fun start() {
-    if (running) return
-    running = true
-    stopRequested = false
-    masterAudibility = 0f
-    fadeIn = 0f
-    fading = false
-    fadeOut = 1f
-
-    val minBuffer = AudioTrack.getMinBufferSize(
-      sampleRate,
-      AudioFormat.CHANNEL_OUT_STEREO,
-      AudioFormat.ENCODING_PCM_16BIT,
-    ).coerceAtLeast(frameSize * 2 * 2 * 4)
-
-    track = AudioTrack.Builder()
-      .setAudioAttributes(
-        AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_MEDIA)
-          .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-          .build()
-      )
-      .setAudioFormat(
-        AudioFormat.Builder()
-          .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-          .setSampleRate(sampleRate)
-          .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-          .build()
-      )
-      .setTransferMode(AudioTrack.MODE_STREAM)
-      .setBufferSizeInBytes(minBuffer)
-      .build()
-
-    track?.play()
-    track?.setVolume(1f)
-    val ownTrack = track ?: return
-    thread = Thread {
-      try {
-        audioLoop(ownTrack)
-      } finally {
-        // The audio thread owns the track's shutdown, so stop() never blocks the caller.
-        try { ownTrack.stop() } catch (_: Throwable) {}
-        try { ownTrack.release() } catch (_: Throwable) {}
-      }
-    }.apply {
-      isDaemon = true
-      start()
-    }
-  }
-
-  /**
-   * Fades the noise out over [FADE_OUT_SECONDS] and releases the audio track, without blocking.
-   * The engine cannot be restarted; create a new one.
-   */
-  fun stop() {
-    stopRequested = true
-    thread = null
-    track = null
-  }
-
-  fun beginFadeIn() {
-    fadeInRequested = true
-  }
-
-  fun setMuted(value: Boolean) {
-    muted = value
-  }
-
-  fun update(
-    feedbackValue: Float,
-    invertReward: Boolean,
-    noiseColor: NoiseColor,
-    gamma: Float,
-    gMinDb: Int,
-    gMaxDb: Int,
-  ) {
-    targetFeedback = feedbackValue.coerceIn(0f, 1f)
-    this.invertReward = invertReward
-    this.noiseColor = noiseColor
-    this.gamma = gamma.coerceIn(0.6f, 3.0f)
-    this.gMinDb = gMinDb
-    this.gMaxDb = gMaxDb
-  }
-
-  private fun audioLoop(track: AudioTrack) {
-    val buffer = ShortArray(frameSize * 2)
-    val dt = frameSize.toFloat() / sampleRate.toFloat()
-
-    while (running) {
-      if (fadeInRequested) {
-        fadeInRequested = false
-        fading = true
-        fadeIn = 0f
-      }
-      if (stopRequested) {
-        fadeOut -= dt / FADE_OUT_SECONDS
-        if (fadeOut <= 0f) {
-          running = false
-          break
-        }
-      }
-      val baseDb = feedbackBaseDb(targetFeedback, invertReward, gamma, gMinDb, gMaxDb)
-      debugBaseDb = baseDb
-
-      val targetAmp = dbToAmp(baseDb)
-      val tau = if (targetAmp > baseAmp) attackMs / 1000f else releaseMs / 1000f
-      val smoothing = 1f - exp(-dt / tau)
-      baseAmp += smoothing * (targetAmp - baseAmp)
-
-      if (fading) {
-        fadeIn += dt / 0.8f
-        if (fadeIn >= 1f) {
-          fadeIn = 1f
-          fading = false
-        }
-      }
-
-      val masterTarget = if (muted) 0f else 1f
-      val masterTau = if (masterTarget < masterAudibility) 0.45f else 0.12f
-      val masterAlpha = 1f - exp(-dt / masterTau)
-      masterAudibility += masterAlpha * (masterTarget - masterAudibility)
-      val master = masterAudibility * (if (fading) fadeIn else 1f) * fadeOut
-
-      var cursor = 0
-      repeat(frameSize) {
-        val left = sampleNoise(leftNoise, noiseColor) * baseAmp * master
-        val right = sampleNoise(rightNoise, noiseColor) * baseAmp * master
-        buffer[cursor++] = floatToPcm16(left)
-        buffer[cursor++] = floatToPcm16(right)
-      }
-
-      track.write(buffer, 0, buffer.size, AudioTrack.WRITE_BLOCKING)
+    var cursor = 0
+    repeat(frames) {
+      out[cursor++] = sampleNoise(leftNoise, s.noiseColor) * baseAmp
+      out[cursor++] = sampleNoise(rightNoise, s.noiseColor) * baseAmp
     }
   }
 
   private companion object {
-    const val FADE_OUT_SECONDS = 0.6f
-  }
-
-  private fun dbToAmp(db: Float): Float {
-    return 10.0.pow(db / 20.0).toFloat()
-  }
-
-  private fun floatToPcm16(value: Float): Short {
-    return (value.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+    const val ATTACK_SECONDS = 0.3f
+    const val RELEASE_SECONDS = 1.5f
   }
 
   private fun sampleNoise(state: NoiseState, color: NoiseColor): Float {

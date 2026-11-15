@@ -164,6 +164,7 @@ private fun MainScreen(vm: MainViewModel) {
           ui = ui,
           onAudioEnabledChange = vm::setAudioEnabled,
           onInvertRewardChange = vm::setInvertReward,
+          onFeedbackSoundChange = vm::setFeedbackSound,
           onNoiseColorChange = vm::setNoiseColor,
           onGammaChange = vm::setGamma,
           onGMinDbChange = vm::setGMinDb,

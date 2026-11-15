@@ -103,6 +103,11 @@
   <string name="audio_enabled">Enable audio feedback</string>
   <string name="invert_reward">Invert reward (louder means better)</string>
   <string name="noise_color_label">Noise color</string>
+  <string name="feedback_sound_label">Feedback sound</string>
+  <string name="feedback_sound_noise">Noise</string>
+  <string name="feedback_sound_soundscape">Soundscape</string>
+  <string name="soundscape_helper">For eyes-closed practice. As you settle, the rain thins to a drizzle, the drone resolves to a pure fifth, and after a while of steady calm, soft bells ring.</string>
+  <string name="soundscape_volume">Soundscape volume: %1$d dB</string>
   <string name="noise_color_white">White</string>
   <string name="noise_color_pink">Pink</string>
   <string name="noise_color_brown">Brown</string>

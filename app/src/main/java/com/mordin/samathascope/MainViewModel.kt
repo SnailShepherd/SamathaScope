@@ -76,6 +76,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       themeMode = initialSettings.themeMode,
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
       practiceScene = initialSettings.practiceScene,
+      feedbackSound = initialSettings.feedbackSound,
     )
   )
   val ui: StateFlow<UiState> = _ui
@@ -120,6 +121,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         themeMode = state.themeMode,
         developerOptionsEnabled = state.developerOptionsEnabled,
         practiceScene = state.practiceScene,
+        feedbackSound = state.feedbackSound,
       )
     )
   }
@@ -665,6 +667,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   fun setNoiseColor(value: NoiseColor) {
     _ui.update { it.copy(noiseColor = value) }
     noiseColorStore.save(value)
+  }
+
+  /** Takes effect at the next scored window, cross-fading from the old sound to the new one. */
+  fun setFeedbackSound(value: FeedbackSound) {
+    _ui.update { it.copy(feedbackSound = value) }
+    persistUserSettings()
   }
 
   fun setGamma(value: Float) {
