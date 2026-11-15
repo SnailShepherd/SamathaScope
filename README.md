@@ -166,7 +166,7 @@ When recording is on, each session is written to:
 | Kotlin | 2.4.21 |
 | Compose BOM | 2026.09.00 |
 | compileSdk / targetSdk / minSdk | 37 / 36 / 33 (Android 13, for AGSL shaders) |
-| dyn4j | 5.0.2 (2D physics for the stone tower) |
+| dyn4j | 6.0.0 (2D physics for the stone tower) |
 | Java target | 17 |
 
 Versions are kept in [`gradle/libs.versions.toml`](gradle/libs.versions.toml). You need JDK 17 or newer; Android Studio's bundled JBR works.
