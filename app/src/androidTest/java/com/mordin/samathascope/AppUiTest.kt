@@ -38,6 +38,7 @@ class AppUiTest {
   @Test
   fun tabLabels_areVisible() {
     composeRule.onNodeWithText("Dashboard").assertIsDisplayed()
+    composeRule.onNodeWithText("Practice").assertIsDisplayed()
     composeRule.onNodeWithText("Settings").assertIsDisplayed()
     composeRule.onNodeWithText("Learn").assertIsDisplayed()
   }
