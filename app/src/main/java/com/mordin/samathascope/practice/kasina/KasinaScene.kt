@@ -1,0 +1,160 @@
+package com.mordin.samathascope.practice.kasina
+
+import android.graphics.RuntimeShader
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.mordin.samathascope.StateLabel
+import com.mordin.samathascope.practice.NeuroInput
+import com.mordin.samathascope.practice.PracticeScene
+import com.mordin.samathascope.practice.SignalQuality
+import kotlin.math.exp
+
+/**
+ * What the flame shader is told. All values 0..1.
+ * - [steadiness]: how still the flame burns; the flicker amplitude falls as it rises.
+ * - [brightness]: flame height and glow; rises with the value and its trend.
+ * - [desaturation]: drowsiness greys and dims the flame.
+ */
+internal data class KasinaParams(
+  val steadiness: Float,
+  val brightness: Float,
+  val desaturation: Float,
+) {
+  companion object {
+    /** A calm, modest flame for when there is no usable signal (no session, calibrating, lost). */
+    val RESTING = KasinaParams(steadiness = 0.55f, brightness = 0.35f, desaturation = 0f)
+
+    fun from(input: NeuroInput): KasinaParams {
+      if (input.quality == SignalQuality.LOST) return RESTING
+      val drowsyDesat = ((input.drowsy - 0.4f) / 0.4f).coerceIn(0f, 1f)
+      return KasinaParams(
+        steadiness = input.value.coerceIn(0f, 1f),
+        brightness = (0.45f + 0.35f * input.value + 0.25f * input.trend).coerceIn(0.2f, 1f),
+        desaturation = if (input.state == StateLabel.DROWSY) maxOf(drowsyDesat, 0.6f) else drowsyDesat,
+      )
+    }
+  }
+}
+
+/**
+ * Kasina: a single candle flame at a fixed point, the classic visual object of samatha practice.
+ * The eyes rest on one spot, which keeps blinks and eye movements (artefacts) low. A calm, settled
+ * signal makes the flame burn still and bright; restlessness makes it flicker.
+ */
+internal class KasinaScene : PracticeScene {
+  override val maxFps: Int get() = 30
+  override val mistColor: Color get() = Color(0xFF39414A)
+
+  private val shader = RuntimeShader(KASINA_SHADER)
+  private var time = 0f
+  private var steadiness = KasinaParams.RESTING.steadiness
+  private var brightness = KasinaParams.RESTING.brightness
+  private var desaturation = KasinaParams.RESTING.desaturation
+
+  override fun step(dt: Float, input: NeuroInput) {
+    // Wrapped so the shader's noise inputs stay small; the jump every hour is lost in the flicker.
+    time = (time + dt) % TIME_WRAP_SEC
+    val target = KasinaParams.from(input)
+    val k = 1f - exp(-dt / PARAM_EASE_SEC)
+    steadiness += (target.steadiness - steadiness) * k
+    brightness += (target.brightness - brightness) * k
+    desaturation += (target.desaturation - desaturation) * k
+  }
+
+  override fun DrawScope.draw(alpha: Float, input: NeuroInput) {
+    shader.setFloatUniform("resolution", size.width, size.height)
+    shader.setFloatUniform("time", time)
+    shader.setFloatUniform("steadiness", steadiness)
+    shader.setFloatUniform("brightness", brightness)
+    shader.setFloatUniform("desaturation", desaturation)
+    drawRect(brush = ShaderBrush(shader))
+  }
+
+  private companion object {
+    const val PARAM_EASE_SEC = 1.5f
+    const val TIME_WRAP_SEC = 3_600f
+  }
+}
+
+/**
+ * AGSL candle flame: a teardrop body shaped by fractal noise that rises through it, a white-hot core,
+ * a soft glow, and a candle below. Every uniform is used, so setting one never fails.
+ */
+internal const val KASINA_SHADER = """
+uniform float2 resolution;
+uniform float time;
+uniform float steadiness;
+uniform float brightness;
+uniform float desaturation;
+
+float hash(float2 p) {
+  p = fract(p * 0.3183099 + float2(0.71, 0.113));
+  p *= 17.0;
+  return fract(p.x * p.y * (p.x + p.y));
+}
+
+float noise(float2 p) {
+  float2 i = floor(p);
+  float2 f = fract(p);
+  float2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash(i);
+  float b = hash(i + float2(1.0, 0.0));
+  float c = hash(i + float2(0.0, 1.0));
+  float d = hash(i + float2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm(float2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p *= 2.03;
+    a *= 0.5;
+  }
+  return v;
+}
+
+half4 main(float2 fragCoord) {
+  float s = min(resolution.x, resolution.y);
+  // Origin at the flame base, a little below the centre; y grows upwards.
+  float2 uv = (fragCoord - float2(resolution.x * 0.5, resolution.y * 0.6)) / s;
+  uv.y = -uv.y;
+
+  float flicker = mix(0.24, 0.025, steadiness);
+  float height = 0.24 + 0.09 * brightness;
+  float rise = max(uv.y, 0.0) / height;
+
+  // Noise rising through the flame bends it; the whole flame sways slowly.
+  float n = fbm(float2(uv.x * 7.0, uv.y * 5.0 - time * 2.4));
+  float sway = (fbm(float2(time * 0.55, 4.7)) - 0.5) * flicker * 2.2 * rise;
+  float2 p = uv;
+  p.x += sway + (n - 0.5) * flicker * 1.4 * rise;
+
+  float y = p.y / height;
+  float tip = 1.0 + (n - 0.5) * flicker * 2.5;
+  float halfWidth = 0.07 * (1.0 - smoothstep(0.0, tip, y)) * smoothstep(-0.3, 0.05, y) + 0.001;
+  float body = (1.0 - smoothstep(halfWidth * 0.35, halfWidth, abs(p.x)));
+  body *= smoothstep(-0.28, 0.0, y) * (1.0 - smoothstep(tip * 0.8, tip, y));
+
+  float core = pow(body, 3.0) * (1.0 - smoothstep(0.1, 0.65, y));
+  float glowDist = length(float2(uv.x, uv.y - height * 0.35));
+  float glow = exp(-glowDist * 7.0) * (0.25 + 0.35 * brightness);
+
+  float3 col = float3(0.015, 0.016, 0.022);
+  // The candle: a soft wax column under the flame, lit by its glow.
+  float candle = (1.0 - smoothstep(0.045, 0.05, abs(uv.x))) * step(uv.y, -0.025) * step(-0.62, uv.y);
+  col = mix(col, float3(0.85, 0.80, 0.70) * (0.12 + 0.9 * glow), candle);
+  float wick = (1.0 - smoothstep(0.003, 0.006, abs(uv.x))) * step(-0.03, uv.y) * step(uv.y, 0.005);
+  col = mix(col, float3(0.05, 0.04, 0.03), wick);
+
+  col += float3(1.0, 0.42, 0.10) * body * (0.7 + 0.3 * brightness);
+  col += float3(1.0, 0.88, 0.62) * core;
+  col += float3(1.0, 0.55, 0.20) * glow;
+
+  float gray = dot(col, float3(0.299, 0.587, 0.114));
+  col = mix(col, float3(gray), desaturation * 0.8) * mix(1.0, 0.6, desaturation);
+  return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
+}
+"""

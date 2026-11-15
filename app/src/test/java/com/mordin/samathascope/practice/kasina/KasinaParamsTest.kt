@@ -1,0 +1,47 @@
+package com.mordin.samathascope.practice.kasina
+
+import com.google.common.truth.Truth.assertThat
+import com.mordin.samathascope.StateLabel
+import com.mordin.samathascope.practice.NeuroInput
+import com.mordin.samathascope.practice.SignalQuality
+import org.junit.Test
+
+class KasinaParamsTest {
+
+  private fun input(value: Float, trend: Float = 0f, drowsy: Float = 0f, state: StateLabel = StateLabel.SETTLED) =
+    NeuroInput(value, trend, SignalQuality.CLEAN, state, drowsy, 0L)
+
+  @Test
+  fun calmerSignal_burnsSteadierAndBrighter() {
+    val restless = KasinaParams.from(input(0.1f))
+    val calm = KasinaParams.from(input(0.9f))
+    assertThat(calm.steadiness).isGreaterThan(restless.steadiness)
+    assertThat(calm.brightness).isGreaterThan(restless.brightness)
+  }
+
+  @Test
+  fun risingTrend_brightens() {
+    assertThat(KasinaParams.from(input(0.5f, trend = 0.5f)).brightness)
+      .isGreaterThan(KasinaParams.from(input(0.5f, trend = -0.5f)).brightness)
+  }
+
+  @Test
+  fun drowsiness_desaturates() {
+    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.1f)).desaturation).isEqualTo(0f)
+    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.9f)).desaturation).isGreaterThan(0.9f)
+    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.3f, state = StateLabel.DROWSY)).desaturation).isAtLeast(0.6f)
+  }
+
+  @Test
+  fun lostSignal_restsTheFlame() {
+    assertThat(KasinaParams.from(NeuroInput.IDLE)).isEqualTo(KasinaParams.RESTING)
+  }
+
+  @Test
+  fun everyParameter_staysInUnitRange() {
+    for (v in listOf(-1f, 0f, 0.5f, 1f, 2f)) for (t in listOf(-1f, 1f)) for (d in listOf(0f, 1f)) {
+      val p = KasinaParams.from(input(v, t, d))
+      listOf(p.steadiness, p.brightness, p.desaturation).forEach { assertThat(it).isIn(com.google.common.collect.Range.closed(0f, 1f)) }
+    }
+  }
+}
