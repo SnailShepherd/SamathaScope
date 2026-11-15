@@ -26,10 +26,12 @@ class KasinaParamsTest {
   }
 
   @Test
-  fun drowsiness_desaturates() {
-    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.1f)).desaturation).isEqualTo(0f)
-    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.9f)).desaturation).isGreaterThan(0.9f)
-    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.3f, state = StateLabel.DROWSY)).desaturation).isAtLeast(0.6f)
+  fun onlyClearDrowsiness_desaturates() {
+    // Live testing: 40-60% is common while awake with eyes open; it must not grey the flame.
+    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.5f)).desaturation).isEqualTo(0f)
+    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.5f, state = StateLabel.DROWSY)).desaturation).isEqualTo(0f)
+    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.7f)).desaturation).isWithin(1e-4f).of(0.5f)
+    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.9f)).desaturation).isEqualTo(1f)
   }
 
   @Test

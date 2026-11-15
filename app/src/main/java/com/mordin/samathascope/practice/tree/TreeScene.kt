@@ -12,6 +12,7 @@ import com.mordin.samathascope.practice.PracticeScene
 import com.mordin.samathascope.practice.PracticeTuning
 import com.mordin.samathascope.practice.SceneEvent
 import com.mordin.samathascope.practice.SignalQuality
+import com.mordin.samathascope.practice.drowsyGrey
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -43,8 +44,7 @@ internal class TreeScene(seed: Long) : PracticeScene {
     // Restlessness raises the wind; the amplitude itself eases like a damped spring settling.
     val targetSway = MIN_SWAY + (MAX_SWAY - MIN_SWAY) * (1.0 - calm)
     swayAmplitude += (targetSway - swayAmplitude) * (1.0 - exp(-dt / SWAY_EASE_SEC))
-    val drowsy = if (input.quality == SignalQuality.LOST) 0.0 else ((input.drowsy - 0.4) / 0.4).coerceIn(0.0, 1.0)
-    val targetDesat = if (input.state == StateLabel.DROWSY) max(drowsy, 0.6) else drowsy
+    val targetDesat = if (input.quality == SignalQuality.LOST) 0.0 else drowsyGrey(input.drowsy).toDouble()
     desaturation += (targetDesat - desaturation) * (1.0 - exp(-dt / CALM_EASE_SEC))
 
     tree.jitter = 1.1 - 0.9 * calm

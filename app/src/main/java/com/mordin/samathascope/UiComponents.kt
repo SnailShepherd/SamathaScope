@@ -3,6 +3,12 @@ package com.mordin.samathascope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,6 +37,34 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 // Small building blocks shared by the tabs.
+
+/** A single-line label that shrinks its font to fit instead of wrapping or clipping. */
+@Composable
+internal fun FittedLabel(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleSmall) {
+  BasicText(
+    text = text,
+    style = style.copy(color = LocalContentColor.current),
+    maxLines = 1,
+    softWrap = false,
+    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+    modifier = modifier,
+  )
+}
+
+/** A compact one-of-several choice button whose label always fits on one line. */
+@Composable
+internal fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+  val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+  if (selected) {
+    Button(onClick = onClick, contentPadding = padding, modifier = modifier.height(40.dp)) {
+      FittedLabel(label, style = MaterialTheme.typography.labelLarge)
+    }
+  } else {
+    OutlinedButton(onClick = onClick, contentPadding = padding, modifier = modifier.height(40.dp)) {
+      FittedLabel(label, style = MaterialTheme.typography.labelLarge)
+    }
+  }
+}
 
 @Composable
 internal fun Panel(content: @Composable ColumnScope.() -> Unit) {

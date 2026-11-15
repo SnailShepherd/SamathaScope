@@ -45,6 +45,9 @@ interface PracticeScene {
   /** Colour of the veil drawn while the signal is held; pick one that reads as mist on this scene. */
   val mistColor: Color get() = Color(0xFFE8ECEB)
 
+  /** False when the scene shows a held signal its own way (the flame smokes instead). */
+  val usesMist: Boolean get() = true
+
   fun step(dt: Float, input: NeuroInput)
 
   /**
@@ -109,7 +112,7 @@ fun SceneCanvas(
         val sample = interpolator.current(nowMs)
         if (isRunning) {
           repeat(clock.advance(frameDt)) { scene.step(clock.stepSec, sample) }
-          val mistTarget = if (sample.quality == SignalQuality.HELD) MIST_HELD else 0f
+          val mistTarget = if (scene.usesMist && sample.quality == SignalQuality.HELD) MIST_HELD else 0f
           frame.mist += (mistTarget - frame.mist) * (frameDt / MIST_EASE_SEC).coerceIn(0f, 1f)
         }
         frame.input = sample

@@ -129,6 +129,17 @@ class NeuroSignalAdapter(
 }
 
 /**
+ * How grey a scene should turn for a drowsiness score: nothing below [DROWSY_GREY_ONSET], fully grey
+ * at [DROWSY_GREY_FULL]. Deliberately strict: an awake, eyes-open sitter often reads 40-60%, and the
+ * Drowsy state label alone flickers too much to drive a visible change.
+ */
+fun drowsyGrey(drowsy: Float): Float =
+  ((drowsy - DROWSY_GREY_ONSET) / (DROWSY_GREY_FULL - DROWSY_GREY_ONSET)).coerceIn(0f, 1f)
+
+const val DROWSY_GREY_ONSET = 0.55f
+const val DROWSY_GREY_FULL = 0.85f
+
+/**
  * Ramps between successive window values over [rampMs] so scenes animate smoothly at 60 fps instead
  * of jumping once per second. All times come from the same frame clock.
  */

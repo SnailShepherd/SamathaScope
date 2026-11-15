@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mordin.samathascope.ARTEFACT_PROMPT_SECONDS
+import com.mordin.samathascope.ChoiceButton
 import com.mordin.samathascope.CompactActionButton
 import com.mordin.samathascope.Panel
 import com.mordin.samathascope.PracticeSceneKind
@@ -80,10 +81,9 @@ internal fun PracticeTab(
   ) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
       PracticeSceneKind.entries.forEach { option ->
-        CompactActionButton(
+        ChoiceButton(
           label = stringResource(sceneLabel(option)),
-          enabled = true,
-          filled = option == kind,
+          selected = option == kind,
           onClick = { onSelectScene(option) },
           modifier = Modifier
             .weight(1f)
@@ -247,7 +247,7 @@ private fun PracticeGuide(
         R.string.guide_flame_flicker to R.string.guide_flame_flicker_why,
         R.string.guide_flame_bright to R.string.guide_flame_bright_why,
         R.string.guide_flame_grey to R.string.guide_flame_grey_why,
-        R.string.guide_mist to R.string.guide_mist_why,
+        R.string.guide_flame_smoke to R.string.guide_flame_smoke_why,
         R.string.guide_flame_resting to R.string.guide_flame_resting_why,
         R.string.guide_flame_unlit to R.string.guide_flame_unlit_why,
       ),

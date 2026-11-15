@@ -117,7 +117,8 @@ private fun MainScreen(vm: MainViewModel) {
           Tab(
             selected = ui.selectedTab == tab,
             onClick = { vm.selectTab(tab) },
-            text = { Text(tabLabel(tab)) }
+            // One line that shrinks to fit: four tabs must stay readable at large font sizes.
+            text = { FittedLabel(tabLabel(tab)) }
           )
         }
       }

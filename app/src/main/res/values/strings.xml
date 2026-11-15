@@ -333,7 +333,7 @@
   <string name="practice_artefact_offer">Optional: a 25-second artefact capture personalises blink and muscle thresholds.</string>
   <string name="practice_artefact_running">Artefact calibration: %1$s (%2$d s)</string>
   <string name="practice_blossom_threshold">Blossom threshold: %1$d%%</string>
-  <string name="practice_blossom_threshold_helper">Full blossom when your value reaches this level; blossom starts opening 25 points below it. 50% is your typical level today, so lower it to see blossom sooner.</string>
+  <string name="practice_blossom_threshold_helper" formatted="false">Full blossom when your value reaches this level; blossom starts opening 25 points below it. 50% is your typical level today, so lower it to see blossom sooner.</string>
   <string name="settings_practice_title">Practice scenes</string>
 
   <string name="practice_guide_common_title">How the scenes listen</string>
@@ -346,7 +346,9 @@
   <string name="guide_flame_bright">Height and brightness</string>
   <string name="guide_flame_bright_why">Your value plus its trend: a rising value makes the flame taller and brighter.</string>
   <string name="guide_flame_grey">Colour fading to grey, dimmer light</string>
-  <string name="guide_flame_grey_why">Drowsiness: the drowsy score above 40%, or the Drowsy state.</string>
+  <string name="guide_flame_grey_why" formatted="false">Clear drowsiness: greying starts when the drowsiness score passes 55% and is complete at 85%. Scores of 40 to 55% are common while awake with eyes open, so they leave the colour alone.</string>
+  <string name="guide_flame_smoke">Smoke, guttering flame</string>
+  <string name="guide_flame_smoke_why">A contaminated signal: blinks, eye movement, jaw or forehead tension. Soften the face and rest the eyes on the flame.</string>
   <string name="guide_flame_resting">Small, calm flame</string>
   <string name="guide_flame_resting_why">No usable signal yet, for example during calibration.</string>
   <string name="guide_flame_unlit">Unlit candle</string>
@@ -360,7 +362,7 @@
   <string name="guide_tree_blossom">Blossom</string>
   <string name="guide_tree_blossom_why">Calm at or above the blossom threshold (below). It follows a slowly eased value, so it needs a few steady seconds.</string>
   <string name="guide_tree_grey">Grey paper and blossom</string>
-  <string name="guide_tree_grey_why">Drowsiness.</string>
+  <string name="guide_tree_grey_why" formatted="false">Clear drowsiness (score above 55%).</string>
   <string name="guide_tower_sway">Crane sway: width and speed</string>
   <string name="guide_tower_sway_why">Restlessness. Calm brings the crane to the tower\'s centre and slows it, so stones are released where they can rest.</string>
   <string name="guide_tower_stones">Flatter, more regular stones</string>

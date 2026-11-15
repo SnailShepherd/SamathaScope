@@ -4,10 +4,10 @@ import android.graphics.RuntimeShader
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import com.mordin.samathascope.StateLabel
 import com.mordin.samathascope.practice.NeuroInput
 import com.mordin.samathascope.practice.PracticeScene
 import com.mordin.samathascope.practice.SignalQuality
+import com.mordin.samathascope.practice.drowsyGrey
 import kotlin.math.exp
 
 /**
@@ -27,11 +27,10 @@ internal data class KasinaParams(
 
     fun from(input: NeuroInput): KasinaParams {
       if (input.quality == SignalQuality.LOST) return RESTING
-      val drowsyDesat = ((input.drowsy - 0.4f) / 0.4f).coerceIn(0f, 1f)
       return KasinaParams(
         steadiness = input.value.coerceIn(0f, 1f),
         brightness = (0.45f + 0.35f * input.value + 0.25f * input.trend).coerceIn(0.2f, 1f),
-        desaturation = if (input.state == StateLabel.DROWSY) maxOf(drowsyDesat, 0.6f) else drowsyDesat,
+        desaturation = drowsyGrey(input.drowsy),
       )
     }
   }
@@ -45,6 +44,9 @@ internal data class KasinaParams(
 internal class KasinaScene : PracticeScene {
   override val maxFps: Int get() = 30
   override val mistColor: Color get() = Color(0xFF39414A)
+  // Contamination shows as smoke from a guttering flame, not as a grey veil that would look like
+  // drowsiness greying the flame.
+  override val usesMist: Boolean get() = false
 
   private val shader = RuntimeShader(KASINA_SHADER)
   private var time = 0f
@@ -53,11 +55,15 @@ internal class KasinaScene : PracticeScene {
   private var desaturation = KasinaParams.RESTING.desaturation
   /** 0 = unlit candle; rises to 1 over a couple of seconds once the session starts. */
   private var flame = 0f
+  /** 0..1: smoke and guttering while the signal is held (contaminated). */
+  private var smoke = 0f
 
   override fun step(dt: Float, input: NeuroInput) {
     // Wrapped so the shader's noise inputs stay small; the jump every hour is lost in the flicker.
     time = (time + dt) % TIME_WRAP_SEC
     flame = (flame + dt / IGNITE_SEC).coerceAtMost(1f)
+    val smokeTarget = if (input.quality == SignalQuality.HELD) 1f else 0f
+    smoke += (smokeTarget - smoke) * (1f - exp(-dt / SMOKE_EASE_SEC))
     val target = KasinaParams.from(input)
     val k = 1f - exp(-dt / PARAM_EASE_SEC)
     steadiness += (target.steadiness - steadiness) * k
@@ -67,6 +73,7 @@ internal class KasinaScene : PracticeScene {
 
   override fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean) {
     shader.setFloatUniform("flame", if (active) flame else 0f)
+    shader.setFloatUniform("smoke", if (active) smoke else 0f)
     shader.setFloatUniform("resolution", size.width, size.height)
     shader.setFloatUniform("time", time)
     shader.setFloatUniform("steadiness", steadiness)
@@ -79,6 +86,7 @@ internal class KasinaScene : PracticeScene {
     const val PARAM_EASE_SEC = 1.5f
     const val TIME_WRAP_SEC = 3_600f
     const val IGNITE_SEC = 2.5f
+    const val SMOKE_EASE_SEC = 1.2f
   }
 }
 
@@ -93,6 +101,7 @@ uniform float steadiness;
 uniform float brightness;
 uniform float desaturation;
 uniform float flame;
+uniform float smoke;
 
 float hash(float2 p) {
   p = fract(p * 0.3183099 + float2(0.71, 0.113));
@@ -128,10 +137,11 @@ half4 main(float2 fragCoord) {
   float2 uv = (fragCoord - float2(resolution.x * 0.5, resolution.y * 0.6)) / s;
   uv.y = -uv.y;
 
-  float flicker = mix(0.24, 0.025, steadiness);
+  // Contamination makes the flame gutter: lower and more agitated.
+  float flicker = mix(mix(0.24, 0.025, steadiness), 0.32, smoke * 0.6);
   // Igniting: the flame grows from the wick, so an unlit candle (flame = 0) shows no fire at all.
   float lit = smoothstep(0.0, 1.0, flame);
-  float height = (0.24 + 0.09 * brightness) * mix(0.15, 1.0, lit);
+  float height = (0.24 + 0.09 * brightness) * mix(0.15, 1.0, lit) * (1.0 - 0.3 * smoke);
   float rise = max(uv.y, 0.0) / height;
 
   // Noise rising through the flame bends it; the whole flame sways slowly.
@@ -161,6 +171,14 @@ half4 main(float2 fragCoord) {
   col += float3(1.0, 0.42, 0.10) * body * (0.7 + 0.3 * brightness);
   col += float3(1.0, 0.88, 0.62) * core;
   col += float3(1.0, 0.55, 0.20) * glow;
+
+  // Smoke: a soft grey plume rising and drifting above the flame tip.
+  float2 sp = float2(uv.x - (fbm(float2(uv.y * 3.0 - time * 0.6, 1.3)) - 0.5) * 0.12 * uv.y, uv.y);
+  float plume = smoothstep(height * 0.8, height * 1.3, sp.y) * (1.0 - smoothstep(0.55, 0.95, sp.y));
+  float width = 0.03 + 0.10 * max(sp.y - height, 0.0);
+  float wisps = fbm(float2(sp.x * 9.0, sp.y * 6.0 - time * 1.1));
+  float smokeMask = smoke * lit * plume * (1.0 - smoothstep(width * 0.4, width, abs(sp.x))) * smoothstep(0.35, 0.75, wisps);
+  col = mix(col, float3(0.42, 0.43, 0.45), smokeMask * 0.75);
 
   float gray = dot(col, float3(0.299, 0.587, 0.114));
   col = mix(col, float3(gray), desaturation * 0.8) * mix(1.0, 0.6, desaturation);
