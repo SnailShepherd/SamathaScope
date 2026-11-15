@@ -38,6 +38,8 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
 
   implementation(libs.androidx.activity.compose)
+  // 2D rigid-body physics for the stone tower (pure JVM, no native code).
+  implementation(libs.dyn4j)
   // FileProvider for sharing recordings. Already on the classpath via activity; declared because it's used directly.
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.compose)
