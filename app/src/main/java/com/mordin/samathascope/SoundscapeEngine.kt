@@ -329,6 +329,11 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
  * The soundscape's noise bed: coloured noise with the highs cut, then shaped by a texture. Filter
  * settings and modulators change once per block (10 ms), far faster than anything they follow.
  * Both channels share the modulation (one wind, one sea) but have independent noise, for width.
+ *
+ * Loudness is held steady by a slow automatic level control ([LEVEL_TIME_SEC]): the moving filters
+ * would otherwise swing the level by 15-25 dB (more on brown noise, whose energy sits low). The
+ * texture then adds only a gentle swell ([SWELL_DEPTH]), so waves and wind are heard as movement in
+ * colour rather than as the sound fading in and out.
  */
 internal class NoiseBed(private val sampleRate: Int, private val random: Random) {
   private val colorL = ColoredNoise()
@@ -353,8 +358,22 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
 
   private var color = NoiseColor.BROWN
   private var texture = NoiseTexture.WAVES
-  private var gain = 1f
-  private var waveMix = 0.5f
+  /** Gentle loudness envelope of the texture, about 1 (0.84..1 for waves and gusts). */
+  private var swell = 1f
+  // Level control: mean square of the shaped (pre-gain) signal per channel, and the gains from it.
+  private var meanSquareL = 0.0
+  private var meanSquareR = 0.0
+  private var blockSumL = 0.0
+  private var blockSumR = 0.0
+  private var blockCount = 0
+  private var primed = false
+  private var gainL = 1f
+  /** Expected-loudness correction applied before the level is measured (waves only). */
+  private var compensation = 1f
+  private var formantGain1 = 1f
+  private var formantGain2 = 1f
+  private var bodyGain = 0.1f
+  private var gainR = 1f
   private var wavePhase = 0.0
   private var wavePeriod = 10.0
 
@@ -364,15 +383,18 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
 
   /** Advances the modulators by one block of [blockSec] and sets the filters for it. */
   fun prepare(blockSec: Float, calm: Float, color: NoiseColor, texture: NoiseTexture) {
+    if (texture != this.texture || color != this.color) primed = false // Re-measure for the new sound.
     this.color = color
     this.texture = texture
+    updateLevel(blockSec)
+    compensation = 1f
     val restless = 1f - calm.coerceIn(0f, 1f)
     when (texture) {
       NoiseTexture.STEADY -> {
         breathe.advance(blockSec, 1f)
         shapeL.set(STEADY_CUTOFF_HZ, 0.6, sampleRate)
         shapeR.set(STEADY_CUTOFF_HZ, 0.6, sampleRate)
-        gain = (0.85f + 0.15f * breathe.value) * STEADY_GAIN
+        swell = 1f - 0.5f * SWELL_DEPTH * (1f - breathe.value)
       }
       NoiseTexture.WIND -> {
         // Restlessness makes the wind change faster and gust harder.
@@ -387,10 +409,22 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
         formantR.set(f1 * 1.03, 4.0, sampleRate)
         formant2L.set(f2, 5.0, sampleRate)
         formant2R.set(f2 * 0.97, 5.0, sampleRate)
+        // A resonance of fixed Q passes a band that widens with frequency, while brown and pink noise
+        // get quieter towards the highs. Correct for both so each resonance stays equally present
+        // wherever it drifts, which is what makes the movement audible: amplitude goes as f^(0.5 - 2*tilt).
+        val tilt = colorTilt(color) * 2 - 0.5
+        formantGain1 = (f1 / WIND_REFERENCE_HZ).pow(tilt).toFloat()
+        formantGain2 = (f2 / WIND_REFERENCE_HZ).pow(tilt).toFloat()
+        bodyGain = when (color) {
+          NoiseColor.BROWN -> 0.04f
+          NoiseColor.PINK -> 0.1f
+          else -> 0.2f
+        }
         shapeL.set(300.0, 0.6, sampleRate)
         shapeR.set(300.0, 0.6, sampleRate)
-        val depth = 0.45f + 0.45f * restless
-        gain = (1f - depth + depth * gust.value) * WIND_GAIN
+        // Restlessness deepens the gusts a little; the level control keeps them gentle.
+        val depth = SWELL_DEPTH * (0.6f + 0.4f * restless)
+        swell = 1f - depth * (1f - gust.value)
       }
       NoiseTexture.WAVES -> {
         // Restless seas come faster; settled ones roll in slowly.
@@ -400,32 +434,90 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
           val base = 6.5 + 6.0 * (1.0 - restless)
           wavePeriod = base * (0.85 + 0.3 * random.nextDouble())
         }
-        val swell = waveEnvelope(wavePhase)
-        waveMix = swell.toFloat()
-        val cutoff = 220.0 + 1_600.0 * swell.pow(1.4)
+        val crest = waveEnvelope(wavePhase)
+        // The filter opening at each crest is what makes it a wave; the level barely moves.
+        val cutoff = 350.0 + 1_150.0 * crest.pow(1.4)
         shapeL.set(cutoff, 0.8, sampleRate)
         shapeR.set(cutoff * 0.96, 0.8, sampleRate)
-        gain = (0.18f + 0.82f * waveMix) * WAVES_GAIN
+        // Opening the filter adds power (4x for white noise from trough to crest); cancel the
+        // expected change up front so the slow level control only has the remainder to absorb.
+        val tilt = when (color) {
+          NoiseColor.WHITE, NoiseColor.BLUE -> 0.5
+          NoiseColor.PINK -> 0.25
+          NoiseColor.BROWN -> 0.08
+        }
+        val openingCompensation = (WAVE_REFERENCE_HZ / cutoff).pow(tilt)
+        compensation = openingCompensation.toFloat()
+        swell = 1f - SWELL_DEPTH * (1f - crest.toFloat())
       }
     }
   }
 
-  fun left(): Float = shape(cutL2.low(cutL1.low(colorL.next(random, color))), shapeL, formantL, formant2L)
+  fun left(): Float {
+    val x = shape(cutL2.low(cutL1.low(colorL.next(random, color))), shapeL, formantL, formant2L) * compensation
+    blockSumL += x.toDouble() * x
+    blockCount++
+    return x * gainL * swell
+  }
 
-  fun right(): Float = shape(cutR2.low(cutR1.low(colorR.next(random, color))), shapeR, formantR, formant2R)
+  fun right(): Float {
+    val x = shape(cutR2.low(cutR1.low(colorR.next(random, color))), shapeR, formantR, formant2R) * compensation
+    blockSumR += x.toDouble() * x
+    return x * gainR * swell
+  }
 
   private fun shape(x: Float, lowpass: Svf, f1: Svf, f2: Svf): Float = when (texture) {
-    NoiseTexture.STEADY, NoiseTexture.WAVES -> lowpass.low(x) * gain
-    NoiseTexture.WIND -> (0.7f * f1.bandNormalized(x) + 0.4f * f2.bandNormalized(x) + 0.25f * lowpass.low(x)) * gain
+    NoiseTexture.STEADY, NoiseTexture.WAVES -> lowpass.low(x)
+    // The body is kept small: in brown noise nearly all the energy is below 300 Hz and would bury the
+    // moving resonances.
+    NoiseTexture.WIND -> 0.7f * formantGain1 * f1.bandNormalized(x) + 0.45f * formantGain2 * f2.bandNormalized(x) + bodyGain * lowpass.low(x)
   }
+
+  /** Folds the last block's power into the slow level estimate and sets the gains for the next block. */
+  private fun updateLevel(blockSec: Float) {
+    if (blockCount > 0) {
+      val blockL = blockSumL / blockCount
+      val blockR = blockSumR / blockCount
+      if (!primed) {
+        meanSquareL = blockL
+        meanSquareR = blockR
+        primed = true
+      } else {
+        val k = 1.0 - kotlin.math.exp(-blockSec / LEVEL_TIME_SEC)
+        meanSquareL += (blockL - meanSquareL) * k
+        meanSquareR += (blockR - meanSquareR) * k
+      }
+    }
+    blockSumL = 0.0
+    blockSumR = 0.0
+    blockCount = 0
+    gainL = levelGain(meanSquareL)
+    gainR = levelGain(meanSquareR)
+  }
+
+  private fun levelGain(meanSquare: Double): Float =
+    if (meanSquare <= 0.0) 0f else (BED_RMS / kotlin.math.sqrt(meanSquare)).toFloat().coerceAtMost(MAX_LEVEL_GAIN)
 
   internal companion object {
     const val HIGH_CUT_HZ = 2_400.0
     const val STEADY_CUTOFF_HZ = 900.0
-    // Per-texture gains so the three textures are about equally loud (see SoundscapeSynthTest).
-    const val STEADY_GAIN = 0.43f
-    const val WIND_GAIN = 2.3f
-    const val WAVES_GAIN = 0.62f
+    /** Target loudness of the bed before the feedback level, for every colour and texture. */
+    const val BED_RMS = 0.09f
+    /** The level control's time constant: much slower than a drop, faster than a wave. */
+    const val LEVEL_TIME_SEC = 1.2
+    const val MAX_LEVEL_GAIN = 40f
+    /** How far a wave trough or a lull between gusts dips: 0.16 is about 1.5 dB. */
+    const val SWELL_DEPTH = 0.16f
+    const val WAVE_REFERENCE_HZ = 750.0
+    const val WIND_REFERENCE_HZ = 300.0
+
+    /** Spectral slope of a colour in amplitude per octave, as a power of frequency (-tilt). */
+    fun colorTilt(color: NoiseColor): Double = when (color) {
+      NoiseColor.WHITE -> 0.0
+      NoiseColor.PINK -> 0.25
+      NoiseColor.BROWN -> 0.5
+      NoiseColor.BLUE -> -0.25
+    }
 
     /** One wave, 0..1 over its period: a rise over 40 %, then a long fall, never quite silent. */
     fun waveEnvelope(phase: Double): Double {

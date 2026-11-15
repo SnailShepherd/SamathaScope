@@ -148,8 +148,8 @@ class NoiseBedTest {
     println(levels.entries.sortedBy { it.key }.joinToString("\n") { "${it.key} rms=${"%.4f".format(it.value)}" })
     val loudest = levels.values.max()
     val quietest = levels.values.min()
-    // Within about 6 dB of each other, so switching colour or texture doesn't jump in volume.
-    assertThat(loudest / quietest).isLessThan(2.0)
+    // Within about 2 dB of each other, so switching colour or texture doesn't jump in volume.
+    assertThat(loudest / quietest).isLessThan(1.25)
     assertThat(quietest).isGreaterThan(0.05)
   }
 
@@ -166,26 +166,48 @@ class NoiseBedTest {
 
   @Test
   fun windAndWaves_move_steadyDoesNot() {
-    /** Spread of loudness and brightness across half-second windows. */
-    fun movement(texture: NoiseTexture): Double {
-      val x = bed(NoiseColor.BROWN, texture, seconds = 40)
-      val window = rate / 2
-      val feats = (0 until x.size / window).map { w ->
-        val seg = x.copyOfRange(w * window, (w + 1) * window)
-        var crossings = 0
-        for (i in 1 until seg.size) if ((seg[i] >= 0f) != (seg[i - 1] >= 0f)) crossings++
-        Pair(rms(seg), crossings.toDouble())
+    /** Brightest against dullest 2-second stretch, by RMS frequency (derivative energy over energy). */
+    fun brightnessRange(color: NoiseColor, texture: NoiseTexture): Double {
+      val x = bed(color, texture, seconds = 60)
+      val window = rate * 2
+      val brightness = (0 until x.size / window).map { w ->
+        var energy = 0.0
+        var diff = 0.0
+        for (i in w * window + 1 until (w + 1) * window) {
+          energy += x[i].toDouble() * x[i]
+          diff += (x[i] - x[i - 1]).toDouble().let { it * it }
+        }
+        sqrt(diff / energy)
       }
-      fun cv(v: List<Double>): Double {
-        val mean = v.average()
-        return sqrt(v.sumOf { (it - mean) * (it - mean) } / v.size) / mean
-      }
-      return cv(feats.map { it.first }) + cv(feats.map { it.second })
+      return brightness.max() / brightness.min()
     }
-    val steady = movement(NoiseTexture.STEADY)
-    println("movement steady=$steady wind=${movement(NoiseTexture.WIND)} waves=${movement(NoiseTexture.WAVES)}")
-    assertThat(movement(NoiseTexture.WIND)).isGreaterThan(steady * 2)
-    assertThat(movement(NoiseTexture.WAVES)).isGreaterThan(steady * 2)
+    for (color in SoundscapeSettings.BED_COLORS) {
+      val steady = brightnessRange(color, NoiseTexture.STEADY)
+      val wind = brightnessRange(color, NoiseTexture.WIND)
+      val waves = brightnessRange(color, NoiseTexture.WAVES)
+      println("brightness range $color: steady=$steady wind=$wind waves=$waves")
+      // Brown noise drifts in brightness by itself a little, so compare with Steady of the same colour.
+      assertThat(wind).isGreaterThan(steady * 1.2)
+      assertThat(waves).isGreaterThan(steady * 1.2)
+    }
+  }
+
+  @Test
+  fun wavesAndWind_stayWithinANarrowLoudnessRange() {
+    val spreads = ArrayList<Double>()
+    for (color in SoundscapeSettings.BED_COLORS) for (texture in listOf(NoiseTexture.WAVES, NoiseTexture.WIND)) {
+      for (calm in listOf(0f, 1f)) {
+        val x = bed(color, texture, seconds = 60, calm = calm)
+        val window = rate / 2
+        val levels = (2 until x.size / window).map { w -> rms(x.copyOfRange(w * window, (w + 1) * window)) }.sorted()
+        val spread = levels[levels.size * 95 / 100] / levels[levels.size * 5 / 100]
+        println("spread $color/$texture calm=$calm: ${"%.2f".format(20 * kotlin.math.log10(spread))} dB")
+        spreads += spread
+      }
+    }
+    // Loud moments against quiet ones (95th against 5th percentile of half-second levels): within
+    // 4 dB, where the old textures swung by 15-25 dB. Part of that is the natural flutter of noise.
+    assertThat(spreads.max()).isLessThan(1.585)
   }
 
   @Test

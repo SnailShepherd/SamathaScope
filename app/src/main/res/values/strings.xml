@@ -307,7 +307,7 @@
 
   <!-- Practice tab -->
   <string name="practice_scene_kasina">Flame</string>
-  <string name="practice_scene_tree">Tree</string>
+  <string name="practice_scene_fern">Fern</string>
   <string name="practice_scene_tower">Tower</string>
   <string name="practice_status_no_stream">Connect the headset on the Dashboard, then start a session here.</string>
   <string name="practice_status_ready">Start a session to bring the scene to life. Practice sessions use the eyes-open baseline.</string>
@@ -317,16 +317,16 @@
   <!-- Practice: guide, calibration controls, tuning -->
   <string name="practice_scene_guide">Guide</string>
   <string name="practice_scene_kasina_long">Flame (kasina)</string>
-  <string name="practice_scene_tree_long">Tree</string>
+  <string name="practice_scene_fern_long">Fern</string>
   <string name="practice_scene_tower_long">Tower</string>
   <string name="practice_calibrating_hint">Calibrating your baseline. Follow the prompt on the scene.</string>
   <string name="practice_artefact_offer">Optional: a 36-second artefact capture personalises blink and muscle thresholds. A soft chime announces each task.</string>
   <string name="practice_artefact_running">Artefact calibration: %1$s (%2$d s)</string>
-  <string name="practice_blossom_speed">Tree: how fast blossom builds</string>
+  <string name="practice_blossom_speed">Fern: how fast blossom builds</string>
   <string name="practice_blossom_slow">Slow</string>
   <string name="practice_blossom_normal">Normal</string>
   <string name="practice_blossom_fast">Fast</string>
-  <string name="practice_blossom_speed_helper">Blossom builds while you stay above your typical level and fades half as fast while you drift, so every return adds to it. With your value well above typical, a bare tree reaches full blossom in about 3 minutes (Slow), 1.5 minutes (Normal) or 40 seconds (Fast).</string>
+  <string name="practice_blossom_speed_helper">Blossom builds while you stay above your typical level and fades half as fast while you drift, so every return adds to it. Only the newest twigs take new flowers; ones already open stay. With your value well above typical, the fern reaches full blossom in about 3 minutes (Slow), 1.5 minutes (Normal) or 40 seconds (Fast).</string>
   <string name="settings_practice_title">Practice scenes</string>
 
   <string name="practice_guide_common_title">How the scenes listen</string>
@@ -346,14 +346,14 @@
   <string name="guide_flame_resting_why">No usable signal yet, for example during calibration.</string>
   <string name="guide_flame_unlit">Unlit candle</string>
   <string name="guide_flame_unlit_why">No session running. The flame is lit when the session starts.</string>
-  <string name="guide_tree_zoom">Zoom</string>
-  <string name="guide_tree_zoom_why">Always the same slow, steady zoom towards the centre, like a Mandelbrot zoom video. The tree\'s shape never changes, so the eyes can rest.</string>
-  <string name="guide_tree_sway">Twigs stirring in the wind</string>
-  <string name="guide_tree_sway_why">Restlessness. Only the small twigs move, and they go still as you settle.</string>
-  <string name="guide_tree_blossom">Blossom</string>
-  <string name="guide_tree_blossom_why">Blossom builds while you stay above your typical level and fades half as fast while you drift. It holds while the signal is poor. Set its speed below.</string>
-  <string name="guide_tree_grey">Colours fading to grey</string>
-  <string name="guide_tree_grey_why" formatted="false">Clear drowsiness (score above 55%).</string>
+  <string name="guide_fern_zoom">Zoom</string>
+  <string name="guide_fern_zoom_why">Always the same slow, steady zoom towards the centre, like a Mandelbrot zoom video. The fern\'s shape never changes, so the eyes can rest.</string>
+  <string name="guide_fern_sway">Twigs stirring in the wind</string>
+  <string name="guide_fern_sway_why">Restlessness. Only the small twigs move, and they go still as you settle.</string>
+  <string name="guide_fern_blossom">Blossom</string>
+  <string name="guide_fern_blossom_why">Blossom builds while you stay above your typical level and fades half as fast while you drift; it holds while the signal is poor. New flowers open only on the newest twigs at the centre, so the blossom level at that moment decides them, and flowers stay on their branches as the spiral grows outward. Set the speed below.</string>
+  <string name="guide_fern_grey">Colours fading to grey</string>
+  <string name="guide_fern_grey_why" formatted="false">Clear drowsiness (score above 55%).</string>
   <string name="guide_tower_sway">Crane sway: width and speed</string>
   <string name="guide_tower_sway_why">Restlessness. Calm brings the crane to the tower\'s centre and slows it, so stones are released where they can rest.</string>
   <string name="guide_tower_stones">Flatter, more regular stones</string>
@@ -371,7 +371,7 @@
   <string name="insight_return_title">Return is the practice</string>
   <string name="insight_return_short">Noticing that the mind has wandered is not a failure: that moment of noticing is mindfulness itself. Don\'t scold yourself. Each time you notice and come back, quietly appreciate it. Rewarding the return, rather than punishing the wandering, is what trains the habit of returning. A flicker or a darker sky is information, not a verdict.</string>
   <string name="insight_return_long_title">Reward the return, don\'t punish the wandering</string>
-  <string name="insight_return_long_body">Minds wander. In one sitting it can happen dozens or hundreds of times, for beginners and experienced meditators alike. The moment you realise you have drifted is itself a moment of mindfulness, and what you do in that moment shapes the habit you are training.\n\nIf you meet it with self-criticism (a sigh, an inner \"not again\", tension in the face), you pair noticing with something unpleasant. The mind learns that noticing feels bad: it notices less, or practice turns into a struggle with frustration and aversion, which are hindrances in themselves. People often call this negative reinforcement; in learning terms it is punishment.\n\nIf you meet it with appreciation (a quiet \"good, I\'m back\", a moment of gladness, a softening of the face), you reward exactly the skill you want: catching the drift sooner and returning gently. This is positive reinforcement. Then simply rest attention on the object again.\n\nThe feedback in this app works the same way. A flickering flame, a swaying tree or a rising tone tells you where attention is; it is not a score of your worth. The moment to celebrate is the turn back, when the signal starts to settle again.</string>
+  <string name="insight_return_long_body">Minds wander. In one sitting it can happen dozens or hundreds of times, for beginners and experienced meditators alike. The moment you realise you have drifted is itself a moment of mindfulness, and what you do in that moment shapes the habit you are training.\n\nIf you meet it with self-criticism (a sigh, an inner \"not again\", tension in the face), you pair noticing with something unpleasant. The mind learns that noticing feels bad: it notices less, or practice turns into a struggle with frustration and aversion, which are hindrances in themselves. People often call this negative reinforcement; in learning terms it is punishment.\n\nIf you meet it with appreciation (a quiet \"good, I\'m back\", a moment of gladness, a softening of the face), you reward exactly the skill you want: catching the drift sooner and returning gently. This is positive reinforcement. Then simply rest attention on the object again.\n\nThe feedback in this app works the same way. A flickering flame, a stirring fern or a rising tone tells you where attention is; it is not a score of your worth. The moment to celebrate is the turn back, when the signal starts to settle again.</string>
   <string name="learn_cycle_title">The science: a cycle, not a straight line</string>
   <string name="learn_cycle_body">In a 2012 fMRI study, Hasenkamp and colleagues asked experienced meditators to focus on the breath and press a button whenever they noticed their mind had wandered. They described a repeating cycle of four phases: mind wandering, becoming aware of it, shifting attention back, and sustained focus, each with its own pattern of brain-network activity. Seen this way, each noticing and return is one repetition of the exercise, not an interruption of it. Studies of experienced meditators (for example Brewer and colleagues, 2011) also report lower activity in the default mode network, which is associated with mind wandering.</string>
   <string name="learn_suttas_title">From the early texts</string>

@@ -1,4 +1,4 @@
-package com.mordin.samathascope.practice.tree
+package com.mordin.samathascope.practice.fern
 
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -8,12 +8,12 @@ import kotlin.math.ln
 import kotlin.math.sin
 
 /**
- * An endlessly zooming, exactly self-similar fractal tree. Pure model: no Android types, so it is
+ * An endlessly zooming, exactly self-similar fractal fern. Pure model: no Android types, so it is
  * tested on the JVM.
  *
  * Self-similarity: every branch's shape (child count, angles, length ratios) comes from a key, and
  * the key of the grandchild reached by the "loop pair" of children (a, then b) is the root's own key.
- * So the subtree at that grandchild is an exact scaled, rotated copy of the whole tree, reached by
+ * So the subtree at that grandchild is an exact scaled, rotated copy of the whole fern, reached by
  * one similarity map T (scale [loopScale]). T has a fixed point P, and zooming towards P by 1/scale
  * while counter-rotating by T's angle lands on exactly the same picture. The animation is therefore
  * a seamless loop: zoom and rotation run over one cycle and start again, like a Mandelbrot zoom
@@ -21,7 +21,7 @@ import kotlin.math.sin
  *
  * The signal never changes the geometry: it only drives sway, blossom and colour in the scene.
  */
-internal class FractalTree(seed: Long) {
+internal class FractalFern(seed: Long) {
 
   /** One branch in world coordinates. [angle] is in radians, counter-clockwise from +x. */
   data class Branch(
@@ -36,6 +36,8 @@ internal class FractalTree(seed: Long) {
     val curl: Double = 1.0,
     /** Direction of the parent branch; the branch is drawn as a curve leaving in between the two. */
     val parentAngle: Double = angle,
+    /** How many times the path from the root passed through the loop (the root's own copies). */
+    val loopDepth: Int = 0,
   ) {
     val endX: Double get() = startX + cos(angle) * length
     val endY: Double get() = startY + sin(angle) * length
@@ -57,6 +59,11 @@ internal class FractalTree(seed: Long) {
     val lengthPx: Float,
     val growth: Float,
     val key: Long,
+    /**
+     * The branch's lasting identity across zoom cycles: a branch keeps its id as it grows on screen,
+     * also through the seamless restart of the loop, so the scene can remember things about it.
+     */
+    val id: Long,
   )
 
   private val rootKey: Long
@@ -83,7 +90,7 @@ internal class FractalTree(seed: Long) {
     private set
 
   init {
-    // Pick the first seed whose loop is well clear of the rest of the tree, so the start of the
+    // Pick the first seed whose loop is well clear of the rest of the fern, so the start of the
     // cycle can be zoomed in far enough to hide branches that only exist "above" the picture.
     val layout = (0 until 64).firstNotNullOfOrNull { layoutFor(mix(seed, it.toLong())) }
       ?: layoutFor(seed, requireClearance = false)!!
@@ -138,7 +145,7 @@ internal class FractalTree(seed: Long) {
     val anchorX = widthPx * 0.5
     val anchorY = heightPx * 0.5
     val scale = cameraZoom * unit
-    // Two arms: the tree and a copy turned half a turn about the zoom centre, so the spirals pair up
+    // Two arms: the fern and a copy turned half a turn about the zoom centre, so the spirals pair up
     // as they do in the Mandelbrot set and fill the screen. Both share the camera, so the loop holds.
     val queue = ArrayDeque<Branch>()
     for (arm in 0 until ARMS) {
@@ -149,13 +156,14 @@ internal class FractalTree(seed: Long) {
       fun sy(x: Double, y: Double) = anchorY - scale * (sr * (x - fixedX) + cr * (y - fixedY))
       queue.clear()
       queue.addLast(root)
-      collect(queue, out, maxSegments, minSegmentPx, widthPx, heightPx, scale, ::sx, ::sy, swayAt)
+      collect(queue, out, arm, maxSegments, minSegmentPx, widthPx, heightPx, scale, ::sx, ::sy, swayAt)
     }
   }
 
   private inline fun collect(
     queue: ArrayDeque<Branch>,
     out: MutableList<Segment>,
+    arm: Int,
     maxSegments: Int,
     minSegmentPx: Double,
     widthPx: Float,
@@ -195,6 +203,9 @@ internal class FractalTree(seed: Long) {
         lengthPx = lenPx.toFloat(),
         growth = smoothstep(minSegmentPx, minSegmentPx * GROWN_FACTOR, lenPx).toFloat(),
         key = b.key,
+        // A branch n loops deep in cycle c is the same branch as one n + 1 deep in cycle c - 1 (the
+        // loop restarts one copy further out), so loop depth plus cycles names it for good.
+        id = mix(b.key, ((b.loopDepth + cycles).toLong() shl 2) + arm),
       )
       for (i in 0 until childCount(b.key)) queue.addLast(child(swayed, i))
     }
@@ -217,7 +228,7 @@ internal class FractalTree(seed: Long) {
 
   private fun child(parent: Branch, index: Int): Branch = childOf(parent, index, rootKey)
 
-  /** Geometry of the loop: the map T and how far the rest of the tree stays from its fixed point. */
+  /** Geometry of the loop: the map T and how far the rest of the fern stays from its fixed point. */
   private class Layout(
     val key: Long,
     val scale: Double,
@@ -263,7 +274,7 @@ internal class FractalTree(seed: Long) {
 
     /**
      * The child of [parent] at [index]. Keys follow the loop: after the pair (a, b) the key returns
-     * to the root key, so that grandchild repeats the whole tree.
+     * to the root key, so that grandchild repeats the whole fern.
      */
     fun childOf(parent: Branch, index: Int, rootKey: Long): Branch {
       val (childKey, childState) = when (parent.loopState) {
@@ -292,6 +303,7 @@ internal class FractalTree(seed: Long) {
         // Side shoots growing outwards curl the other way, like the paired spirals of a fern frond.
         curl = if (index == 1) -curl else curl,
         parentAngle = parent.angle,
+        loopDepth = if (parent.loopState == 1 && childState == 0) parent.loopDepth + 1 else parent.loopDepth,
       )
     }
 

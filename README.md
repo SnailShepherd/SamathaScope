@@ -48,10 +48,10 @@ Visual scenes for eyes-open practice. Sessions started here use the eyes-open ba
 
 Scenes stay still until a session starts (the candle is unlit). The first page, **Guide**, explains what drives every visual in each scene. During a session the baseline can be skipped and the artefact calibration run from below the scene.
 
-Flame and Tree sit on a teal background: deep in the dark theme, muted in the light theme.
+Flame and Fern sit on a teal background: deep in the dark theme, muted in the light theme.
 
 - **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha. Calm makes it burn still and bright, restlessness makes it flicker, clear drowsiness (above 55%) greys it, and a contaminated signal makes it gutter and smoke.
-- **Tree:** a fern-like double spiral the view zooms into forever, like a Mandelbrot zoom video. The tree is exactly self-similar, so the zoom loops seamlessly at a steady pace and the shape never changes. Restlessness stirs the small twigs. **Blossom builds** while you stay above your typical level and fades half as fast while you drift, so every return adds to it; its speed (Slow, Normal, Fast) is set in the Guide and in Settings.
+- **Fern:** a double fern spiral the view zooms into forever, like a Mandelbrot zoom video. The fern is exactly self-similar, so the zoom loops seamlessly at a steady pace and the shape never changes. Restlessness stirs the small twigs. **Blossom builds** while you stay above your typical level and fades half as fast while you drift, so every return adds to it. New flowers open only on the newest twigs at the centre and stay as the spiral grows outward. Blossom speed (Slow, Normal, Fast) is set in the Guide and in Settings.
 - **Tower:** a hands-free stone tower with real rigid-body physics. A crane sways above the tower and lowers a stone every 10 seconds. Calm narrows the sway and chooses flatter stones; the signal never pushes a stone. Stones that fall off are counted; a collapse costs height but the tower goes on.
 
 ### Audio feedback
@@ -59,7 +59,7 @@ Choose the **feedback sound** in Settings:
 
 - **Noise:** continuous noise in white, pink, brown or blue.
 - **Soundscape** (for eyes-closed practice), fully synthesised and never repeating, with one section per layer in Settings:
-  - **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*. Louder and busier when restless, a faint hush when settled.
+  - **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*, at a steady loudness: the movement is in the colour of the sound. Louder and busier when restless, a faint hush when settled.
   - **Drops:** water drops on a still surface, many when restless, a few when settled.
   - **Drone:** a low chord that beats when restless and resolves to a pure fifth; its key is selectable and the bells follow it.
   - **Bells:** rare soft bells after staying lightly, plainly or deeply settled for 8 seconds.
@@ -164,7 +164,7 @@ When recording is on, each session is written to:
   - artefact terms and drowsiness evidence terms
   - classifier probabilities and state
   - the selected feedback source and its value
-- `practice_events.csv`: what a Practice scene did (`timestamp_ms,scene,event,value`), e.g. `stone_dropped`, `stone_lost`, `height`, `tree_cycle`; only written when a scene ran
+- `practice_events.csv`: what a Practice scene did (`timestamp_ms,scene,event,value`), e.g. `stone_dropped`, `stone_lost`, `height`, `fern_cycle`; only written when a scene ran
 - `meta.txt`: `key=value` lines: sample rate and format, app version, start time, window length, eyes mode, notch, feedback source, then the baseline (median and MAD per feature, or `none_provisional`) when calibration ends, and the end time and duration when the session stops
 
 ## Building
@@ -227,7 +227,7 @@ Recordings stay in the app's own storage; nothing leaves the phone unless you us
     - `NeuroSignal.kt`: rescaling, holding and interpolating the signal for scenes
     - `PracticeScene.kt`, `PracticeScenes.kt`, `PracticeTab.kt`: scene host, frame loop and tab
     - `kasina/`: AGSL candle flame
-    - `tree/`: endlessly zooming, self-similar fractal tree (`FractalTree.kt` is the pure model)
+    - `fern/`: endlessly zooming, self-similar fractal fern (`FractalFern.kt` is the pure model, `FlowerMemory.kt` keeps each branch's flower)
     - `tower/`: stone tower (`StackPhysics.kt` interface and stone generator, `Dyn4jStackPhysics.kt`, `TowerGame.kt`, `TowerScene.kt`)
   - `App.kt`, `DashboardTab.kt`, `SettingsTab.kt`, `LearnTab.kt`, `Plots.kt`, `UiComponents.kt`: Compose UI
 - `gradle/libs.versions.toml`: dependency and plugin versions

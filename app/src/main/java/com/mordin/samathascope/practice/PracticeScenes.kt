@@ -3,7 +3,7 @@ package com.mordin.samathascope.practice
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.practice.kasina.KasinaScene
 import com.mordin.samathascope.practice.tower.TowerScene
-import com.mordin.samathascope.practice.tree.TreeScene
+import com.mordin.samathascope.practice.fern.FernScene
 
 /**
  * Keeps the Practice scenes alive across tab switches for the length of a session. A new session
@@ -25,6 +25,6 @@ internal class PracticeSceneCache {
 internal fun createPracticeScene(kind: PracticeSceneKind, seed: Long): PracticeScene = when (kind) {
   PracticeSceneKind.GUIDE -> error("The guide is not a scene")
   PracticeSceneKind.KASINA -> KasinaScene()
-  PracticeSceneKind.TREE -> TreeScene(seed)
+  PracticeSceneKind.FERN -> FernScene(seed)
   PracticeSceneKind.TOWER -> TowerScene(seed)
 }

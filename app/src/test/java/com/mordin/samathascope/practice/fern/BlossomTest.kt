@@ -1,4 +1,4 @@
-package com.mordin.samathascope.practice.tree
+package com.mordin.samathascope.practice.fern
 
 import com.google.common.truth.Truth.assertThat
 import com.mordin.samathascope.StateLabel
@@ -58,7 +58,7 @@ class BlossomTest {
 
   @Test
   fun densityFollowsLevel() {
-    assertThat(TreeScene.blossomDensity(0.0)).isEqualTo(TreeScene.MIN_BLOSSOM)
-    assertThat(TreeScene.blossomDensity(1.0)).isEqualTo(TreeScene.MAX_BLOSSOM)
+    assertThat(FernScene.blossomDensity(0.0)).isEqualTo(FernScene.MIN_BLOSSOM)
+    assertThat(FernScene.blossomDensity(1.0)).isEqualTo(FernScene.MAX_BLOSSOM)
   }
 }

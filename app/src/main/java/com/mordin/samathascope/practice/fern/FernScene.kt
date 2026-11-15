@@ -1,4 +1,4 @@
-package com.mordin.samathascope.practice.tree
+package com.mordin.samathascope.practice.fern
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -21,17 +21,18 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * A tree the view drifts into forever, like a Mandelbrot zoom: the same slow, steady zoom towards
- * the centre, and the tree's shape never changes. The signal only moves what lives on the tree:
+ * A fern the view drifts into forever, like a Mandelbrot zoom: the same slow, steady zoom towards
+ * the centre, and the fern's shape never changes. The signal only moves what lives on the fern:
  * restlessness stirs the small twigs, sustained calm builds blossom, drowsiness greys the colours.
  */
-internal class TreeScene(seed: Long) : PracticeScene {
+internal class FernScene(seed: Long) : PracticeScene {
   override val maxFps: Int get() = 30
   override val mistColor: Color get() = palette.mist
 
-  private val tree = FractalTree(seed = FractalTree.mix(seed, 0x7EE))
-  private val segments = ArrayList<FractalTree.Segment>(FractalTree.MAX_SEGMENTS)
+  private val fern = FractalFern(seed = FractalFern.mix(seed, 0x7EE))
+  private val segments = ArrayList<FractalFern.Segment>(FractalFern.MAX_SEGMENTS)
   private val paths = HashMap<Int, Path>()
+  private val flowers = FlowerMemory()
   private val events = ArrayList<SceneEvent>()
   private val blossom = BlossomMeter()
   private var time = 0.0
@@ -55,10 +56,10 @@ internal class TreeScene(seed: Long) : PracticeScene {
     desaturation += (targetDesat - desaturation) * (1.0 - exp(-dt / CALM_EASE_SEC))
     blossom.update(dt, input)
 
-    tree.advance(dt.toDouble())
-    if (tree.cycles != lastCycles) {
-      lastCycles = tree.cycles
-      events += SceneEvent("tree_cycle", blossom.level)
+    fern.advance(dt.toDouble())
+    if (fern.cycles != lastCycles) {
+      lastCycles = fern.cycles
+      events += SceneEvent("fern_cycle", blossom.level)
     }
   }
 
@@ -88,9 +89,9 @@ internal class TreeScene(seed: Long) : PracticeScene {
     val dp = density.toDouble()
     val swayFull = SWAY_FULL_DP * dp
     val swayMax = SWAY_MAX_DP * dp
-    tree.visibleSegments(size.width, size.height, segments, minSegmentPx = DETAIL_DP * dp) { lengthPx, key ->
-      val weight = 1.0 - FractalTree.smoothstep(swayFull, swayMax, lengthPx)
-      if (weight <= 0.0) 0.0 else amp * weight * sin(t * (0.6 + 0.5 * FractalTree.unit(key, 21)) + 6.283 * FractalTree.unit(key, 22))
+    fern.visibleSegments(size.width, size.height, segments, minSegmentPx = DETAIL_DP * dp) { lengthPx, key ->
+      val weight = 1.0 - FractalFern.smoothstep(swayFull, swayMax, lengthPx)
+      if (weight <= 0.0) 0.0 else amp * weight * sin(t * (0.6 + 0.5 * FractalFern.unit(key, 21)) + 6.283 * FractalFern.unit(key, 22))
     }
 
     val share = blossomDensity(blossom.level.toDouble())
@@ -115,17 +116,23 @@ internal class TreeScene(seed: Long) : PracticeScene {
       val alpha = (bucket % 16).toFloat() / ALPHA_STEPS
       drawPath(path, color = ink.copy(alpha = alpha), style = Stroke(width = width, cap = StrokeCap.Round))
     }
-    // Blossom on twigs of a certain size on screen: as the view zooms, flowers open on the twigs
-    // entering that size and fall from those leaving it, so blossom drifts outward with the zoom.
-    val bloomMin = BLOSSOM_MIN_DP * dp
-    val bloomMax = BLOSSOM_MAX_DP * dp
+    // Flowers are decided once per branch, when it first appears as one of the newest twigs at the
+    // centre, from the blossom level at that moment. They then stay on their branch, opening fully as
+    // it grows, and drift outward with the zoom: the older spiral keeps the flowers it earned.
+    flowers.beginFrame()
+    val budPx = (FLOWER_BUD_DP * dp).toFloat()
+    val fullPx = (FLOWER_FULL_DP * dp).toFloat()
+    val openAtPx = (FLOWER_OPEN_AT_DP * dp).toFloat()
     for (s in segments) {
-      val len = s.lengthPx.toDouble()
-      val band = FractalTree.smoothstep(bloomMin, bloomMin * 1.6, len) *
-        (1.0 - FractalTree.smoothstep(bloomMax * 0.6, bloomMax, len))
-      if (band <= 0.01 || FractalTree.unit(s.key, 11) >= share) continue
-      val radius = (len * 0.22 * (0.8 + 0.4 * FractalTree.unit(s.key, 12))).coerceIn(0.9 * dp, 2.8 * dp).toFloat()
-      drawCircle(color = bloom.copy(alpha = (0.9 * band).toFloat()), radius = radius, center = Offset(s.x1, s.y1))
+      val age = flowers.flowerAge(s.id, FractalFern.unit(s.id, 11), share)
+      if (age < 0) continue
+      val open = (s.lengthPx / openAtPx).coerceIn(0f, 1f)
+      val radius = budPx + (fullPx - budPx) * open * (0.8f + 0.4f * FractalFern.unit(s.id, 12).toFloat())
+      // A bud fades in with its twig (the newest twigs are barely drawn yet), and over a second for
+      // flowers first seen already large, on the first frame of a session.
+      val alpha = 0.9f * minOf(1f, age / 30f) * s.growth
+      if (alpha < 0.02f) continue
+      drawCircle(color = bloom.copy(alpha = alpha), radius = radius, center = Offset(s.x1, s.y1))
     }
   }
 
@@ -146,22 +153,24 @@ internal class TreeScene(seed: Long) : PracticeScene {
   )
 
   internal companion object {
-    /** Share of blossom-sized twigs in flower for a blossom level 0..1. */
+    /** Chance that a newly appearing twig flowers, for a blossom level 0..1. */
     fun blossomDensity(level: Double): Double = MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * level.coerceIn(0.0, 1.0)
 
-    const val MIN_BLOSSOM = 0.03
-    const val MAX_BLOSSOM = 0.85
+    const val MIN_BLOSSOM = 0.01
+    const val MAX_BLOSSOM = 0.35
     const val DETAIL_DP = 2.5
     const val MAX_STROKE_DP = 3.5
     const val ALPHA_STEPS = 8
-    const val BLOSSOM_MIN_DP = 3.5
-    const val BLOSSOM_MAX_DP = 15.0
+    /** A new flower is a bud this size; it opens fully once its branch is [FLOWER_OPEN_AT_DP] long. */
+    const val FLOWER_BUD_DP = 0.8f
+    const val FLOWER_FULL_DP = 2.6f
+    const val FLOWER_OPEN_AT_DP = 14f
     const val CALM_EASE_SEC = 4.0
     const val SWAY_EASE_SEC = 2.5
     const val MIN_SWAY = 0.004
     const val MAX_SWAY = 0.06
     const val SWAY_FULL_DP = 15.0
-    /** Matches [FractalTree.SWAY_MAX_PX] at the default detail limit; longer branches never sway. */
+    /** Matches [FractalFern.SWAY_MAX_PX] at the default detail limit; longer branches never sway. */
     const val SWAY_MAX_DP = 110.0
 
     /** Teal, deep in the dark theme and muted in the light theme, so neither glares nor swallows. */

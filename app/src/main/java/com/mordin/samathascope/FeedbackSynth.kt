@@ -3,6 +3,8 @@ package com.mordin.samathascope
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Process
+import android.util.Log
 import kotlin.math.exp
 import kotlin.math.pow
 
@@ -69,6 +71,7 @@ internal abstract class PcmStreamEngine(
   private var fading = false
   private var masterAudibility = 0f
   private var fadeOut = 1f
+  private var lastUnderruns = 0
 
   /**
    * Fills [out] with [frames] interleaved stereo samples in -1..1, before mute and fades. [dt] is the
@@ -85,7 +88,9 @@ internal abstract class PcmStreamEngine(
       sampleRate,
       AudioFormat.CHANNEL_OUT_STEREO,
       AudioFormat.ENCODING_PCM_16BIT,
-    ).coerceAtLeast(frameSize * 2 * 2 * 4)
+    // About 200 ms of headroom: the feedback changes once a second, so latency doesn't matter, but a
+    // short buffer runs dry (audible as cracks) whenever the UI or GC briefly delays this thread.
+    ).coerceAtLeast(sampleRate / 5 * 2 * 2)
 
     val ownTrack = AudioTrack.Builder()
       .setAudioAttributes(
@@ -109,6 +114,7 @@ internal abstract class PcmStreamEngine(
     ownTrack.setVolume(1f)
     thread = Thread({
       try {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         audioLoop(ownTrack)
       } finally {
         // The audio thread owns the track's shutdown, so stop() never blocks the caller.
@@ -175,11 +181,17 @@ internal abstract class PcmStreamEngine(
         pcm[i] = ((samples[i] * master).coerceIn(-1f, 1f) * 32767f).toInt().toShort()
       }
       track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+      val underruns = track.underrunCount
+      if (underruns > lastUnderruns) {
+        Log.w(TAG, "Audio underrun: track ran dry ${underruns - lastUnderruns} time(s), $underruns in total")
+        lastUnderruns = underruns
+      }
     }
   }
 
   private companion object {
     const val FADE_OUT_SECONDS = 0.6f
     const val FADE_IN_SECONDS = 0.8f
+    const val TAG = "FeedbackAudio"
   }
 }

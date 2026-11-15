@@ -97,7 +97,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   val neuroInput: StateFlow<NeuroInput?> = _neuroInput
   private val neuroAdapter = NeuroSignalAdapter()
 
-  /** Bumped when a session starts, so Practice scenes begin fresh (a new tower, a new tree). */
+  /** Bumped when a session starts, so Practice scenes begin fresh (a new tower, a new fern). */
   private val _practiceGeneration = MutableStateFlow(0)
   val practiceGeneration: StateFlow<Int> = _practiceGeneration
 

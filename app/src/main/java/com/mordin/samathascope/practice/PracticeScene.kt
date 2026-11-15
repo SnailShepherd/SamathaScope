@@ -19,7 +19,7 @@ import kotlinx.coroutines.isActive
 import kotlin.coroutines.coroutineContext
 
 /**
- * How quickly the tree's blossom builds while you stay above your typical level. [growSec] is the
+ * How quickly the fern's blossom builds while you stay above your typical level. [growSec] is the
  * time from bare to full blossom with the value held well above typical; it fades half as fast.
  */
 enum class BlossomSpeed(val storageValue: String, val growSec: Float) {

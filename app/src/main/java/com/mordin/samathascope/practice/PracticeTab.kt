@@ -253,12 +253,12 @@ private fun PracticeGuide(
       ),
     )
     GuideScene(
-      title = R.string.practice_scene_tree_long,
+      title = R.string.practice_scene_fern_long,
       rows = listOf(
-        R.string.guide_tree_zoom to R.string.guide_tree_zoom_why,
-        R.string.guide_tree_sway to R.string.guide_tree_sway_why,
-        R.string.guide_tree_blossom to R.string.guide_tree_blossom_why,
-        R.string.guide_tree_grey to R.string.guide_tree_grey_why,
+        R.string.guide_fern_zoom to R.string.guide_fern_zoom_why,
+        R.string.guide_fern_sway to R.string.guide_fern_sway_why,
+        R.string.guide_fern_blossom to R.string.guide_fern_blossom_why,
+        R.string.guide_fern_grey to R.string.guide_fern_grey_why,
         R.string.guide_mist to R.string.guide_mist_why,
       ),
     ) {
@@ -298,7 +298,7 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
   }
 }
 
-/** How quickly the tree's blossom builds; also shown in Settings. */
+/** How quickly the fern's blossom builds; also shown in Settings. */
 @Composable
 internal fun BlossomSpeedSelector(value: BlossomSpeed, onChange: (BlossomSpeed) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -338,6 +338,6 @@ private fun practiceStatus(ui: UiState): String = when {
 private fun sceneLabel(kind: PracticeSceneKind): Int = when (kind) {
   PracticeSceneKind.GUIDE -> R.string.practice_scene_guide
   PracticeSceneKind.KASINA -> R.string.practice_scene_kasina
-  PracticeSceneKind.TREE -> R.string.practice_scene_tree
+  PracticeSceneKind.FERN -> R.string.practice_scene_fern
   PracticeSceneKind.TOWER -> R.string.practice_scene_tower
 }

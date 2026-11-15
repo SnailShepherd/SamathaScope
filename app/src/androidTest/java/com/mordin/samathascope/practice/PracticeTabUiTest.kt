@@ -70,7 +70,7 @@ class PracticeTabUiTest {
     // Scored windows reach the scenes once the first one after calibration is classified.
     poll(15_000) { vm.neuroInput.value != null }
 
-    for ((scene, seconds) in listOf(PracticeSceneKind.KASINA to 4L, PracticeSceneKind.TREE to 8L, PracticeSceneKind.TOWER to 25L)) {
+    for ((scene, seconds) in listOf(PracticeSceneKind.KASINA to 4L, PracticeSceneKind.FERN to 8L, PracticeSceneKind.TOWER to 25L)) {
       scenario.onActivity { vm.setPracticeScene(scene) }
       Thread.sleep(seconds * 1000)
       assertEquals(scene, vm.ui.value.practiceScene)

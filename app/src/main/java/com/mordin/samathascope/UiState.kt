@@ -27,13 +27,15 @@ enum class PracticeSceneKind(val storageValue: String) {
   /** How each scene responds to the signal. Not a scene. */
   GUIDE("guide"),
   KASINA("kasina"),
-  TREE("tree"),
+  FERN("fern"),
   TOWER("tower");
 
   val isScene: Boolean get() = this != GUIDE
 
   companion object {
-    fun fromStorage(value: String?): PracticeSceneKind = entries.firstOrNull { it.storageValue == value } ?: GUIDE
+    fun fromStorage(value: String?): PracticeSceneKind =
+      // "tree" was the fern's name before v0.90's last round; keep a saved choice working.
+      if (value == "tree") FERN else entries.firstOrNull { it.storageValue == value } ?: GUIDE
   }
 }
 
@@ -207,7 +209,7 @@ data class UiState(
   /** Settings preview of the feedback sound: playing, and the value it plays at (0 restless, 1 settled). */
   val soundPreviewPlaying: Boolean = false,
   val soundPreviewValue: Float = 0.3f,
-  /** How quickly the tree's blossom builds (see BlossomMeter). */
+  /** How quickly the fern's blossom builds (see BlossomMeter). */
   val blossomSpeed: com.mordin.samathascope.practice.BlossomSpeed = com.mordin.samathascope.practice.BlossomSpeed.NORMAL,
   /** Shows the debug raw replay controls. */
   val developerOptionsEnabled: Boolean = false,
