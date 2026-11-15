@@ -46,15 +46,17 @@ Current version: `0.90` (`versionCode 11`)
 ### Practice tab
 Visual scenes for eyes-open practice. Sessions started here use the eyes-open baseline, and the screen stays on while one runs. Each scene receives your feedback metric rescaled to your own recent range, so "typical for you today" sits in the middle. While the signal is contaminated the scene keeps the last clean value and a veil of mist drifts over it; nothing is punished for a blink.
 
-- **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha. Calm makes it burn still and bright, restlessness makes it flicker, drowsiness greys it.
-- **Tree:** an ink-wash tree that the view drifts into forever at a constant pace. Calm makes the branches orderly, still and full of blossom; restlessness adds irregularity and wind.
+Scenes stay still until a session starts (the candle is unlit). The first page, **Guide**, explains what drives every visual in each scene. During a session the baseline can be skipped and the artefact calibration run from below the scene.
+
+- **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha. Calm makes it burn still and bright, restlessness makes it flicker, clear drowsiness (above 55%) greys it, and a contaminated signal makes it gutter and smoke.
+- **Tree:** an ink-wash tree that the view drifts into forever at a constant pace. Calm makes the branches orderly, still and full of blossom; restlessness adds irregularity and wind. The **blossom threshold** is adjustable in the Guide and in Settings.
 - **Tower:** a hands-free stone tower with real rigid-body physics. A crane sways above the tower and lowers a stone every 10 seconds. Calm narrows the sway and chooses flatter stones; the signal never pushes a stone. Stones that fall off are counted; a collapse costs height but the tower goes on.
 
 ### Audio feedback
 Choose the **feedback sound** in Settings:
 
 - **Noise:** continuous noise in white, pink, brown or blue.
-- **Soundscape** (for eyes-closed practice): as you settle, the rain thins to a drizzle, a drone resolves to a pure fifth, and after a while of steady calm, soft bells ring. Fully synthesised, never repeating.
+- **Soundscape** (for eyes-closed practice): as you settle, the rain thins to a drizzle, a drone resolves to a pure fifth, and after a while of steady calm, soft bells ring. Fully synthesised, never repeating. Tunable: volume, rain, drone and bell levels, drone key (the bells follow it), the level bells need, and response time.
 
 Noise options:
 - Continuous noise in white, pink, brown or blue.
@@ -81,8 +83,8 @@ All settings are saved and restored on the next launch.
 - **Appearance:** System, Light or Dark theme.
 
 ### Learn
-- **How metrics work:** a deep dive into each metric, with explainers, interpretation notes and the assumptions behind single-channel frontal EEG.
-- **Foundations:** samatha and relaxed alertness, the frontal-state feedback proxy, why "settled" is not "drowsy", how calibration works, and interpretation limits.
+- **How metrics work:** a deep dive into each metric (choose one, see its formula and interpretation), then the assumptions behind single-channel frontal EEG.
+- **Foundations** opens with *reward the return, don't punish the wandering*, then samatha and relaxed alertness, the early texts (MN 20, MN 19, MN 118) and research on the mind-wandering cycle (with links), the frontal-state feedback proxy, why "settled" is not "drowsy", how calibration works, and interpretation limits.
 
 ## Quick start
 
