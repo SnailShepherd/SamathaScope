@@ -140,7 +140,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   /** The calibration baseline for this session's mode, or null if calibration produced none. */
   private var sessionBaseline: Calibration? = null
   private val scorer = ScoreModel()
-  private val metricHistory = MetricHistory(maxSeconds = 600, pointsPerSecond = 1)
+  // Six hours: enough for a whole long session, which the plot can show at once.
+  private val metricHistory = MetricHistory(maxSeconds = 6 * 60 * 60, pointsPerSecond = 1)
 
 
   private val outputSmoother = OutputSmoother()
@@ -691,7 +692,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     } else {
       next.add(type)
     }
-    _ui.update { it.copy(visibleMetrics = next, selectedMetricInfo = type) }
+    _ui.update { it.copy(visibleMetrics = next) }
     persistUserSettings()
     refreshMetricPlotSeries()
   }
@@ -865,11 +866,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun panMetricPlotBy(deltaSeconds: Int) = synchronized(lock) {
-    if (!canPanPlots()) return@synchronized
-    val windowSeconds = _ui.value.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds
+    // The metric plot can be scrolled during a session too (it then stays on that stretch).
+    val windowSeconds = effectiveMetricWindowSeconds()
     val maxOffset = _ui.value.visibleMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
     _ui.update { it.copy(metricPlotOffsetSeconds = (it.metricPlotOffsetSeconds + deltaSeconds).coerceIn(0, maxOffset)) }
     refreshMetricPlotSeries()
+  }
+
+  /** The metric plot's window in seconds; "whole session" is everything recorded so far. */
+  private fun effectiveMetricWindowSeconds(): Int {
+    val window = _ui.value.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds
+    return if (window == WHOLE_SESSION_WINDOW) metricHistory.lengthSeconds().coerceAtLeast(2) else window
   }
 
   fun resetRawPlotToLatest() = synchronized(lock) {
@@ -1187,6 +1194,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val smoothed = outputSmoother.update(output)
     sessionStats.add(smoothed.meditationProxy, atMs = now)
     metricHistory.add(smoothed.metricHistorySample(_ui.value.meditation, _ui.value.attention))
+    // Scrolled back: keep the view on the same stretch of the session while new points arrive.
+    if (_ui.value.metricPlotOffsetSeconds > 0) {
+      _ui.update { it.copy(metricPlotOffsetSeconds = it.metricPlotOffsetSeconds + 1) }
+    }
 
     val feedback = smoothed.feedbackValue(_ui.value.feedbackMetric)
     _neuroInput.value = neuroAdapter.update(
@@ -1470,11 +1481,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   private fun refreshMetricPlotSeries() {
-    val windowSeconds = _ui.value.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds
+    val windowSeconds = effectiveMetricWindowSeconds()
     val maxOffset = _ui.value.visibleMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
     val clampedOffset = _ui.value.metricPlotOffsetSeconds.coerceIn(0, maxOffset)
     val series = _ui.value.visibleMetrics.associateWith { type ->
-      convertSeriesForDisplay(type, metricHistory.series(type, windowSeconds, clampedOffset))
+      val values = convertSeriesForDisplay(type, metricHistory.series(type, windowSeconds, clampedOffset))
+      PlotMath.downsample(values, MAX_PLOT_POINTS)
     }
     _ui.update {
       it.copy(
@@ -1584,7 +1596,11 @@ internal fun calibrationEyesClosedCountdownValue(remainingSeconds: Int): Int? {
   return if (remainingSeconds in (half + 1)..(half + 10)) remainingSeconds - half else null
 }
 
-internal val METRIC_WINDOW_OPTIONS = listOf(60, 180, 300, 600)
+/** Plot window choices in seconds; [WHOLE_SESSION_WINDOW] shows everything since the session began. */
+internal const val WHOLE_SESSION_WINDOW = 0
+internal val METRIC_WINDOW_OPTIONS = listOf(60, 180, 300, 600, WHOLE_SESSION_WINDOW)
+/** Long series are averaged down to this many points for drawing. */
+internal const val MAX_PLOT_POINTS = 1_200
 
 private const val RAW_PREVIEW_REFRESH_MS = 62L
 // Enough for a phone-width plot; min/max pairs keep spikes visible after decimation.

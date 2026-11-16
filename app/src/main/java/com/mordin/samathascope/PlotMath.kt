@@ -25,6 +25,20 @@ object PlotMath {
     return takeWindow(values = values, maxPoints = maxPoints, offsetPoints = 0)
   }
 
+  /** Averages [values] into at most [maxPoints] buckets, so a whole session draws quickly. */
+  fun downsample(values: List<Float>, maxPoints: Int): List<Float> {
+    if (values.size <= maxPoints || maxPoints < 2) return values
+    val out = ArrayList<Float>(maxPoints)
+    for (b in 0 until maxPoints) {
+      val from = (b.toLong() * values.size / maxPoints).toInt()
+      val to = ((b + 1).toLong() * values.size / maxPoints).toInt().coerceAtLeast(from + 1)
+      var sum = 0f
+      for (k in from until to) sum += values[k]
+      out += sum / (to - from)
+    }
+    return out
+  }
+
   fun <T> takeWindow(values: List<T>, maxPoints: Int, offsetPoints: Int): List<T> {
     if (maxPoints <= 0 || values.isEmpty()) return emptyList()
     val safeOffset = offsetPoints.coerceAtLeast(0)

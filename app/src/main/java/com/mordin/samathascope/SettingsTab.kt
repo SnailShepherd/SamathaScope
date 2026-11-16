@@ -37,6 +37,7 @@ internal fun SettingsTab(
   onSoundscapeChange: (SoundscapeSettings) -> Unit,
   onBlossomSpeedChange: (BlossomSpeed) -> Unit,
   onAutoEyesModeChange: (Boolean) -> Unit,
+  onSetFeedbackMetric: (PlotType) -> Unit,
   onGMaxDbChange: (Int) -> Unit,
   onToggleSoundPreview: () -> Unit,
   onSoundPreviewValueChange: (Float) -> Unit,
@@ -91,6 +92,13 @@ internal fun SettingsTab(
 
     Panel {
       PanelTitle(R.string.settings_session_title)
+      SettingLabel(stringResource(R.string.section_feedback_source))
+      FeedbackSourceDropdown(
+        selected = ui.feedbackMetric,
+        options = MetricGlossary.feedbackSourceMetrics(),
+        onSelect = onSetFeedbackMetric,
+      )
+      Helper(R.string.feedback_source_helper)
       LabeledCheckbox(
         checked = ui.autoEyesMode,
         label = stringResource(R.string.auto_eyes_mode),
@@ -253,7 +261,7 @@ private fun WindowSecondsSlider(
 
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(stringResource(R.string.plot_window_label), style = MaterialTheme.typography.bodySmall)
-    Text(stringResource(R.string.seconds_value, selectedSeconds), style = MaterialTheme.typography.labelMedium)
+    Text(windowLabel(selectedSeconds), style = MaterialTheme.typography.labelMedium)
     Slider(
       value = selectedIndex.toFloat(),
       onValueChange = { value ->
@@ -269,7 +277,7 @@ private fun WindowSecondsSlider(
     ) {
       options.forEach { seconds ->
         Text(
-          text = stringResource(R.string.seconds_value, seconds),
+          text = windowLabel(seconds),
           style = MaterialTheme.typography.labelSmall,
         )
       }
@@ -423,6 +431,22 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
 
   GroupTitle(R.string.soundscape_drops_title)
   Helper(R.string.soundscape_drops_helper)
+  SettingLabel(stringResource(R.string.drop_kind_title))
+  Choices(
+    listOf(
+      DropKind.WATER to stringResource(R.string.drop_kind_water),
+      DropKind.LEAVES to stringResource(R.string.drop_kind_leaves),
+      DropKind.TUNED to stringResource(R.string.drop_kind_tuned),
+    ),
+    settings.dropKind,
+  ) { onChange(settings.copy(dropKind = it)) }
+  Helper(
+    when (settings.dropKind) {
+      DropKind.WATER -> R.string.drop_kind_water_helper
+      DropKind.LEAVES -> R.string.drop_kind_leaves_helper
+      DropKind.TUNED -> R.string.drop_kind_tuned_helper
+    }
+  )
 
   GroupTitle(R.string.soundscape_drone_title)
   Helper(R.string.soundscape_drone_helper)
@@ -431,6 +455,14 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
 
   GroupTitle(R.string.soundscape_bells_title)
   Helper(R.string.soundscape_bells_helper)
+  SettingLabel(stringResource(R.string.bell_pitch_title))
+  Choices(
+    listOf(
+      BellPitch.ONE_OCTAVE to stringResource(R.string.bell_pitch_one),
+      BellPitch.TWO_OCTAVES to stringResource(R.string.bell_pitch_two),
+    ),
+    settings.bellPitch,
+  ) { onChange(settings.copy(bellPitch = it)) }
 }
 
 /** How the sound follows you: when the sea quiets and how far, when bells ring, how fast it all moves. */
@@ -482,3 +514,7 @@ private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSe
 
 /** The option closest to [value], so values saved from the old sliders still select a button. */
 private fun nearest(value: Float, vararg options: Float): Float = options.minBy { kotlin.math.abs(it - value) }
+
+@Composable
+private fun windowLabel(seconds: Int): String =
+  if (seconds == WHOLE_SESSION_WINDOW) stringResource(R.string.plot_window_whole) else stringResource(R.string.seconds_value, seconds)

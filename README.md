@@ -55,15 +55,21 @@ Flame and Fern sit on a teal background: deep in the dark theme, muted in the li
 - **Fern:** a double fern spiral the view zooms into forever, like a Mandelbrot zoom video. The fern is exactly self-similar, so the zoom loops seamlessly at a steady pace and the shape never changes. Restlessness stirs the small twigs. **Blossom builds** while you stay above your typical level and fades half as fast while you drift, so every return adds to it. New flowers open only on the newest twigs at the centre and stay as the spiral grows outward. Blossom speed (Slow, Normal, Fast) is set in the Guide and in Settings.
 - **Tower:** a hands-free stone tower with real rigid-body physics. A crane sways above the tower and lowers a stone every 10 seconds. Calm narrows the sway and chooses flatter stones; the signal never pushes a stone. Stones that fall off are counted; a collapse costs height but the tower goes on.
 
+### Signal dot
+A coloured dot at the left of the tab row shows the signal from every tab: green good, amber fair, red poor, grey no live signal. During a scored session it follows the reliability shown on the Dashboard; before that, the headset's own signal value. Tapping it opens the Dashboard. The feedback source (the metric that drives the sound and the scenes) is chosen in Settings → Session.
+
+### Metric explorer
+Tap a chip to show or hide its line; hold it to read its explanation. The window is 60, 180, 300 or 600 seconds, or **Whole** (the session so far). Drag the plot sideways to look back, also during a session: the view then stays on that stretch until you tap **Back to live**.
+
 ### Audio feedback
 The feedback is one fully synthesised, never-repeating soundscape for eyes open or closed. Any part can be switched off, so plain noise is the sea/wind bed alone:
 
-- **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*. Every colour and movement is matched to the same perceived loudness, so switching needs no volume change; the movement is in the colour of the sound. It fades as you settle, by an amount and at a point you choose.
-- **Drops:** water drops on a still surface, many and clearer when restless, a few soft ones when settled.
+- **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*. Every colour and movement is matched to the same perceived loudness, so switching needs no volume change; the movement is in the colour of the sound. It fades as you settle, by an amount and at a point you choose; Steady also turns from an open, airy hush to a warm, dark one.
+- **Drops:** many and clearer when restless, a few soft ones when settled, in three sounds: *Water* (a plip on still water), *Leaves* (soft, dry ticks, like light rain on leaves) or *Tuned* (drops that ring on notes of the drone's chord, like a kalimba).
 - **Drone:** a low chord that beats when restless and resolves to a pure fifth; as you settle its upper harmonics (twelfth, double octave and the fifth above) slowly open. Its key is selectable.
-- **Bell:** one soft bell, always the same note an octave above the drone, after staying lightly, plainly or deeply settled for 8 seconds.
+- **Bell:** one soft bell, always the same note one or two octaves above the drone (your choice), after staying lightly, plainly or deeply settled for 8 seconds.
 
-Settings keep three kinds apart: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drone key) and **How the sound follows you** (how far and when the sea fades, when the bell rings, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider.
+Settings keep three kinds apart: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drop sound, drone key, bell pitch) and **How the sound follows you** (how far and when the sea fades, when the bell rings, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider.
 
 - If another app takes the audio (a call, a video), the session pauses; tap Resume when ready. Notification sounds only duck it briefly.
 - Stopping a session fades the sound out instead of cutting it.

@@ -21,6 +21,32 @@ enum class DroneRoot(val storageValue: String, val noteName: String, val hz: Dou
   }
 }
 
+/** The character of the drops. */
+enum class DropKind(val storageValue: String) {
+  /** A short "plip" of a drop on still water. */
+  WATER("water"),
+
+  /** Very short, soft, dry ticks with almost no ring: light rain on leaves. */
+  LEAVES("leaves"),
+
+  /** Ringing drops pitched on the drone's chord, so the rain is always in tune with it. */
+  TUNED("tuned");
+
+  companion object {
+    fun fromStorage(value: String?): DropKind = entries.firstOrNull { it.storageValue == value } ?: WATER
+  }
+}
+
+/** Where the bell sits above the drone's root. */
+enum class BellPitch(val storageValue: String, val ratio: Double) {
+  ONE_OCTAVE("octave", 2.0),
+  TWO_OCTAVES("two_octaves", 4.0);
+
+  companion object {
+    fun fromStorage(value: String?): BellPitch = entries.firstOrNull { it.storageValue == value } ?: ONE_OCTAVE
+  }
+}
+
 /** How the soundscape's noise bed moves. */
 enum class NoiseTexture(val storageValue: String) {
   /** An even, softly filtered hush. */
@@ -51,6 +77,8 @@ data class SoundscapeSettings(
   val noiseColor: NoiseColor = NoiseColor.BROWN,
   val texture: NoiseTexture = NoiseTexture.WAVES,
   val dropsLevel: Float = 0.3f,
+  val dropKind: DropKind = DropKind.WATER,
+  val bellPitch: BellPitch = BellPitch.ONE_OCTAVE,
   val droneLevel: Float = 1f,
   val bellLevel: Float = 1f,
   val chimeLevel: Float = 1f,
@@ -131,6 +159,7 @@ internal class SoundscapeSynth(
 
   private var root = DroneRoot.A2.hz
   private var bellGain = 1f
+  private var bellRatio = BellPitch.ONE_OCTAVE.ratio
 
   // Bells.
   private val bells = Array(MAX_BELLS) { Bell() }
@@ -146,6 +175,7 @@ internal class SoundscapeSynth(
     level += (dbToAmp(levelDb) - level) * (1f - exp(-blockSec / 0.2f))
     root = tuning.droneRoot.hz
     bellGain = tuning.bellLevel
+    bellRatio = tuning.bellPitch.ratio
 
     if (tuning.bellLevel > 0f && bellScheduler.tick(blockSec, calm, tuning.bellThreshold)) strikeBell()
 
@@ -178,7 +208,7 @@ internal class SoundscapeSynth(
         right += bed.right() * bedGain
       }
 
-      if (dropletsPerSecond > 0f && random.nextFloat() < dropletsPerSecond * dt) drops.trigger()
+      if (dropletsPerSecond > 0f && random.nextFloat() < dropletsPerSecond * dt) drops.trigger(tuning.dropKind, root)
       if (drops.tick()) {
         left += drops.left * dropGain
         right += drops.right * dropGain
@@ -216,9 +246,9 @@ internal class SoundscapeSynth(
 
   private fun strikeBell() {
     val bell = bells.firstOrNull { !it.active } ?: return
-    // Always the same note, an octave above the drone's root: a bell has one meaning (you stayed
-    // settled), so it has one voice.
-    val fundamental = root * 2
+    // Always the same note above the drone's root: a bell has one meaning (you stayed settled), so it
+    // has one voice.
+    val fundamental = root * bellRatio
     for (k in BELL_RATIOS.indices) {
       bell.phases[k] = 0.0
       bell.steps[k] = 2 * PI * fundamental * BELL_RATIOS[k] / sampleRate
@@ -287,10 +317,15 @@ internal class SoundscapeSynth(
 }
 
 /**
- * Water drops falling on a still surface. Each drop is a 2-5 ms burst of noise that rings two damped
- * resonances, a body and a weaker upper mode, at a fixed pitch, plus a little of the burst itself for
- * the tap. No pitch glide (a gliding sine is what makes synthesised drops sound like lasers). The
- * sum goes through a gentle low-pass, so nothing reaches the bright range that tires the ear.
+ * Drops, in three characters ([DropKind]). Each drop is a short burst of noise that rings one or two
+ * damped resonances at a fixed pitch, plus a little of the burst itself for the tap. No pitch glide
+ * (a gliding sine is what makes synthesised drops sound like lasers). The sum goes through a gentle
+ * low-pass, so nothing reaches the bright range that tires the ear.
+ *
+ * - [DropKind.WATER]: 500-1600 Hz, a short ring: a drop on still water.
+ * - [DropKind.LEAVES]: 300-900 Hz, almost no ring, a dry tap: light rain on leaves.
+ * - [DropKind.TUNED]: rings for about half a second on a note of the drone's chord (3, 4, 6 or 8
+ *   times its root: fifths and octaves), like a soft kalimba, so it is always in tune.
  *
  * Call [trigger] to start a drop and [tick] once per sample; [left] and [right] then hold the output.
  */
@@ -305,18 +340,55 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
   var right = 0f
     private set
 
-  fun trigger() {
+  fun trigger(kind: DropKind = DropKind.WATER, rootHz: Double = DroneRoot.A2.hz) {
     val voice = voices.firstOrNull { !it.active } ?: return
-    val body = DROP_MIN_HZ + random.nextDouble() * (DROP_MAX_HZ - DROP_MIN_HZ)
     voice.body.reset()
     voice.upper.reset()
     voice.tap.reset()
-    voice.body.set(body, 18.0 + random.nextDouble() * 14.0, sampleRate)
-    voice.upper.set(minOf(body * (2.2 + random.nextDouble() * 0.5), UPPER_MAX_HZ), 9.0, sampleRate)
-    voice.tap.set(1_400.0, 0.7, sampleRate)
-    voice.burst = (0.6f + random.nextFloat() * 0.4f) * GAIN
-    voice.burstDecay = exp(-1f / ((0.002f + random.nextFloat() * 0.003f) * sampleRate))
-    voice.samplesLeft = (VOICE_SECONDS * sampleRate).toInt()
+    val burstSec: Float
+    val seconds: Float
+    when (kind) {
+      DropKind.WATER -> {
+        val body = DROP_MIN_HZ + random.nextDouble() * (DROP_MAX_HZ - DROP_MIN_HZ)
+        voice.body.set(body, 18.0 + random.nextDouble() * 14.0, sampleRate)
+        voice.upper.set(minOf(body * (2.2 + random.nextDouble() * 0.5), UPPER_MAX_HZ), 9.0, sampleRate)
+        voice.tap.set(1_400.0, 0.7, sampleRate)
+        voice.bodyGain = 1f
+        voice.upperGain = 0.3f
+        voice.tapGain = 0.12f
+        voice.gain = WATER_GAIN
+        burstSec = 0.002f + random.nextFloat() * 0.003f
+        seconds = 0.18f
+      }
+      DropKind.LEAVES -> {
+        val body = 300.0 + random.nextDouble() * 600.0
+        voice.body.set(body, 2.5 + random.nextDouble() * 2.5, sampleRate)
+        voice.tap.set(900.0, 0.7, sampleRate)
+        voice.bodyGain = 1f
+        voice.upperGain = 0f
+        voice.tapGain = 0.5f
+        voice.gain = LEAVES_GAIN
+        burstSec = 0.0008f + random.nextFloat() * 0.0007f
+        seconds = 0.06f
+      }
+      DropKind.TUNED -> {
+        val body = rootHz * TUNED_RATIOS[random.nextInt(TUNED_RATIOS.size)]
+        voice.body.set(body, 70.0 + random.nextDouble() * 40.0, sampleRate)
+        // A kalimba tine's first overtone sits near 5.4 times the fundamental (not harmonic).
+        val upper = body * 5.4
+        voice.upper.set(minOf(upper, UPPER_MAX_HZ), 30.0, sampleRate)
+        voice.tap.set(1_200.0, 0.7, sampleRate)
+        voice.bodyGain = 1f
+        voice.upperGain = if (upper <= UPPER_MAX_HZ) 0.08f else 0f
+        voice.tapGain = 0.04f
+        voice.gain = TUNED_GAIN
+        burstSec = 0.001f + random.nextFloat() * 0.001f
+        seconds = 0.8f
+      }
+    }
+    voice.burst = (0.6f + random.nextFloat() * 0.4f) * voice.gain
+    voice.burstDecay = exp(-1f / (burstSec * sampleRate))
+    voice.samplesLeft = (seconds * sampleRate).toInt()
     voice.pan = 0.15f + random.nextFloat() * 0.7f
     voice.active = true
     active++
@@ -335,9 +407,8 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
       if (!v.active) continue
       val excitation = (random.nextFloat() * 2f - 1f) * v.burst
       v.burst *= v.burstDecay
-      val y = v.body.bandNormalized(excitation) * BODY_GAIN +
-        v.upper.bandNormalized(excitation) * UPPER_GAIN +
-        v.tap.low(excitation) * TAP_GAIN
+      var y = v.body.bandNormalized(excitation) * v.bodyGain + v.tap.low(excitation) * v.tapGain
+      if (v.upperGain > 0f) y += v.upper.bandNormalized(excitation) * v.upperGain
       l += y * (1f - v.pan)
       r += y * v.pan
       if (--v.samplesLeft <= 0) {
@@ -355,6 +426,10 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
     val body = Svf()
     val upper = Svf()
     val tap = Svf()
+    var bodyGain = 1f
+    var upperGain = 0f
+    var tapGain = 0f
+    var gain = 1f
     var burst = 0f
     var burstDecay = 0f
     var samplesLeft = 0
@@ -363,18 +438,17 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
 
   internal companion object {
     const val MAX_VOICES = 12
-    /** Body pitches, at least an octave below the old 1.8-6 kHz pings. */
+    /** Water-drop pitches, at least an octave below the old 1.8-6 kHz pings. */
     const val DROP_MIN_HZ = 500.0
     const val DROP_MAX_HZ = 1_600.0
     const val UPPER_MAX_HZ = 2_600.0
     const val OUTPUT_CUT_HZ = 2_800.0
-    /** Long enough for the most resonant body (Q 32 at 500 Hz rings ~20 ms) to die away. */
-    const val VOICE_SECONDS = 0.18f
-    const val BODY_GAIN = 1f
-    const val UPPER_GAIN = 0.3f
-    const val TAP_GAIN = 0.12f
-    /** Overall drop loudness (see SoundscapeSynthTest); about 6 dB under the first version. */
-    const val GAIN = 1.1f
+    /** Tuned drops: fifths and octaves of the drone root, consonant with the drone and the bell. */
+    val TUNED_RATIOS = doubleArrayOf(3.0, 4.0, 6.0, 8.0)
+    // Per-kind loudness so switching kind keeps the drops about equally loud (see SoundscapeSynthTest).
+    const val WATER_GAIN = 1.1f
+    const val LEAVES_GAIN = 0.55f
+    const val TUNED_GAIN = 5.2f
   }
 }
 
@@ -454,8 +528,10 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
     when (texture) {
       NoiseTexture.STEADY -> {
         breathe.advance(blockSec, 1f)
-        shapeL.set(STEADY_CUTOFF_HZ, 0.6, sampleRate)
-        shapeR.set(STEADY_CUTOFF_HZ, 0.6, sampleRate)
+        // Restless: an open, airy hush; settled: a warm, dark one. Loudness stays matched.
+        val cutoff = STEADY_RESTLESS_HZ + (STEADY_SETTLED_HZ - STEADY_RESTLESS_HZ) * (1.0 - restless)
+        shapeL.set(cutoff, 0.6, sampleRate)
+        shapeR.set(cutoff, 0.6, sampleRate)
         swell = 1f - 0.5f * SWELL_DEPTH * (1f - breathe.value)
       }
       NoiseTexture.WIND -> {
@@ -575,7 +651,8 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
 
   internal companion object {
     const val HIGH_CUT_HZ = 2_400.0
-    const val STEADY_CUTOFF_HZ = 900.0
+    const val STEADY_RESTLESS_HZ = 1_500.0
+    const val STEADY_SETTLED_HZ = 450.0
     /** Target loudness (see the class comment) of the bed before the feedback level. */
     const val BED_RMS = 0.06f
     /** The level control's time constant: much slower than a drop, faster than a wave. */

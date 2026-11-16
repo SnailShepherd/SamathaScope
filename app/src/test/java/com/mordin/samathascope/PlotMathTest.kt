@@ -77,4 +77,15 @@ class PlotMathTest {
     assertThat(accumulator.add(10f)).isEqualTo(1)
     assertThat(accumulator.add(-40f)).isEqualTo(-2)
   }
+
+  @Test
+  fun downsample_averagesIntoBuckets_andLeavesShortSeriesAlone() {
+    val short = listOf(1f, 2f, 3f)
+    assertThat(PlotMath.downsample(short, 10)).isEqualTo(short)
+    val long = List(3_600) { it.toFloat() }
+    val down = PlotMath.downsample(long, 1_200)
+    assertThat(down).hasSize(1_200)
+    assertThat(down.first()).isWithin(1e-3f).of(1f) // Mean of 0, 1, 2.
+    assertThat(down.last()).isWithin(1e-3f).of(3_598f)
+  }
 }

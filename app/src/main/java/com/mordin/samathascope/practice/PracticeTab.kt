@@ -60,7 +60,6 @@ internal fun PracticeTab(
   onSkipCalibration: () -> Unit,
   onStartArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
-  onBlossomSpeedChange: (BlossomSpeed) -> Unit,
   onSceneEvents: (PracticeSceneKind, List<SceneEvent>) -> Unit,
 ) {
   val generationValue by generation.collectAsStateWithLifecycle()
@@ -127,8 +126,6 @@ internal fun PracticeTab(
       }
     } else {
       PracticeGuide(
-        blossomSpeed = ui.blossomSpeed,
-        onBlossomSpeedChange = onBlossomSpeedChange,
         modifier = Modifier.weight(1f),
       )
     }
@@ -223,8 +220,6 @@ private fun CalibrationControls(
 /** The Guide page: how the scenes listen, the return insight, and what drives each visual. */
 @Composable
 private fun PracticeGuide(
-  blossomSpeed: BlossomSpeed,
-  onBlossomSpeedChange: (BlossomSpeed) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(
@@ -261,9 +256,7 @@ private fun PracticeGuide(
         R.string.guide_fern_grey to R.string.guide_fern_grey_why,
         R.string.guide_mist to R.string.guide_mist_why,
       ),
-    ) {
-      BlossomSpeedSelector(blossomSpeed, onBlossomSpeedChange)
-    }
+    )
     GuideScene(
       title = R.string.practice_scene_tower_long,
       rows = listOf(

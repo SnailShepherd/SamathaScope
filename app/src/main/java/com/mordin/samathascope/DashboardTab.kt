@@ -66,7 +66,6 @@ internal fun DashboardTab(
   onSkipCalibration: () -> Unit,
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
-  onSetFeedbackMetric: (PlotType) -> Unit,
   onToggleMetric: (PlotType) -> Unit,
   onFocusMetricInfo: (PlotType) -> Unit,
   onPanRawPlot: (Int) -> Unit,
@@ -109,7 +108,6 @@ internal fun DashboardTab(
             onSkipCalibration = onSkipCalibration,
             onTogglePause = onTogglePause,
             onStopSession = onStopSession,
-            onSetFeedbackMetric = onSetFeedbackMetric,
             onStartArtefactCalibration = onStartArtefactCalibration,
             onLaterArtefactCalibration = onLaterArtefactCalibration,
             onSkipArtefactCalibration = onSkipArtefactCalibration,
@@ -149,7 +147,6 @@ internal fun DashboardTab(
           onSkipCalibration = onSkipCalibration,
           onTogglePause = onTogglePause,
           onStopSession = onStopSession,
-          onSetFeedbackMetric = onSetFeedbackMetric,
           onStartArtefactCalibration = onStartArtefactCalibration,
           onLaterArtefactCalibration = onLaterArtefactCalibration,
           onSkipArtefactCalibration = onSkipArtefactCalibration,
@@ -223,11 +220,17 @@ private fun HeadsetSection(
           R.string.headset_status_helper_debug_replay_waiting
         } else if (ui.headsetConnecting) {
           R.string.headset_status_helper_connecting
+        } else if (ui.sessionRunning && ui.eegStreamStatus == EegStreamStatus.LIVE) {
+          R.string.headset_status_helper_live_in_session
         } else {
           headsetStatusHelperText(ui.eegStreamStatus)
         }
       ),
       style = MaterialTheme.typography.bodySmall,
+      // Fixed room: the text changes with the stream state, and a changing height would move the
+      // plots below while you read them.
+      minLines = 3,
+      maxLines = 3,
     )
 
     ui.connectionError?.let { message ->
@@ -318,7 +321,6 @@ private fun SessionSection(
   onSkipCalibration: () -> Unit,
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
-  onSetFeedbackMetric: (PlotType) -> Unit,
   onStartArtefactCalibration: () -> Unit,
   onLaterArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
@@ -398,14 +400,6 @@ private fun SessionSection(
       )
     }
 
-    Spacer(Modifier.height(8.dp))
-    Text(stringResource(R.string.section_feedback_source), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-    Spacer(Modifier.height(4.dp))
-    FeedbackSourceDropdown(
-      selected = ui.feedbackMetric,
-      options = MetricGlossary.feedbackSourceMetrics(),
-      onSelect = onSetFeedbackMetric,
-    )
 
     Spacer(Modifier.height(8.dp))
     if (ui.sessionRunning && !ui.calibrating && ui.baselineProvisional) {
@@ -498,9 +492,10 @@ private fun MetricExplorerSection(
     Text(stringResource(R.string.section_live_plot), fontWeight = FontWeight.SemiBold)
     Text(stringResource(R.string.metric_explorer_hint), style = MaterialTheme.typography.bodySmall)
     Spacer(Modifier.height(6.dp))
+    // Drag sideways to look back, also while a session runs; not needed when the whole session shows.
     MultiMetricPlot(
       series = ui.metricPlotSeries,
-      pannable = !ui.sessionRunning || ui.sessionPaused,
+      pannable = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds != WHOLE_SESSION_WINDOW,
       onPan = onPanPlot,
     )
     Spacer(Modifier.height(8.dp))
@@ -516,7 +511,7 @@ private fun MetricExplorerSection(
     if (ui.metricPlotOffsetSeconds > 0) {
       Spacer(Modifier.height(8.dp))
       TextButton(onClick = onResetToLatest) {
-        Text(stringResource(R.string.plot_latest))
+        Text(stringResource(if (ui.sessionRunning) R.string.plot_back_to_live else R.string.plot_latest))
       }
     }
 
@@ -742,7 +737,7 @@ private fun MetricChipRow(
 }
 
 @Composable
-private fun FeedbackSourceDropdown(
+internal fun FeedbackSourceDropdown(
   options: List<PlotType>,
   selected: PlotType,
   onSelect: (PlotType) -> Unit,

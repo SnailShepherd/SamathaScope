@@ -1,5 +1,9 @@
 package com.mordin.samathascope
 
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import android.Manifest
 import android.content.ClipData
 import android.content.Intent
@@ -15,7 +19,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,31 +97,27 @@ private fun MainScreen(vm: MainViewModel) {
     startSession()
   }
 
-  Scaffold(
-    topBar = {
-      TopAppBar(
-        title = {
-          Text(
-            text = stringResource(R.string.app_title),
-            fontWeight = FontWeight.SemiBold,
-          )
-        },
-      )
-    }
-  ) { padding ->
+  // No title bar: the screen goes to content. The signal dot in the tab row shows quality from every tab.
+  Scaffold { padding ->
     Column(
       modifier = Modifier
         .padding(padding)
         .fillMaxSize()
     ) {
-      PrimaryTabRow(selectedTabIndex = ui.selectedTab.ordinal) {
-        AppTab.entries.forEach { tab ->
-          Tab(
-            selected = ui.selectedTab == tab,
-            onClick = { vm.selectTab(tab) },
-            // One line that shrinks to fit: four tabs must stay readable at large font sizes.
-            text = { FittedLabel(tabLabel(tab)) }
-          )
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.background(TabRowDefaults.primaryContainerColor),
+      ) {
+        SignalDot(ui = ui, onClick = { vm.selectTab(AppTab.DASHBOARD) })
+        PrimaryTabRow(selectedTabIndex = ui.selectedTab.ordinal, modifier = Modifier.weight(1f)) {
+          AppTab.entries.forEach { tab ->
+            Tab(
+              selected = ui.selectedTab == tab,
+              onClick = { vm.selectTab(tab) },
+              // One line that shrinks to fit: four tabs must stay readable at large font sizes.
+              text = { FittedLabel(tabLabel(tab)) }
+            )
+          }
         }
       }
 
@@ -137,7 +135,6 @@ private fun MainScreen(vm: MainViewModel) {
           onSkipCalibration = vm::skipCalibration,
           onTogglePause = vm::togglePause,
           onStopSession = vm::stopSession,
-          onSetFeedbackMetric = vm::setFeedbackMetric,
           onToggleMetric = vm::toggleVisibleMetric,
           onFocusMetricInfo = vm::focusMetricInfo,
           onPanRawPlot = vm::panRawPlotBy,
@@ -161,7 +158,6 @@ private fun MainScreen(vm: MainViewModel) {
           onSkipCalibration = vm::skipCalibration,
           onStartArtefactCalibration = vm::startArtefactCalibration,
           onSkipArtefactCalibration = vm::skipArtefactCalibration,
-          onBlossomSpeedChange = vm::setBlossomSpeed,
           onSceneEvents = vm::recordPracticeEvents,
         )
 
@@ -171,6 +167,7 @@ private fun MainScreen(vm: MainViewModel) {
           onSoundscapeChange = vm::setSoundscape,
           onBlossomSpeedChange = vm::setBlossomSpeed,
           onAutoEyesModeChange = vm::setAutoEyesMode,
+          onSetFeedbackMetric = vm::setFeedbackMetric,
           onGMaxDbChange = vm::setGMaxDb,
           onToggleSoundPreview = vm::toggleSoundPreview,
           onSoundPreviewValueChange = vm::setSoundPreviewValue,

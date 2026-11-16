@@ -70,6 +70,46 @@ class SoundscapeSynthTest {
   }
 
   @Test
+  fun everyDropKind_isComparablyLoud_andDark() {
+    val loudness = DropKind.entries.associateWith { kind ->
+      val drops = WaterDrops(rate, Random(31))
+      var energy = 0.0
+      var diff = 0.0
+      var peakSum = 0.0
+      repeat(30) {
+        drops.trigger(kind, DroneRoot.A2.hz)
+        var peak = 0f
+        var previous = 0f
+        repeat(rate) {
+          drops.tick()
+          val v = drops.left + drops.right
+          peak = maxOf(peak, abs(v))
+          energy += (v * v).toDouble()
+          diff += ((v - previous) * (v - previous)).toDouble()
+          previous = v
+        }
+        peakSum += peak
+      }
+      println("drop $kind: mean peak=${peakSum / 30} energy=$energy brightness=${diff / energy}")
+      assertThat(diff / energy).isLessThan(0.067) // Darker than a 2 kHz tone.
+      // Loudness of a drop: between its peak and its energy (a long ring sounds louder than its peak).
+      kotlin.math.sqrt(peakSum / 30 * kotlin.math.sqrt(energy / 30 / (rate * 0.05)))
+    }
+    println("drop loudness: $loudness")
+    val values = loudness.values
+    assertThat(values.max() / values.min()).isLessThan(1.6) // Within about 4 dB.
+  }
+
+  @Test
+  fun tunedDrops_ringOnTheDronesChord() {
+    for (ratio in WaterDrops.TUNED_RATIOS) {
+      val semitones = 12 * kotlin.math.ln(ratio) / kotlin.math.ln(2.0)
+      // Octaves and fifths only: 0 or 7 semitones above some octave.
+      assertThat(Math.floorMod(Math.round(semitones).toInt(), 12)).isIn(listOf(0, 7))
+    }
+  }
+
+  @Test
   fun aDrop_isShort_audible_andDark() {
     val drops = WaterDrops(rate, Random(21))
     val peaks = ArrayList<Float>()
