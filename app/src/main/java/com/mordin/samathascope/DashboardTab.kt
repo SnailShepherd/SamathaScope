@@ -336,7 +336,7 @@ private fun SessionSection(
               SessionMode.EYES_OPEN -> R.string.session_mode_eyes_open
             }
           ),
-          enabled = !ui.sessionRunning,
+          enabled = !ui.calibrating,
           filled = ui.sessionMode == mode,
           onClick = { onSessionModeChange(mode) },
           modifier = Modifier.weight(1f),

@@ -101,6 +101,7 @@ internal fun recordedFeatureRow(
   meditationProxy = smoothed.meditationProxy,
   feedbackMetric = state.feedbackMetric,
   feedbackValue = feedbackValue,
+  eyesMode = state.sessionMode,
 )
 
 /** The dashboard state after scoring one window. */

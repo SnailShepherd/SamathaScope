@@ -15,6 +15,6 @@ Historical note:
 
 - `v0.81` keeps sessions alive with the screen off; detects lost samples and wrong sample rates; separates eyes-open and eyes-closed baselines with slow adaptation; rescales Meditation Proxy (geometric mean); moves to 5-second windows, contiguous bands and auto 50/60 Hz mains handling; saves all settings; adds audio focus, connection messages, a theme setting, session sharing, developer options for debug replay, an app icon and the MIT license; and splits the UI and ViewModel into smaller files.
 
-- `v0.90` adds the Practice tab (kasina flame, endlessly zooming self-similar fractal fern, stone tower on dyn4j with realistic physics), the eyes-closed soundscape feedback sound (noise bed with waves or wind, drops, drone, bells) with a live preview in Settings, a blink task and chimes in the artefact capture, and raises minSdk to 33.
+- `v0.90` adds the Practice tab (kasina flame, endlessly zooming self-similar fractal fern, stone tower on dyn4j with realistic physics), a single soundscape feedback sound (noise bed with waves or wind, drops, drone, bell) with a live preview in Settings, eyes open/closed switching during a session (by hand or automatically), a blink task and chimes in the artefact capture, and raises minSdk to 33.
 
 Toolchain note (2026-11): this project targets AGP 9.5.1 (built-in Kotlin) + Gradle 9.9.1 + Kotlin 2.4.21 + Compose Compiler Gradle plugin; versions live in `gradle/libs.versions.toml`.

@@ -36,7 +36,9 @@ class SoundscapeSynthTest {
 
   @Test
   fun settling_thinsTheNoiseAndDrops_andResolvesTheDrone() {
-    assertThat(SoundscapeSynth.noiseLevel(1f)).isLessThan(SoundscapeSynth.noiseLevel(0f) / 5f)
+    val d = SoundscapeSettings()
+    assertThat(SoundscapeSynth.bedLevelDb(1f, d.bedCurve, d.bedSettledDropDb)).isLessThan(-14f)
+    assertThat(SoundscapeSynth.bedLevelDb(0f, d.bedCurve, d.bedSettledDropDb)).isWithin(1e-4f).of(0f)
     assertThat(SoundscapeSynth.dropletRate(1f)).isLessThan(SoundscapeSynth.dropletRate(0f) / 5f)
     assertThat(SoundscapeSynth.droneDetune(1f)).isEqualTo(0.0)
     assertThat(SoundscapeSynth.droneDetune(0f)).isGreaterThan(0.005)
@@ -90,8 +92,8 @@ class SoundscapeSynthTest {
       peaks += peak
     }
     println("drop peaks: min=${peaks.min()} max=${peaks.max()} brightness=${highEnergy / total}")
-    assertThat(peaks.min()).isGreaterThan(0.02f)
-    assertThat(peaks.max()).isLessThan(0.35f)
+    assertThat(peaks.min()).isGreaterThan(0.01f)
+    assertThat(peaks.max()).isLessThan(0.2f)
     // Ratio of difference energy to energy is (2 sin(pi f / fs))^2 for a tone at f: 0.067 at 2 kHz.
     assertThat(highEnergy / total).isLessThan(0.067)
   }
@@ -122,6 +124,13 @@ class NoiseBedTest {
 
   private fun rms(x: FloatArray) = sqrt(x.sumOf { it.toDouble() * it } / x.size)
 
+  /** Loudness as the bed estimates it: halfway in dB between the A-weighted and the plain level. */
+  private fun heard(x: FloatArray): Double {
+    val weight = AWeighting(rate)
+    val weighted = FloatArray(x.size) { weight.process(x[it]) }.copyOfRange(rate / 2, x.size)
+    return sqrt(rms(weighted) * rms(x.copyOfRange(rate / 2, x.size)))
+  }
+
   /** Power at [hz] by the Goertzel algorithm, Hann-windowed so strong lows don't leak into the bin. */
   private fun power(x: FloatArray, hz: Double): Double {
     val w = 2 * PI * hz / rate
@@ -139,17 +148,18 @@ class NoiseBedTest {
 
   @Test
   fun everyColourAndTexture_isAudible_balanced_andNeverClips() {
+    // Every colour, movement and state (restless and settled) as the ear hears it.
     val levels = HashMap<String, Double>()
-    for (color in SoundscapeSettings.BED_COLORS) for (texture in NoiseTexture.entries) {
-      val x = bed(color, texture)
+    for (color in SoundscapeSettings.BED_COLORS) for (texture in NoiseTexture.entries) for (calm in listOf(0f, 1f)) {
+      val x = bed(color, texture, calm = calm)
       assertThat(x.maxOf { abs(it) }).isLessThan(1f)
-      levels["$color/$texture"] = rms(x)
+      levels["$color/$texture/calm=$calm"] = heard(x)
     }
     println(levels.entries.sortedBy { it.key }.joinToString("\n") { "${it.key} rms=${"%.4f".format(it.value)}" })
     val loudest = levels.values.max()
     val quietest = levels.values.min()
-    // Within about 2 dB of each other, so switching colour or texture doesn't jump in volume.
-    assertThat(loudest / quietest).isLessThan(1.25)
+    // Within about 1.5 dB of each other, so switching colour or texture needs no volume change.
+    assertThat(loudest / quietest).isLessThan(1.19)
     assertThat(quietest).isGreaterThan(0.05)
   }
 

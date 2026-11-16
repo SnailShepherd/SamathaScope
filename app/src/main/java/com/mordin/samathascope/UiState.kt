@@ -184,13 +184,11 @@ data class UiState(
   val feedbackMetric: PlotType = PlotType.MEDITATION_PROXY,
 
   val audioEnabled: Boolean = true,
-  val invertReward: Boolean = false,
-  val noiseColor: NoiseColor = NoiseColor.WHITE,
-  val feedbackSound: FeedbackSound = FeedbackSound.NOISE,
   val soundscape: SoundscapeSettings = SoundscapeSettings(),
-  val gamma: Float = 1.6f,
-  val gMinDb: Int = -30,
+  /** Overall feedback volume, dB. */
   val gMaxDb: Int = -3,
+  /** Switch eyes open/closed during a session by whether the app is on screen. */
+  val autoEyesMode: Boolean = true,
   val notch50Enabled: Boolean = false,
 
   val audioRunning: Boolean = false,

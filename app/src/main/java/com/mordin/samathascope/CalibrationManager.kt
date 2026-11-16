@@ -116,7 +116,9 @@ class CalibrationManager(
   private val samples = ArrayList<CalibrationFeatureSample>(calibrationSeconds * pointsPerSecond)
 
   private val adaptiveCapacity = (adaptiveWindowSeconds * pointsPerSecond).coerceAtLeast(20)
-  private val adaptiveSamples = ArrayDeque<CalibrationFeatureSample>(adaptiveCapacity)
+  // One adaptive pool per eyes state: a session can switch between them, and eyes-open windows must
+  // never drift the eyes-closed baseline (or the other way round).
+  private val adaptivePools = SessionMode.entries.associateWith { ArrayDeque<CalibrationFeatureSample>(adaptiveCapacity) }
   private val artefactSamples = ArrayList<ArtefactCalibrationSample>(ArtefactPrompt.entries.size * 8)
 
   private val halfMs get() = calibrationSeconds * 1000L / 2
@@ -129,7 +131,7 @@ class CalibrationManager(
     eyesClosedStartMs = UNSET
     finished = false
     samples.clear()
-    adaptiveSamples.clear()
+    adaptivePools.values.forEach { it.clear() }
     artefactSamples.clear()
   }
 
@@ -192,6 +194,14 @@ class CalibrationManager(
    */
   fun finish(mode: SessionMode): Calibration? {
     finished = true
+    return baselineFor(mode)
+  }
+
+  /**
+   * The calibration baseline for [mode] from the matching half, or null if that half has too few
+   * windows. Used at the end of calibration and whenever a session switches eyes state.
+   */
+  fun baselineFor(mode: SessionMode): Calibration? {
     val phaseSamples = samples.filter { it.phase == mode }
     val pureSamples = phaseSamples.filter { it.pure }
     val source = when {
@@ -213,13 +223,14 @@ class CalibrationManager(
       .take(extrasNeeded)
   }
 
-  fun addAdaptiveSample(features: EegFeatures, quality: QualityMetrics) {
+  fun addAdaptiveSample(features: EegFeatures, quality: QualityMetrics, mode: SessionMode = SessionMode.EYES_CLOSED) {
     if (!finished && !isDone()) return
     if (!quality.isCalibrationClean) return
-    if (adaptiveSamples.size >= adaptiveCapacity) {
-      adaptiveSamples.removeFirst()
+    val pool = adaptivePools.getValue(mode)
+    if (pool.size >= adaptiveCapacity) {
+      pool.removeFirst()
     }
-    adaptiveSamples.addLast(CalibrationFeatureSample(features = features, quality = quality))
+    pool.addLast(CalibrationFeatureSample(features = features, quality = quality, phase = mode))
   }
 
   /**
@@ -231,16 +242,17 @@ class CalibrationManager(
    * drift (electrode settling, fatigue) is followed while a sustained good state is not quickly
    * re-centred to neutral. Without a prior (calibration skipped) the session windows are used alone.
    */
-  fun buildAdaptiveCalibration(prior: Calibration?): Calibration? {
-    val count = adaptiveSamples.size
+  fun buildAdaptiveCalibration(prior: Calibration?, mode: SessionMode = SessionMode.EYES_CLOSED): Calibration? {
+    val pool = adaptivePools.getValue(mode)
+    val count = pool.size
     if (count < MIN_BASELINE_SAMPLES) return null
-    val session = buildBaseline(adaptiveSamples.toList())
+    val session = buildBaseline(pool.toList())
     if (prior == null) return session
     val weight = count.toFloat() / (count + adaptivePriorWindows).toFloat()
     return prior.blend(session, weight)
   }
 
-  fun adaptiveSampleCount(): Int = adaptiveSamples.size
+  fun adaptiveSampleCount(mode: SessionMode = SessionMode.EYES_CLOSED): Int = adaptivePools.getValue(mode).size
 
   fun resetArtefactCapture() {
     artefactSamples.clear()

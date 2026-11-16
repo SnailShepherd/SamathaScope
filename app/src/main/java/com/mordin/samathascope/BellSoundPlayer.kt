@@ -7,22 +7,20 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
+/**
+ * The one calibration chime: a short, soft tone that marks every step of both calibrations (eyes
+ * open to eyes closed, each artefact task) and their end. [level] scales it (1 = default, 0 = silent).
+ */
 object BellSoundPlayer {
-  /** A fuller three-partial chime: calibration finished. */
-  fun playCalibrationComplete() = play(
-    durationSeconds = 0.9,
-    decayPerSecond = 4.2,
-    gain = 0.18f,
-    partials = listOf(660.0 to 1.0, 990.0 to 0.45, 1320.0 to 0.20),
-  )
-
-  /** A short, soft single chime: the next artefact-calibration task starts now. */
-  fun playCue() = play(
-    durationSeconds = 0.45,
-    decayPerSecond = 7.0,
-    gain = 0.12f,
-    partials = listOf(784.0 to 1.0, 1568.0 to 0.25),
-  )
+  fun playCue(level: Float = 1f) {
+    if (level <= 0f) return
+    play(
+      durationSeconds = 0.45,
+      decayPerSecond = 7.0,
+      gain = 0.12f * level.coerceAtMost(2f),
+      partials = listOf(784.0 to 1.0, 1568.0 to 0.25),
+    )
+  }
 
   private fun play(durationSeconds: Double, decayPerSecond: Double, gain: Float, partials: List<Pair<Double, Double>>) {
     Thread {

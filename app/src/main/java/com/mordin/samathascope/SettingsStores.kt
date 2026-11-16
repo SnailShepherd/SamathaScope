@@ -132,26 +132,6 @@ fun createDeviceSelectionStore(context: Context): DeviceSelectionStore {
   return DeviceSelectionStore(SharedPreferencesStore(prefs))
 }
 
-class NoiseColorStore(private val store: KeyValueStore) {
-  fun load(): NoiseColor {
-    return NoiseColor.fromStorage(store.getString(KEY_NOISE_COLOR, NoiseColor.WHITE.storageValue))
-  }
-
-  fun save(noiseColor: NoiseColor) {
-    store.putString(KEY_NOISE_COLOR, noiseColor.storageValue)
-    store.apply()
-  }
-
-  private companion object {
-    const val KEY_NOISE_COLOR = "audio_noise_color"
-  }
-}
-
-fun createNoiseColorStore(context: Context): NoiseColorStore {
-  val prefs = context.getSharedPreferences("samathascope_settings", Context.MODE_PRIVATE)
-  return NoiseColorStore(SharedPreferencesStore(prefs))
-}
-
 /** Remembers whether sessions are run with eyes closed or open. */
 class SessionModeStore(private val store: KeyValueStore) {
   fun load(): SessionMode = SessionMode.fromStorage(store.getString(KEY_SESSION_MODE, SessionMode.EYES_CLOSED.storageValue))
@@ -174,9 +154,6 @@ fun createSessionModeStore(context: Context): SessionModeStore {
 /** User preferences that aren't covered by a more specific store above. */
 data class UserSettings(
   val audioEnabled: Boolean = true,
-  val invertReward: Boolean = false,
-  val gamma: Float = 1.6f,
-  val gMinDb: Int = -30,
   val gMaxDb: Int = -3,
   val notch50Enabled: Boolean = false,
   val recordingEnabled: Boolean = false,
@@ -185,17 +162,23 @@ data class UserSettings(
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val developerOptionsEnabled: Boolean = false,
   val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
-  val feedbackSound: FeedbackSound = FeedbackSound.NOISE,
   val soundscape: SoundscapeSettings = SoundscapeSettings(),
   val blossomSpeed: BlossomSpeed = BlossomSpeed.NORMAL,
+  val autoEyesMode: Boolean = true,
 )
 
 /** Persists [UserSettings]. Values that are out of range or unknown on load fall back to defaults. */
 class UserSettingsStore(private val store: KeyValueStore) {
   fun load(): UserSettings {
     val defaults = UserSettings()
-    val gMin = store.getInt(KEY_G_MIN_DB, defaults.gMinDb).coerceIn(G_MIN_DB_RANGE)
     val gMax = store.getInt(KEY_G_MAX_DB, defaults.gMaxDb).coerceIn(G_MAX_DB_RANGE)
+    val sc = defaults.soundscape
+    // Before v0.90's last round there were two feedback sounds. Someone who used plain Noise gets
+    // its equivalent once: the sea/wind bed alone, steady, with their old range and curve.
+    val fromNoise = !store.getBoolean(KEY_AUDIO_MERGED, false) &&
+      store.getString(KEY_FEEDBACK_SOUND, "noise") == "noise" &&
+      store.getInt(KEY_G_MIN_DB, Int.MIN_VALUE) != Int.MIN_VALUE
+    val oldRange = (gMax - store.getInt(KEY_G_MIN_DB, gMax - 22)).toFloat()
     val feedback = PlotType.entries.firstOrNull { it.name == store.getString(KEY_FEEDBACK_METRIC, "") }
       ?.takeIf { it in MetricGlossary.feedbackSourceMetrics() }
       ?: defaults.feedbackMetric
@@ -207,10 +190,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
       .ifEmpty { defaults.visibleMetrics }
     return UserSettings(
       audioEnabled = store.getBoolean(KEY_AUDIO_ENABLED, defaults.audioEnabled),
-      invertReward = store.getBoolean(KEY_INVERT_REWARD, defaults.invertReward),
-      gamma = store.getFloat(KEY_GAMMA, defaults.gamma).coerceIn(GAMMA_RANGE),
-      gMinDb = if (gMin < gMax) gMin else defaults.gMinDb,
-      gMaxDb = if (gMin < gMax) gMax else defaults.gMaxDb,
+      gMaxDb = gMax,
       notch50Enabled = store.getBoolean(KEY_NOTCH, defaults.notch50Enabled),
       recordingEnabled = store.getBoolean(KEY_RECORDING, defaults.recordingEnabled),
       feedbackMetric = feedback,
@@ -218,28 +198,31 @@ class UserSettingsStore(private val store: KeyValueStore) {
       themeMode = ThemeMode.fromStorage(store.getString(KEY_THEME, defaults.themeMode.storageValue)),
       developerOptionsEnabled = store.getBoolean(KEY_DEVELOPER_OPTIONS, defaults.developerOptionsEnabled),
       practiceScene = PracticeSceneKind.fromStorage(store.getString(KEY_PRACTICE_SCENE, defaults.practiceScene.storageValue)),
-      feedbackSound = FeedbackSound.fromStorage(store.getString(KEY_FEEDBACK_SOUND, defaults.feedbackSound.storageValue)),
       soundscape = SoundscapeSettings(
         noiseLevel = store.getFloat(KEY_SC_NOISE, defaults.soundscape.noiseLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
         noiseColor = NoiseColor.fromStorage(store.getString(KEY_SC_NOISE_COLOR, defaults.soundscape.noiseColor.storageValue))
           .takeIf { it in SoundscapeSettings.BED_COLORS } ?: defaults.soundscape.noiseColor,
-        texture = NoiseTexture.fromStorage(store.getString(KEY_SC_TEXTURE, defaults.soundscape.texture.storageValue)),
-        dropsLevel = store.getFloat(KEY_SC_DROPS, defaults.soundscape.dropsLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
-        droneLevel = store.getFloat(KEY_SC_DRONE, defaults.soundscape.droneLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
-        bellLevel = store.getFloat(KEY_SC_BELLS, defaults.soundscape.bellLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
+        texture = if (fromNoise) NoiseTexture.STEADY else NoiseTexture.fromStorage(store.getString(KEY_SC_TEXTURE, sc.texture.storageValue)),
+        dropsLevel = if (fromNoise) 0f else store.getFloat(KEY_SC_DROPS, sc.dropsLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
+        droneLevel = if (fromNoise) 0f else store.getFloat(KEY_SC_DRONE, sc.droneLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
+        bellLevel = if (fromNoise) 0f else store.getFloat(KEY_SC_BELLS, sc.bellLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
+        chimeLevel = store.getFloat(KEY_SC_CHIME, sc.chimeLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
         droneRoot = DroneRoot.fromStorage(store.getString(KEY_SC_ROOT, defaults.soundscape.droneRoot.storageValue)),
         bellThreshold = store.getFloat(KEY_SC_BELL_THRESHOLD, defaults.soundscape.bellThreshold).coerceIn(SoundscapeSettings.BELL_THRESHOLD_RANGE),
         responseSec = store.getFloat(KEY_SC_RESPONSE, defaults.soundscape.responseSec).coerceIn(SoundscapeSettings.RESPONSE_RANGE),
+        bedSettledDropDb = (if (fromNoise) oldRange else store.getFloat(KEY_SC_BED_DROP, sc.bedSettledDropDb))
+          .coerceIn(SoundscapeSettings.BED_DROP_RANGE),
+        bedCurve = (if (fromNoise) store.getFloat(KEY_GAMMA, sc.bedCurve) else store.getFloat(KEY_SC_BED_CURVE, sc.bedCurve))
+          .coerceIn(SoundscapeSettings.CURVE_RANGE),
       ),
+      autoEyesMode = store.getBoolean(KEY_AUTO_EYES, defaults.autoEyesMode),
       blossomSpeed = BlossomSpeed.fromStorage(store.getString(KEY_BLOSSOM_SPEED, defaults.blossomSpeed.storageValue)),
     )
   }
 
   fun save(settings: UserSettings) {
     store.putBoolean(KEY_AUDIO_ENABLED, settings.audioEnabled)
-    store.putBoolean(KEY_INVERT_REWARD, settings.invertReward)
-    store.putFloat(KEY_GAMMA, settings.gamma)
-    store.putInt(KEY_G_MIN_DB, settings.gMinDb)
+    store.putBoolean(KEY_AUDIO_MERGED, true)
     store.putInt(KEY_G_MAX_DB, settings.gMaxDb)
     store.putBoolean(KEY_NOTCH, settings.notch50Enabled)
     store.putBoolean(KEY_RECORDING, settings.recordingEnabled)
@@ -248,7 +231,6 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putString(KEY_THEME, settings.themeMode.storageValue)
     store.putBoolean(KEY_DEVELOPER_OPTIONS, settings.developerOptionsEnabled)
     store.putString(KEY_PRACTICE_SCENE, settings.practiceScene.storageValue)
-    store.putString(KEY_FEEDBACK_SOUND, settings.feedbackSound.storageValue)
     store.putFloat(KEY_SC_NOISE, settings.soundscape.noiseLevel)
     store.putString(KEY_SC_NOISE_COLOR, settings.soundscape.noiseColor.storageValue)
     store.putString(KEY_SC_TEXTURE, settings.soundscape.texture.storageValue)
@@ -258,19 +240,22 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putString(KEY_SC_ROOT, settings.soundscape.droneRoot.storageValue)
     store.putFloat(KEY_SC_BELL_THRESHOLD, settings.soundscape.bellThreshold)
     store.putFloat(KEY_SC_RESPONSE, settings.soundscape.responseSec)
+    store.putFloat(KEY_SC_CHIME, settings.soundscape.chimeLevel)
+    store.putFloat(KEY_SC_BED_DROP, settings.soundscape.bedSettledDropDb)
+    store.putFloat(KEY_SC_BED_CURVE, settings.soundscape.bedCurve)
+    store.putBoolean(KEY_AUTO_EYES, settings.autoEyesMode)
     store.putString(KEY_BLOSSOM_SPEED, settings.blossomSpeed.storageValue)
     store.apply()
   }
 
   internal companion object {
     // Same ranges as the Settings sliders.
-    val GAMMA_RANGE = 0.6f..3.0f
-    val G_MIN_DB_RANGE = -60..-10
     val G_MAX_DB_RANGE = -30..0
     const val KEY_AUDIO_ENABLED = "audio_enabled"
-    const val KEY_INVERT_REWARD = "audio_invert_reward"
+    // Read only to migrate the old Noise sound: its curve and quietest level.
     const val KEY_GAMMA = "audio_gamma"
     const val KEY_G_MIN_DB = "audio_g_min_db"
+    const val KEY_AUDIO_MERGED = "audio_merged_v1"
     const val KEY_G_MAX_DB = "audio_g_max_db"
     const val KEY_NOTCH = "filter_notch_enabled"
     const val KEY_RECORDING = "recording_enabled"
@@ -290,6 +275,10 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_SC_ROOT = "soundscape_root"
     const val KEY_SC_BELL_THRESHOLD = "soundscape_bell_threshold"
     const val KEY_SC_RESPONSE = "soundscape_response"
+    const val KEY_SC_CHIME = "soundscape_chime"
+    const val KEY_SC_BED_DROP = "soundscape_bed_settled_drop_db"
+    const val KEY_SC_BED_CURVE = "soundscape_bed_curve"
+    const val KEY_AUTO_EYES = "session_auto_eyes_mode"
     const val KEY_BLOSSOM_SPEED = "practice_blossom_speed"
   }
 }

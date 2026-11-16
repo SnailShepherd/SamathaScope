@@ -8,7 +8,7 @@ import kotlin.math.sin
 import kotlin.math.tan
 import kotlin.random.Random
 
-/** The drone's root note. Bells are tuned to the minor pentatonic two octaves above it. */
+/** The drone's root note. The bell rings an octave above it. */
 enum class DroneRoot(val storageValue: String, val noteName: String, val hz: Double) {
   E2("e2", "E", 82.41),
   G2("g2", "G", 98.00),
@@ -38,22 +38,36 @@ enum class NoiseTexture(val storageValue: String) {
 }
 
 /**
- * Soundscape tuning. Levels are multipliers (1 = default, 0 = off). [bellThreshold] is the eased
- * value bells need to stay above; [responseSec] is how quickly the soundscape follows the value.
+ * The feedback sound's settings, in two kinds:
+ *
+ * - Levels (how loud each sound is): [noiseLevel], [dropsLevel], [droneLevel], [bellLevel] and the
+ *   calibration [chimeLevel] are multipliers (1 = default, 0 = off), shown in dB.
+ * - Responses (how the sound follows you): [bedSettledDropDb] and [bedCurve] say how far and when the
+ *   sea or wind quiets as you settle, [bellThreshold] is the eased value bells need to stay above, and
+ *   [responseSec] is how quickly the soundscape follows the value.
  */
 data class SoundscapeSettings(
   val noiseLevel: Float = 1f,
   val noiseColor: NoiseColor = NoiseColor.BROWN,
   val texture: NoiseTexture = NoiseTexture.WAVES,
-  val dropsLevel: Float = 0.6f,
+  val dropsLevel: Float = 0.3f,
   val droneLevel: Float = 1f,
   val bellLevel: Float = 1f,
+  val chimeLevel: Float = 1f,
   val droneRoot: DroneRoot = DroneRoot.A2,
   val bellThreshold: Float = BELLS_STEADY,
   val responseSec: Float = RESPONSE_GENTLE,
+  val bedSettledDropDb: Float = 22f,
+  val bedCurve: Float = 1.3f,
 ) {
   companion object {
-    val LEVEL_RANGE = 0f..1.5f
+    /** Level multipliers: off, or -40..+6 dB. */
+    val LEVEL_RANGE = 0f..2f
+    const val LEVEL_MIN_DB = -40f
+    const val LEVEL_MAX_DB = 6f
+    val BED_DROP_RANGE = 0f..40f
+    /** Curve exponents: below 1 the sea quiets late (only when clearly settled), above 1 early. */
+    val CURVE_RANGE = 0.6f..3f
     val BELL_THRESHOLD_RANGE = 0.4f..0.9f
     val RESPONSE_RANGE = 1f..10f
 
@@ -70,7 +84,7 @@ data class SoundscapeSettings(
   }
 }
 
-/** The eyes-closed soundscape as a [FeedbackSynth]: [SoundscapeSynth] on the shared PCM streamer. */
+/** The feedback sound as a [FeedbackSynth]: [SoundscapeSynth] on the shared PCM streamer. */
 internal class SoundscapeEngine : PcmStreamEngine() {
   private val synth = SoundscapeSynth(sampleRate = sampleRate)
 
@@ -106,9 +120,14 @@ internal class SoundscapeSynth(
   private val bed = NoiseBed(sampleRate, random)
   private val drops = WaterDrops(sampleRate, random)
 
-  // Drone: phases for root, fifth and octave, per channel.
-  private val dronePhase = DoubleArray(6)
+  // Drone: phases per partial and channel, the frequencies for this block, and slow shimmer phases.
+  private val dronePhase = DoubleArray(DRONE_RATIOS.size * 2)
+  private val droneFreq = DoubleArray(DRONE_RATIOS.size * 2)
+  private val droneGains = FloatArray(DRONE_RATIOS.size)
+  private val shimmerPhase = DoubleArray(DRONE_RATIOS.size) { it * 1.7 }
   private var droneLfo = 0.0
+  /** 0..1: how far the settled drone's upper harmonics have opened. */
+  private var bloom = 0f
 
   private var root = DroneRoot.A2.hz
   private var bellGain = 1f
@@ -131,17 +150,24 @@ internal class SoundscapeSynth(
     if (tuning.bellLevel > 0f && bellScheduler.tick(blockSec, calm, tuning.bellThreshold)) strikeBell()
 
     bed.prepare(blockSec, calm, tuning.noiseColor, tuning.texture)
-    val bedGain = noiseLevel(calm) * tuning.noiseLevel
+    val bedDb = bedLevelDb(calm, tuning.bedCurve, tuning.bedSettledDropDb)
+    val bedGain = dbToAmp(bedDb) * tuning.noiseLevel
     val dropletsPerSecond = if (tuning.dropsLevel > 0f) dropletRate(calm) else 0f
-    val dropGain = tuning.dropsLevel
+    // Drops thin out as you settle and also soften, by half as many dB as the sea.
+    val dropGain = tuning.dropsLevel * dbToAmp(bedDb * 0.5f)
     val detune = droneDetune(calm)
     val droneGain = (0.10f + 0.08f * calm) * tuning.droneLevel
-    val f0 = root
-    val freqs = doubleArrayOf(
-      f0, f0 * 1.5 * (1 + detune), f0 * 2 * (1 - detune * 0.5),
-      f0 * (1 + 0.0007), f0 * 1.5 * (1 + detune * 1.3), f0 * 2 * (1 - detune * 0.3),
-    )
-    val partialGain = floatArrayOf(1f, 0.55f, 0.25f)
+    // The upper harmonics open slowly once you settle: the chord grows fuller, not louder at once.
+    bloom += (droneBloom(calm) - bloom) * (1f - exp(-blockSec / BLOOM_EASE_SEC))
+    for (p in DRONE_RATIOS.indices) {
+      val ratio = DRONE_RATIOS[p]
+      droneFreq[p] = root * ratio * (1 + detune * DRONE_DETUNE_L[p])
+      droneFreq[p + DRONE_RATIOS.size] = root * ratio * (1 + detune * DRONE_DETUNE_R[p] + DRONE_CHORUS[p])
+      shimmerPhase[p] = (shimmerPhase[p] + 2 * PI * DRONE_SHIMMER_HZ[p] * blockSec) % (2 * PI)
+      val shimmer = (1.0 - DRONE_SHIMMER_DEPTH * (0.5 + 0.5 * sin(shimmerPhase[p]))).toFloat()
+      droneGains[p] = (DRONE_BASE[p] + DRONE_BLOOM[p] * bloom) * shimmer * droneGain
+    }
+    val n = DRONE_RATIOS.size
 
     var cursor = 0
     for (i in 0 until frames) {
@@ -160,11 +186,14 @@ internal class SoundscapeSynth(
 
       droneLfo += 2 * PI * DRONE_LFO_HZ * dt
       val breathe = (0.8 + 0.2 * sin(droneLfo)).toFloat()
-      for (p in 0 until 3) {
-        left += sin(dronePhase[p]).toFloat() * partialGain[p] * droneGain * breathe
-        right += sin(dronePhase[p + 3]).toFloat() * partialGain[p] * droneGain * breathe
-        dronePhase[p] = (dronePhase[p] + 2 * PI * freqs[p] * dt) % (2 * PI)
-        dronePhase[p + 3] = (dronePhase[p + 3] + 2 * PI * freqs[p + 3] * dt) % (2 * PI)
+      if (droneGain > 0f) {
+        for (p in 0 until n) {
+          val g = droneGains[p] * breathe
+          left += sin(dronePhase[p]).toFloat() * g
+          right += sin(dronePhase[p + n]).toFloat() * g
+          dronePhase[p] = (dronePhase[p] + 2 * PI * droneFreq[p] * dt) % (2 * PI)
+          dronePhase[p + n] = (dronePhase[p + n] + 2 * PI * droneFreq[p + n] * dt) % (2 * PI)
+        }
       }
 
       for (b in bells) {
@@ -187,8 +216,9 @@ internal class SoundscapeSynth(
 
   private fun strikeBell() {
     val bell = bells.firstOrNull { !it.active } ?: return
-    // Minor pentatonic two octaves above the drone root: always consonant with the drone.
-    val fundamental = root * 4 * BELL_SCALE[random.nextInt(BELL_SCALE.size)]
+    // Always the same note, an octave above the drone's root: a bell has one meaning (you stayed
+    // settled), so it has one voice.
+    val fundamental = root * 2
     for (k in BELL_RATIOS.indices) {
       bell.phases[k] = 0.0
       bell.steps[k] = 2 * PI * fundamental * BELL_RATIOS[k] / sampleRate
@@ -216,11 +246,34 @@ internal class SoundscapeSynth(
     // Inharmonic partials of a small bowl bell, relative to the fundamental.
     val BELL_RATIOS = floatArrayOf(1f, 2.71f, 5.18f, 8.47f)
     val BELL_GAINS = floatArrayOf(0.16f, 0.07f, 0.035f, 0.015f)
-    /** Minor pentatonic ratios: root, minor third, fourth, fifth, minor seventh. */
-    val BELL_SCALE = doubleArrayOf(1.0, 1.18921, 1.33484, 1.49831, 1.78180)
 
-    /** Noise-bed loudness: full when restless, a faint hush when settled. */
-    fun noiseLevel(calm: Float): Float = 0.08f + 0.92f * (1f - calm.coerceIn(0f, 1f)).pow(1.3f)
+    /**
+     * The sea or wind's level in dB below its restless level: 0 when restless, -[settledDropDb] when
+     * fully settled. [curve] above 1 makes it quiet early, below 1 only when clearly settled.
+     */
+    fun bedLevelDb(calm: Float, curve: Float, settledDropDb: Float): Float =
+      -settledDropDb * (1f - (1f - calm.coerceIn(0f, 1f)).pow(curve.coerceIn(0.3f, 4f)))
+
+    /** How far the drone's upper harmonics are open for a calm value: none below 0.35, all from 0.9. */
+    fun droneBloom(calm: Float): Float {
+      val t = ((calm - 0.35f) / 0.55f).coerceIn(0f, 1f)
+      return t * t * (3 - 2 * t)
+    }
+
+    // The drone: root, fifth and octave always; the twelfth, double octave and the fifth above it
+    // (all fifths and octaves, so always consonant with the bell) open up as you settle.
+    val DRONE_RATIOS = doubleArrayOf(1.0, 1.5, 2.0, 3.0, 4.0, 6.0)
+    val DRONE_BASE = floatArrayOf(1f, 0.55f, 0.25f, 0.04f, 0f, 0f)
+    val DRONE_BLOOM = floatArrayOf(0f, 0.05f, 0.12f, 0.20f, 0.13f, 0.07f)
+    // Restless detuning per partial (left, right): beating that settles to pure intervals.
+    val DRONE_DETUNE_L = doubleArrayOf(0.0, 1.0, -0.5, 0.8, -0.6, 0.5)
+    val DRONE_DETUNE_R = doubleArrayOf(0.0, 1.3, -0.3, -0.7, 0.9, -0.4)
+    // A constant hair of detuning between the channels: a slow, wide chorus even when settled.
+    val DRONE_CHORUS = doubleArrayOf(0.0007, 0.0, 0.0004, 0.0003, -0.0003, 0.0002)
+    // Each partial breathes on its own slow cycle, so the chord shimmers instead of standing still.
+    val DRONE_SHIMMER_HZ = doubleArrayOf(0.031, 0.047, 0.059, 0.071, 0.089, 0.113)
+    const val DRONE_SHIMMER_DEPTH = 0.3
+    const val BLOOM_EASE_SEC = 4f
 
     /** Drops per second. */
     fun dropletRate(calm: Float): Float = 1.5f + 22f * (1f - calm.coerceIn(0f, 1f))
@@ -320,8 +373,8 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
     const val BODY_GAIN = 1f
     const val UPPER_GAIN = 0.3f
     const val TAP_GAIN = 0.12f
-    /** Overall drop loudness (see SoundscapeSynthTest). */
-    const val GAIN = 2.2f
+    /** Overall drop loudness (see SoundscapeSynthTest); about 6 dB under the first version. */
+    const val GAIN = 1.1f
   }
 }
 
@@ -331,9 +384,12 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
  * Both channels share the modulation (one wind, one sea) but have independent noise, for width.
  *
  * Loudness is held steady by a slow automatic level control ([LEVEL_TIME_SEC]): the moving filters
- * would otherwise swing the level by 15-25 dB (more on brown noise, whose energy sits low). The
- * texture then adds only a gentle swell ([SWELL_DEPTH]), so waves and wind are heard as movement in
- * colour rather than as the sound fading in and out.
+ * would otherwise swing the level by 15-25 dB (more on brown noise, whose energy sits low). The level
+ * is a loudness estimate: halfway (in dB) between the plain level and the A-weighted one. Plain RMS
+ * makes brown noise sound far quieter than white at the same reading; full A-weighting (made for very
+ * quiet sounds) overcorrects and would boost brown by about 20 dB. Halfway matches how lows are heard
+ * at moderate listening levels, so colours and textures sound alike rather than merely measuring equal. The texture then adds only a gentle swell ([SWELL_DEPTH]), so waves and
+ * wind are heard as movement in colour rather than as the sound fading in and out.
  */
 internal class NoiseBed(private val sampleRate: Int, private val random: Random) {
   private val colorL = ColoredNoise()
@@ -365,9 +421,15 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
   private var meanSquareR = 0.0
   private var blockSumL = 0.0
   private var blockSumR = 0.0
+  private var flatSumL = 0.0
+  private var flatSumR = 0.0
+  private var flatSquareL = 0.0
+  private var flatSquareR = 0.0
   private var blockCount = 0
   private var primed = false
   private var gainL = 1f
+  private val weightL = AWeighting(sampleRate)
+  private val weightR = AWeighting(sampleRate)
   /** Expected-loudness correction applied before the level is measured (waves only). */
   private var compensation = 1f
   private var formantGain1 = 1f
@@ -455,14 +517,18 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
 
   fun left(): Float {
     val x = shape(cutL2.low(cutL1.low(colorL.next(random, color))), shapeL, formantL, formant2L) * compensation
-    blockSumL += x.toDouble() * x
+    val heardL = weightL.process(x)
+    blockSumL += heardL.toDouble() * heardL
+    flatSumL += x.toDouble() * x
     blockCount++
     return x * gainL * swell
   }
 
   fun right(): Float {
     val x = shape(cutR2.low(cutR1.low(colorR.next(random, color))), shapeR, formantR, formant2R) * compensation
-    blockSumR += x.toDouble() * x
+    val heardR = weightR.process(x)
+    blockSumR += heardR.toDouble() * heardR
+    flatSumR += x.toDouble() * x
     return x * gainR * swell
   }
 
@@ -478,21 +544,30 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
     if (blockCount > 0) {
       val blockL = blockSumL / blockCount
       val blockR = blockSumR / blockCount
+      val flatL = flatSumL / blockCount
+      val flatR = flatSumR / blockCount
       if (!primed) {
         meanSquareL = blockL
         meanSquareR = blockR
+        flatSquareL = flatL
+        flatSquareR = flatR
         primed = true
       } else {
         val k = 1.0 - kotlin.math.exp(-blockSec / LEVEL_TIME_SEC)
         meanSquareL += (blockL - meanSquareL) * k
         meanSquareR += (blockR - meanSquareR) * k
+        flatSquareL += (flatL - flatSquareL) * k
+        flatSquareR += (flatR - flatSquareR) * k
       }
     }
     blockSumL = 0.0
     blockSumR = 0.0
+    flatSumL = 0.0
+    flatSumR = 0.0
     blockCount = 0
-    gainL = levelGain(meanSquareL)
-    gainR = levelGain(meanSquareR)
+    // Halfway in dB between A-weighted and plain power: the geometric mean.
+    gainL = levelGain(kotlin.math.sqrt(meanSquareL * flatSquareL))
+    gainR = levelGain(kotlin.math.sqrt(meanSquareR * flatSquareR))
   }
 
   private fun levelGain(meanSquare: Double): Float =
@@ -501,8 +576,8 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
   internal companion object {
     const val HIGH_CUT_HZ = 2_400.0
     const val STEADY_CUTOFF_HZ = 900.0
-    /** Target loudness of the bed before the feedback level, for every colour and texture. */
-    const val BED_RMS = 0.09f
+    /** Target loudness (see the class comment) of the bed before the feedback level. */
+    const val BED_RMS = 0.06f
     /** The level control's time constant: much slower than a drop, faster than a wave. */
     const val LEVEL_TIME_SEC = 1.2
     const val MAX_LEVEL_GAIN = 40f
@@ -526,6 +601,60 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
     }
 
     private fun smooth(t: Double) = t * t * (3 - 2 * t)
+  }
+}
+
+/**
+ * The A-weighting curve (IEC 61672) as four one-pole high-passes (20.6 Hz twice, 107.7 Hz, 737.9 Hz)
+ * and two one-pole low-passes (12.2 kHz), normalised to unity at 1 kHz. Only used to measure loudness.
+ */
+internal class AWeighting(sampleRate: Int) {
+  private val hp = doubleArrayOf(20.6, 20.6, 107.7, 737.9).map { OnePole(it, sampleRate, highPass = true) }
+  private val lp = doubleArrayOf(12_194.0, 12_194.0).map { OnePole(it, sampleRate, highPass = false) }
+  private val norm: Float
+
+  init {
+    // Measure the chain's gain at 1 kHz once and divide it out.
+    var energy = 0.0
+    val n = sampleRate
+    for (i in 0 until n) {
+      val y = run(kotlin.math.sin(2 * PI * 1_000.0 * i / sampleRate).toFloat())
+      if (i >= n / 2) energy += y.toDouble() * y
+    }
+    norm = (1.0 / kotlin.math.sqrt(energy / (n / 2) * 2)).toFloat()
+    (hp + lp).forEach { it.reset() }
+  }
+
+  fun process(x: Float): Float = run(x) * norm
+
+  private fun run(x: Float): Float {
+    var y = x
+    for (f in hp) y = f.process(y)
+    for (f in lp) y = f.process(y)
+    return y
+  }
+
+  private class OnePole(cutoffHz: Double, sampleRate: Int, private val highPass: Boolean) {
+    private val a: Double
+    private var lastIn = 0.0
+    private var lastOut = 0.0
+
+    init {
+      val rc = 1.0 / (2 * PI * cutoffHz)
+      val dt = 1.0 / sampleRate
+      a = if (highPass) rc / (rc + dt) else dt / (rc + dt)
+    }
+
+    fun process(x: Float): Float {
+      lastOut = if (highPass) a * (lastOut + x - lastIn) else lastOut + a * (x - lastOut)
+      lastIn = x.toDouble()
+      return lastOut.toFloat()
+    }
+
+    fun reset() {
+      lastIn = 0.0
+      lastOut = 0.0
+    }
   }
 }
 

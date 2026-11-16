@@ -113,7 +113,7 @@ Rules:
 
 ### 2. Optional artefact calibration
 
-After the clean baseline, the app offers a `36 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking firmly about once a second, jaw clench, frown, and relaxing. A soft chime announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink normalisation is `max(1.0, 0.6 * blink-task peak)` (eye movements stand in if the blink task gave no sample); the EMG normalisation is `max(0.35, 0.6 * max(jaw peak, frown peak))`. These windows never enter the clean baseline.
+After the clean baseline, the app offers a `36 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking firmly about once a second, jaw clench, frown, and relaxing. The calibration chime (the same single tone that marks the clean baseline's switch and end) announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink normalisation is `max(1.0, 0.6 * blink-task peak)` (eye movements stand in if the blink task gave no sample); the EMG normalisation is `max(0.35, 0.6 * max(jaw peak, frown peak))`. These windows never enter the clean baseline.
 
 ## Stage 1: quality gate (`ScoreModel.kt`)
 
@@ -207,19 +207,20 @@ Plots:
 
 Audio (`FeedbackAudio.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `SoundscapeEngine.kt`):
 
-- the feedback sound is *Noise* or *Soundscape*; both run on one streaming engine (`PcmStreamEngine`) that owns mute, fade-in and fade-out, and changing the sound mid-session cross-fades
-- noise level in dB: `gMinDb + mapped^gamma * (gMaxDb - gMinDb)`, where `mapped = 1 - feedback` (better is quieter) or `feedback` with *Invert reward*
+- the feedback sound is the soundscape, on a streaming engine (`PcmStreamEngine`) that owns mute, fade-in and fade-out; it runs at urgent-audio priority with a `200 ms` buffer
 - the engine is created for the session and muted during calibration, artefact capture and pauses
 - it holds audio focus; if another app takes it (a call, a video), the session pauses
 - stop, disconnect, audio-off and app shutdown fade the noise out over `0.6 s`
 
 - soundscape: the feedback value, eased over `3 s`, sets
-  - noise-bed level `0.08 + 0.92 * (1 - v)^1.3`: brown, pink or white noise (each normalised to about the same loudness) through two cascaded `2.4 kHz` low-passes, then a texture: *Steady* (`900 Hz` low-pass), *Wind* (two band-pass resonances at `200-1100 Hz` and `650-1950 Hz` drifting at random, plus gusts; restlessness speeds them up and deepens the gusts) or *Waves* (swells every `6.5-12.5 s`, slower when settled, with the low-pass opening from `350 Hz` to `1.5 kHz` at each crest). A slow level control (`1.2 s`) holds the bed at a fixed loudness, after a per-colour correction for the expected change (wind resonances weighted by `f^(0.5 - 2*tilt)`, wave openings by `(750 / cutoff)^tilt`), and the texture adds only a `0.84-1` swell: half-second levels stay within about `4 dB`, so waves and wind are heard as movement in colour. Filters are topology-preserving state-variable filters.
+  - noise-bed level `-D * (1 - (1 - v)^c)` dB, with `D` the chosen fade (default `22 dB`) and `c` the curve (default `1.3`; above `1` fades early): brown, pink or white noise (each normalised to about the same loudness) through two cascaded `2.4 kHz` low-passes, then a texture: *Steady* (`900 Hz` low-pass), *Wind* (two band-pass resonances at `200-1100 Hz` and `650-1950 Hz` drifting at random, plus gusts; restlessness speeds them up and deepens the gusts) or *Waves* (swells every `6.5-12.5 s`, slower when settled, with the low-pass opening from `350 Hz` to `1.5 kHz` at each crest). A slow level control (`1.2 s`) holds the bed at a fixed perceived loudness (the geometric mean of the A-weighted and the plain power, i.e. halfway in dB), after a per-colour correction for the expected change (wind resonances weighted by `f^(0.5 - 2*tilt)`, wave openings by `(750 / cutoff)^tilt`), and the texture adds only a `0.84-1` swell: half-second levels stay within about `4 dB`, so waves and wind are heard as movement in colour. Filters are topology-preserving state-variable filters.
   - drops `1.5 + 22 * (1 - v)` per second: a `2-5 ms` noise burst exciting a body resonance at `500-1600 Hz` (Q `18-32`) and a weaker upper mode, with no pitch glide, through a `2.8 kHz` low-pass
-  - drone detuning of the fifth and octave `0.012 * (1 - v)` (audible beating when restless, a pure fifth when settled)
+  - drops also soften by half the bed's fade in dB
+  - drone: root, fifth and octave, plus the twelfth, double octave and the fifth above it, which open as `smoothstep(0.35, 0.9, v)` eased over `4 s`; detuning `0.012 * (1 - v)` per partial (beating when restless, pure intervals when settled); each partial breathes on its own slow cycle (`0.03-0.11 Hz`)
+  - the bell is always one note, an octave above the drone root
   - bells: only after `v >= t` for `8 s`, at least `12 s` apart, with a chance of `0.04 + 0.12 * (v - t) / (1 - t)` per second, where `t` is `0.55`, `0.65` or `0.75` (lightly, plainly or deeply settled)
   - the easing time is `1.5`, `3` or `6 s` (follows quickly, gently or slowly)
-  - overall volume is the *Soundscape volume* (`gMaxDb`); the value changes the timbre, not the loudness
+  - overall volume is `gMaxDb`; part levels are multipliers set in whole dB (`-40` to `+6`, or off)
 
 ## Practice scenes (`practice/`)
 
@@ -242,9 +243,9 @@ Sessions keep running with the screen off through a foreground service with an o
 Recording (`SessionRecorder.kt`, `SessionExport.kt`):
 
 - `raw.raw16le`: every sample, lost ones as the held value
-- `features.csv`: per window, wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, drowsiness terms, raw and smoothed probabilities, raw and displayed labels, feedback source and value
+- `features.csv`: per window, the eyes state (`eyes_mode`), wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, drowsiness terms, raw and smoothed probabilities, raw and displayed labels, feedback source and value
 - `practice_events.csv`: Practice scene events (`timestamp_ms,scene,event,value`), only when a scene ran
-- `meta.txt`: app version, start time, window length, eyes mode, notch, feedback source; the baseline (median and MAD per feature, or `none_provisional`) when calibration ends; end time and duration
+- `meta.txt`: app version, start time, window length, eyes mode (and an `eyes_mode_switch` line for each switch), notch, feedback source; the baseline (median and MAD per feature, or `none_provisional`) when calibration ends; end time and duration
 - *Share last session* zips the newest session folder for Android's share sheet
 
 ## Limitations

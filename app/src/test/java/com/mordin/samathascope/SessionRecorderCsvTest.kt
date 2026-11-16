@@ -17,7 +17,7 @@ class SessionRecorderCsvTest {
     assertThat(header).contains("feedback_value")
     assertThat(header).doesNotContain("game_")
     assertThat(header).doesNotContain("scene_")
-    assertThat(header.split(",").last()).isEqualTo("feedback_value")
+    assertThat(header.split(",").last()).isEqualTo("eyes_mode")
   }
 
   @Test

@@ -8,19 +8,6 @@ import android.util.Log
 import kotlin.math.exp
 import kotlin.math.pow
 
-/** Which sound carries the audio feedback. */
-enum class FeedbackSound(val storageValue: String) {
-  /** Coloured noise whose level follows the feedback metric. */
-  NOISE("noise"),
-
-  /** An eyes-closed soundscape: rain thins, a drone resolves and bells appear as you settle. */
-  SOUNDSCAPE("soundscape");
-
-  companion object {
-    fun fromStorage(value: String?): FeedbackSound = entries.firstOrNull { it.storageValue == value } ?: NOISE
-  }
-}
-
 /** A feedback sound generator. Calls come from the ViewModel's thread; audio runs on its own thread. */
 internal interface FeedbackSynth {
   /** The current feedback-driven level in dB, for diagnostics. */
@@ -143,7 +130,7 @@ internal abstract class PcmStreamEngine(
 
   final override fun update(feedbackValue: Float, settings: FeedbackAudioSettings) {
     targetFeedback = feedbackValue.coerceIn(0f, 1f)
-    this.settings = settings.copy(gamma = settings.gamma.coerceIn(0.6f, 3.0f))
+    this.settings = settings
   }
 
   private fun audioLoop(track: AudioTrack) {

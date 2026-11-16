@@ -33,8 +33,9 @@ Current version: `0.90` (`versionCode 11`)
   - The headset's own eSense Attention and Meditation values, for reference.
 
 ### Calibration
-- **Clean baseline:** 60 seconds, 30 with eyes open, then 30 with eyes closed. A bell sounds when it finishes.
+- **Clean baseline:** 60 seconds, 30 with eyes open, then 30 with eyes closed. The calibration chime (one soft tone, used for every step of both calibrations) marks the switch and the end.
   - Each half gives its own baseline, from robust statistics (median and MAD) of the windows that lie fully inside it. The session is scored against the half matching its eyes setting.
+  - **Eyes open or closed can change during a session:** by hand on the Dashboard, or automatically (Settings → Session): eyes open while the app is on screen, eyes closed when the screen is off or another app is in front, once the change has lasted 5 seconds. Each state keeps its own baseline and adaptive window.
   - The timer stops while the session is paused.
   - During the session the baseline adapts slowly: the calibration baseline is blended with a rolling 30-minute window of clean signal, whose weight grows to 50% after 10 minutes and at most 75%. Slow drift is followed without erasing a sustained good state.
 - **Skipping:** you can skip calibration at any time.
@@ -55,24 +56,17 @@ Flame and Fern sit on a teal background: deep in the dark theme, muted in the li
 - **Tower:** a hands-free stone tower with real rigid-body physics. A crane sways above the tower and lowers a stone every 10 seconds. Calm narrows the sway and chooses flatter stones; the signal never pushes a stone. Stones that fall off are counted; a collapse costs height but the tower goes on.
 
 ### Audio feedback
-Choose the **feedback sound** in Settings:
+The feedback is one fully synthesised, never-repeating soundscape for eyes open or closed. Any part can be switched off, so plain noise is the sea/wind bed alone:
 
-- **Noise:** continuous noise in white, pink, brown or blue.
-- **Soundscape** (for eyes-closed practice), fully synthesised and never repeating, with one section per layer in Settings:
-  - **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*, at a steady loudness: the movement is in the colour of the sound. Louder and busier when restless, a faint hush when settled.
-  - **Drops:** water drops on a still surface, many when restless, a few when settled.
-  - **Drone:** a low chord that beats when restless and resolves to a pure fifth; its key is selectable and the bells follow it.
-  - **Bells:** rare soft bells after staying lightly, plainly or deeply settled for 8 seconds.
-  - **How closely it follows you:** quickly, gently or slowly.
+- **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*. Every colour and movement is matched to the same perceived loudness, so switching needs no volume change; the movement is in the colour of the sound. It fades as you settle, by an amount and at a point you choose.
+- **Drops:** water drops on a still surface, many and clearer when restless, a few soft ones when settled.
+- **Drone:** a low chord that beats when restless and resolves to a pure fifth; as you settle its upper harmonics (twelfth, double octave and the fifth above) slowly open. Its key is selectable.
+- **Bell:** one soft bell, always the same note an octave above the drone, after staying lightly, plainly or deeply settled for 8 seconds.
 
-**Preview** plays the selected sound with the current settings outside a session; a Restless/Settled slider shows how it changes, and every setting is heard as it is changed.
+Settings keep three kinds apart: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drone key) and **How the sound follows you** (how far and when the sea fades, when the bell rings, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider.
 
-Noise options:
-- Continuous noise in brown, pink, white or blue.
-- By default the noise gets quieter as you settle; it can get louder instead.
-- Loudest and quietest level in dB, and when the change happens (early or late as you settle).
 - If another app takes the audio (a call, a video), the session pauses; tap Resume when ready. Notification sounds only duck it briefly.
-- Stopping a session fades the noise out instead of cutting it.
+- Stopping a session fades the sound out instead of cutting it.
 
 ### Settings
 
@@ -217,7 +211,7 @@ Recordings stay in the app's own storage; nothing leaves the phone unless you us
   - `MainViewModel.kt`: session lifecycle, signal routing and state
   - `OutputSmoothing.kt`: smoothing and the displayed state label
   - `WindowScore.kt`: per-window session stats, plot history, feedback value and recorded row
-  - `FeedbackAudio.kt`, `FeedbackAudioFocus.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `SoundscapeEngine.kt`, `BellSoundPlayer.kt`: audio feedback
+  - `FeedbackAudio.kt`, `FeedbackAudioFocus.kt`, `FeedbackSynth.kt`, `SoundscapeEngine.kt`, `BellSoundPlayer.kt`: audio feedback
   - `SessionRecorder.kt`, `SessionExport.kt`: recording, metadata and sharing
   - `DebugRawLoopStore.kt`, `DebugRawLoopCapture.kt`: debug replay
   - `SessionKeepAliveService.kt`: keeps a session running with the screen off

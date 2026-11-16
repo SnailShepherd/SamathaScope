@@ -46,7 +46,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val lock = Any()
   private val rawSampleRateHz = DEBUG_RAW_LOOP_SAMPLE_RATE_HZ
   private val plotSettingsStore = createPlotSettingsStore(ctx)
-  private val noiseColorStore = createNoiseColorStore(ctx)
   private val deviceSelectionStore = createDeviceSelectionStore(ctx)
   private val sessionModeStore = createSessionModeStore(ctx)
   private val userSettingsStore = createUserSettingsStore(ctx)
@@ -59,13 +58,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val _ui = MutableStateFlow(
     UiState(
       plotSettings = plotSettingsStore.load(),
-      noiseColor = noiseColorStore.load(),
       selectedDeviceMac = deviceSelectionStore.load(),
       sessionMode = sessionModeStore.load(),
       audioEnabled = initialSettings.audioEnabled,
-      invertReward = initialSettings.invertReward,
-      gamma = initialSettings.gamma,
-      gMinDb = initialSettings.gMinDb,
       gMaxDb = initialSettings.gMaxDb,
       notch50Enabled = initialSettings.notch50Enabled,
       recordingEnabled = initialSettings.recordingEnabled,
@@ -75,7 +70,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       themeMode = initialSettings.themeMode,
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
       practiceScene = initialSettings.practiceScene,
-      feedbackSound = initialSettings.feedbackSound,
+      autoEyesMode = initialSettings.autoEyesMode,
       soundscape = initialSettings.soundscape,
       blossomSpeed = initialSettings.blossomSpeed,
     )
@@ -105,6 +100,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   internal val practiceScenes = PracticeSceneCache()
 
   private val feedbackAudio = FeedbackAudio(ctx) { onAudioFocusLost() }
+  /** Whether the app is on screen (started); drives automatic eyes mode. */
+  private var appVisible = true
+  private var autoEyesJob: Job? = null
   /** The Settings preview's own sound, separate from the session's. */
   private var previewAudio: FeedbackAudio? = null
 
@@ -113,9 +111,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     userSettingsStore.save(
       UserSettings(
         audioEnabled = state.audioEnabled,
-        invertReward = state.invertReward,
-        gamma = state.gamma,
-        gMinDb = state.gMinDb,
         gMaxDb = state.gMaxDb,
         notch50Enabled = state.notch50Enabled,
         recordingEnabled = state.recordingEnabled,
@@ -124,7 +119,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         themeMode = state.themeMode,
         developerOptionsEnabled = state.developerOptionsEnabled,
         practiceScene = state.practiceScene,
-        feedbackSound = state.feedbackSound,
+        autoEyesMode = state.autoEyesMode,
         soundscape = state.soundscape,
         blossomSpeed = state.blossomSpeed,
       )
@@ -269,11 +264,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun nowMs(): Long = SystemClock.elapsedRealtime()
 
-  /** Changes take effect from the next session; the running session keeps its baseline. */
-  fun setSessionMode(mode: SessionMode) {
-    if (_ui.value.sessionRunning) return
+  /**
+   * Before a session: the eyes state to start with (remembered). During a session: switches the eyes
+   * state now, scoring against the matching baseline from then on.
+   */
+  fun setSessionMode(mode: SessionMode) = synchronized(lock) {
+    if (_ui.value.sessionRunning) {
+      switchSessionMode(mode, automatic = false)
+      return@synchronized
+    }
     _ui.update { it.copy(sessionMode = mode) }
     sessionModeStore.save(mode)
+  }
+
+  fun setAutoEyesMode(value: Boolean) = synchronized(lock) {
+    _ui.update { it.copy(autoEyesMode = value) }
+    persistUserSettings()
+    scheduleAutoEyesMode()
+  }
+
+  /** Called by the activity when the app comes on screen or leaves it (including the screen going off). */
+  fun onAppVisibilityChanged(visible: Boolean) = synchronized(lock) {
+    appVisible = visible
+    scheduleAutoEyesMode()
+  }
+
+  /**
+   * With automatic eyes mode, a running session follows the app's visibility: eyes open on screen,
+   * eyes closed off screen, once the change has lasted [AUTO_EYES_DELAY_MS] (a glance doesn't count).
+   * Called with [lock] held.
+   */
+  private fun scheduleAutoEyesMode() {
+    autoEyesJob?.cancel()
+    autoEyesJob = null
+    val ui = _ui.value
+    if (!ui.autoEyesMode || !ui.sessionRunning || ui.calibrating) return
+    val target = if (appVisible) SessionMode.EYES_OPEN else SessionMode.EYES_CLOSED
+    if (ui.sessionMode == target) return
+    autoEyesJob = viewModelScope.launch {
+      delay(AUTO_EYES_DELAY_MS)
+      synchronized(lock) {
+        val stillWanted = if (appVisible) SessionMode.EYES_OPEN else SessionMode.EYES_CLOSED
+        if (stillWanted == target) switchSessionMode(target, automatic = true)
+      }
+    }
+  }
+
+  /**
+   * Switches a running session's eyes state: the score uses that state's calibration baseline (and
+   * its own adaptive pool) from the next window. Not during calibration, which records both states
+   * itself. Called with [lock] held.
+   */
+  private fun switchSessionMode(mode: SessionMode, automatic: Boolean) {
+    val ui = _ui.value
+    if (!ui.sessionRunning || ui.calibrating || ui.sessionMode == mode) return
+    sessionBaseline = calibration.baselineFor(mode)
+    val baseline = calibration.buildAdaptiveCalibration(prior = sessionBaseline, mode = mode) ?: sessionBaseline
+    baseline?.let { scorer.setCalibration(it) }
+    _ui.update { it.copy(sessionMode = mode, baselineProvisional = baseline == null) }
+    writeRecorderSafely {
+      it.appendMeta(
+        mapOf(
+          "eyes_mode_switch" to "${System.currentTimeMillis()} ${mode.storageValue} ${if (automatic) "auto" else "manual"}",
+        )
+      )
+    }
   }
 
   fun setPracticeScene(kind: PracticeSceneKind) {
@@ -520,9 +575,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       }
       if (phase == CalibrationPhase.EYES_CLOSED && !eyesClosedCuePlayed) {
         eyesClosedCuePlayed = true
-        if (_ui.value.audioEnabled) {
-          BellSoundPlayer.playCalibrationComplete()
-        }
+        playCalibrationCue()
       }
       _ui.update {
         it.copy(
@@ -563,6 +616,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     recorder = null
     _neuroInput.value = null
+    autoEyesJob?.cancel()
+    autoEyesJob = null
     calibration.resetArtefactCapture()
     eyesClosedCuePlayed = false
     artefactPromptIndex = 0
@@ -573,6 +628,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sessionRunning = false,
         sessionPaused = false,
         pausedByAudioFocus = false,
+        // Switches during the session don't change the remembered starting state.
+        sessionMode = sessionModeStore.load(),
         recordingActive = false,
         calibrating = false,
         calibrationPhase = null,
@@ -668,25 +725,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
-  fun setInvertReward(value: Boolean) {
-    _ui.update { it.copy(invertReward = value) }
-    persistUserSettings()
-    refreshSoundPreview()
-  }
-
-  fun setNoiseColor(value: NoiseColor) {
-    _ui.update { it.copy(noiseColor = value) }
-    noiseColorStore.save(value)
-    refreshSoundPreview()
-  }
-
-  /** Takes effect at the next scored window, cross-fading from the old sound to the new one. */
-  fun setFeedbackSound(value: FeedbackSound) {
-    _ui.update { it.copy(feedbackSound = value) }
-    persistUserSettings()
-    refreshSoundPreview()
-  }
-
   /** Soundscape tuning; the running synth picks it up with the next scored window. */
   fun setSoundscape(value: SoundscapeSettings) {
     _ui.update { it.copy(soundscape = value) }
@@ -699,20 +737,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     persistUserSettings()
   }
 
-  fun setGamma(value: Float) {
-    _ui.update { it.copy(gamma = value) }
-    persistUserSettings()
-    refreshSoundPreview()
-  }
-
-  fun setGMinDb(value: Int) {
-    _ui.update { it.copy(gMinDb = min(value, it.gMaxDb - 1)) }
-    persistUserSettings()
-    refreshSoundPreview()
-  }
-
   fun setGMaxDb(value: Int) {
-    _ui.update { it.copy(gMaxDb = max(value, it.gMinDb + 1)) }
+    _ui.update { it.copy(gMaxDb = value.coerceIn(-30, 0)) }
     persistUserSettings()
     refreshSoundPreview()
   }
@@ -1155,7 +1181,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val output = scorer.classify(poorSignal = poorSignal, features = features)
-    calibration.addAdaptiveSample(features = features, quality = output.quality)
+    calibration.addAdaptiveSample(features = features, quality = output.quality, mode = _ui.value.sessionMode)
     maybeUpdateAdaptiveCalibration(now)
 
     val smoothed = outputSmoother.update(output)
@@ -1249,10 +1275,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       )
     }
 
-    if (!skipped && _ui.value.audioEnabled) {
-      BellSoundPlayer.playCalibrationComplete()
-    }
+    if (!skipped) playCalibrationCue()
     syncFeedbackAudioState(fadeIn = true)
+    // Calibration ran both eyes states itself; from now on the session may follow the app's visibility.
+    scheduleAutoEyesMode()
   }
 
   private fun updateArtefactCaptureUi(now: Long, elapsedSec: Int) {
@@ -1279,7 +1305,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             artefactEmgNormalizationHfRatio = artefactCalibrationProfile.emgNormalizationHfRatio,
           )
         }
-        if (_ui.value.audioEnabled) BellSoundPlayer.playCalibrationComplete()
+        playCalibrationCue()
         syncFeedbackAudioState(fadeIn = true)
         return
       }
@@ -1306,15 +1332,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
-  /** A soft chime at each artefact task change: the eyes may be busy, so the cue is a sound. */
-  private fun playArtefactCue() {
-    if (_ui.value.audioEnabled) BellSoundPlayer.playCue()
+  /** The calibration chime at each artefact task change: the eyes may be busy, so the cue is a sound. */
+  private fun playArtefactCue() = playCalibrationCue()
+
+  /** The one chime for every step of both calibrations and their end. */
+  private fun playCalibrationCue() {
+    if (_ui.value.audioEnabled) BellSoundPlayer.playCue(_ui.value.soundscape.chimeLevel)
   }
 
   private fun maybeUpdateAdaptiveCalibration(now: Long) {
     if (now - lastAdaptiveCalibrationUpdateMs < 1000L) return
     lastAdaptiveCalibrationUpdateMs = now
-    val adaptive = calibration.buildAdaptiveCalibration(prior = sessionBaseline) ?: return
+    val adaptive = calibration.buildAdaptiveCalibration(prior = sessionBaseline, mode = _ui.value.sessionMode) ?: return
     scorer.setCalibration(adaptive)
     if (_ui.value.baselineProvisional) {
       _ui.update { it.copy(baselineProvisional = false) }
@@ -1566,3 +1595,6 @@ private enum class RawSignalSource {
   LIVE,
   DEBUG_REPLAY,
 }
+
+/** How long a change of app visibility must last before automatic eyes mode follows it. */
+private const val AUTO_EYES_DELAY_MS = 5_000L

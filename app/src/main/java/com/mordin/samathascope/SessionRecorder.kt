@@ -30,6 +30,7 @@ data class RecordedFeatureRow(
   val meditationProxy: Float,
   val feedbackMetric: PlotType,
   val feedbackValue: Float,
+  val eyesMode: SessionMode = SessionMode.EYES_CLOSED,
 )
 
 fun recordedFeatureCsvHeader(): String {
@@ -112,6 +113,7 @@ fun recordedFeatureCsvHeader(): String {
     "displayed_state_label",
     "feedback_metric",
     "feedback_value",
+    "eyes_mode",
   ).joinToString(",")
 }
 
@@ -197,6 +199,7 @@ fun RecordedFeatureRow.toCsvRow(): String {
     displayedStateLabel.name,
     feedbackMetric.name,
     float(feedbackValue),
+    eyesMode.storageValue,
   ).joinToString(",")
 }
 

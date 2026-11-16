@@ -10,9 +10,6 @@ class UserSettingsStoreTest {
     val memory = InMemoryStore()
     val settings = UserSettings(
       audioEnabled = false,
-      invertReward = true,
-      gamma = 2.2f,
-      gMinDb = -45,
       gMaxDb = -6,
       notch50Enabled = true,
       recordingEnabled = true,
@@ -21,9 +18,9 @@ class UserSettingsStoreTest {
       themeMode = ThemeMode.DARK,
       developerOptionsEnabled = true,
       practiceScene = PracticeSceneKind.TOWER,
-      feedbackSound = FeedbackSound.SOUNDSCAPE,
-      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, bellLevel = 0f, droneRoot = DroneRoot.D3, bellThreshold = 0.8f, responseSec = 6f),
+      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, bellLevel = 0f, droneRoot = DroneRoot.D3, bellThreshold = 0.8f, responseSec = 6f, chimeLevel = 0.25f, bedSettledDropDb = 30f, bedCurve = 2f),
       blossomSpeed = com.mordin.samathascope.practice.BlossomSpeed.FAST,
+      autoEyesMode = false,
     )
 
     UserSettingsStore(memory).save(settings)
@@ -43,9 +40,8 @@ class UserSettingsStoreTest {
     val memory = InMemoryStore().apply {
       putString(UserSettingsStore.KEY_FEEDBACK_METRIC, PlotType.ARTEFACT_SCORE.name) // Not a feedback source.
       putString(UserSettingsStore.KEY_VISIBLE_METRICS, "RAW,NOT_A_METRIC")
-      putFloat(UserSettingsStore.KEY_GAMMA, 9f)
-      putInt(UserSettingsStore.KEY_G_MIN_DB, -10)
-      putInt(UserSettingsStore.KEY_G_MAX_DB, -20) // Min above max.
+      putInt(UserSettingsStore.KEY_G_MAX_DB, 20) // Above the range.
+      putFloat(UserSettingsStore.KEY_SC_BED_CURVE, 9f)
       putString(UserSettingsStore.KEY_THEME, "sepia")
     }
 
@@ -54,10 +50,42 @@ class UserSettingsStoreTest {
 
     assertThat(loaded.feedbackMetric).isEqualTo(defaults.feedbackMetric)
     assertThat(loaded.visibleMetrics).isEqualTo(defaults.visibleMetrics)
-    assertThat(loaded.gamma).isEqualTo(3.0f)
-    assertThat(loaded.gMinDb).isEqualTo(defaults.gMinDb)
-    assertThat(loaded.gMaxDb).isEqualTo(defaults.gMaxDb)
+    assertThat(loaded.gMaxDb).isEqualTo(0)
+    assertThat(loaded.soundscape.bedCurve).isEqualTo(3.0f)
     assertThat(loaded.themeMode).isEqualTo(ThemeMode.SYSTEM)
+  }
+
+  @Test
+  fun oldNoiseUser_getsTheBedAlone_withTheirRangeAndCurve() {
+    val memory = InMemoryStore().apply {
+      putString(UserSettingsStore.KEY_FEEDBACK_SOUND, "noise")
+      putInt(UserSettingsStore.KEY_G_MAX_DB, -6)
+      putInt(UserSettingsStore.KEY_G_MIN_DB, -36)
+      putFloat(UserSettingsStore.KEY_GAMMA, 2f)
+    }
+    val loaded = UserSettingsStore(memory).load().soundscape
+    assertThat(loaded.texture).isEqualTo(NoiseTexture.STEADY)
+    assertThat(loaded.droneLevel).isEqualTo(0f)
+    assertThat(loaded.bellLevel).isEqualTo(0f)
+    assertThat(loaded.dropsLevel).isEqualTo(0f)
+    assertThat(loaded.bedSettledDropDb).isEqualTo(30f)
+    assertThat(loaded.bedCurve).isEqualTo(2f)
+
+    // Only once: after a save, the user's own soundscape choices stand.
+    UserSettingsStore(memory).save(UserSettingsStore(memory).load().copy(soundscape = loaded.copy(droneLevel = 1f)))
+    assertThat(UserSettingsStore(memory).load().soundscape.droneLevel).isEqualTo(1f)
+  }
+
+  @Test
+  fun soundscapeUser_keepsTheirSoundscape() {
+    val memory = InMemoryStore().apply {
+      putString(UserSettingsStore.KEY_FEEDBACK_SOUND, "soundscape")
+      putInt(UserSettingsStore.KEY_G_MIN_DB, -36)
+      putFloat(UserSettingsStore.KEY_SC_DRONE, 1.2f)
+    }
+    val loaded = UserSettingsStore(memory).load().soundscape
+    assertThat(loaded.droneLevel).isEqualTo(1.2f)
+    assertThat(loaded.texture).isEqualTo(SoundscapeSettings().texture)
   }
 
   private class InMemoryStore : KeyValueStore {

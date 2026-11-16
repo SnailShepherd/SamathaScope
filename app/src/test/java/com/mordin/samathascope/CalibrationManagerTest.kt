@@ -241,4 +241,19 @@ class CalibrationManagerTest {
     }
     assertThat(counted).isAtLeast(3)
   }
+
+  @Test
+  fun adaptivePools_areKeptPerEyesState() {
+    val manager = CalibrationManager(calibrationSeconds = 4, nowMs = { 0L })
+    manager.finish(SessionMode.EYES_OPEN)
+    val scorer = ScoreModel()
+    val clean = feature(index = 1, logBeta = 0.4f)
+    repeat(40) {
+      manager.addAdaptiveSample(clean, scorer.quality(poorSignal = 10, features = clean), SessionMode.EYES_OPEN)
+    }
+    assertThat(manager.adaptiveSampleCount(SessionMode.EYES_OPEN)).isEqualTo(40)
+    assertThat(manager.adaptiveSampleCount(SessionMode.EYES_CLOSED)).isEqualTo(0)
+    assertThat(manager.buildAdaptiveCalibration(prior = null, mode = SessionMode.EYES_CLOSED)).isNull()
+    assertThat(manager.buildAdaptiveCalibration(prior = null, mode = SessionMode.EYES_OPEN)).isNotNull()
+  }
 }
