@@ -38,6 +38,13 @@ data class ArtefactCalibrationProfile(
   val frownHfPeakRatio: Float = 0f,
   /** Peak blink rate during the deliberate-blink task; 0 if that task gave no sample. */
   val blinkTaskPeakHz: Float = 0f,
+  /** Peak muscle ratio while squeezing the eyes shut. */
+  val eyeSqueezeHfPeakRatio: Float = 0f,
+  /**
+   * Typical height of this person's deliberate blinks (raw units); 0 if unknown. The blink detector
+   * then ignores bumps under 45% of it. ([blinkNormalizationHz] is kept for the recording only.)
+   */
+  val blinkAmplitude: Float = 0f,
 )
 
 data class FeatureZScores(
@@ -118,11 +125,11 @@ class ScoreModel {
   fun quality(poorSignal: Int, features: EegFeatures): QualityMetrics {
     val contact = clamp01(poorSignal / 50f)
     val line = clamp01(features.lineNoiseRatio * 5f)
-    val personalizedEmgUpper = maxOf(0.35f, artefactCalibrationProfile.emgNormalizationHfRatio)
-    val personalizedEmgSpan = (personalizedEmgUpper - 0.10f).coerceAtLeast(0.15f)
-    val personalizedBlinkUpper = maxOf(1.0f, artefactCalibrationProfile.blinkNormalizationHz)
-    val emg = clamp01((features.hfRatio - 0.10f) / personalizedEmgSpan)
-    val blink = clamp01(features.blinkRateHz / personalizedBlinkUpper)
+    val personalizedEmgUpper = emgGate(artefactCalibrationProfile)
+    val personalizedEmgSpan = (personalizedEmgUpper - EMG_FLOOR).coerceAtLeast(0.15f)
+    val emg = clamp01((features.hfRatio - EMG_FLOOR) / personalizedEmgSpan)
+    // Blinks are cut out of the spectrum, so what matters is how much of the window had to go.
+    val blink = clamp01(features.blinkFraction / BLINK_FRACTION_FULL)
     val clip = clamp01(features.clipFraction / 0.01f)
     val stall = clamp01(features.signalGapMs / 500f)
     val artefactScore = clamp01(
@@ -136,13 +143,13 @@ class ScoreModel {
     val isContaminated = poorSignal > 25 ||
       features.clipFraction >= 0.01f ||
       features.signalGapMs >= 150L ||
-      features.blinkRateHz >= 0.75f ||
-      features.hfRatio >= 0.35f ||
+      features.blinkFraction >= BLINK_FRACTION_CONTAMINATED ||
+      features.hfRatio >= emgGate(artefactCalibrationProfile) ||
       artefactScore > 0.45f
     val isCalibrationClean = !isContaminated &&
       poorSignal <= 25 &&
-      features.hfRatio < 0.25f &&
-      features.blinkRateHz < 0.30f &&
+      features.hfRatio < CLEAN_EMG_SHARE * emgGate(artefactCalibrationProfile) &&
+      features.blinkFraction < BLINK_FRACTION_CLEAN &&
       features.clipFraction < 0.005f &&
       features.signalGapMs < 100L &&
       artefactScore <= 0.30f
@@ -240,3 +247,28 @@ class ScoreModel {
     return (1f / (1f + exp(-x.toDouble()))).toFloat()
   }
 }
+
+/** Share of a window cut out around blinks at which the blink component of the artefact score is full. */
+internal const val BLINK_FRACTION_FULL = 0.5f
+
+/** A window that had to lose this much to blink cuts can't be scored. */
+internal const val BLINK_FRACTION_CONTAMINATED = 0.5f
+
+/** A window counts as clean (for baselines) only with less than this cut out. */
+internal const val BLINK_FRACTION_CLEAN = 0.3f
+
+/** Clean windows must stay below this share of the muscle (EMG) limit. */
+internal const val CLEAN_EMG_SHARE = 0.7f
+
+/**
+ * The high-frequency (muscle) ratio, 20-40 Hz against 4-13 Hz, at which a window counts as
+ * contaminated: [DEFAULT_EMG_GATE], or the person's own limit from the artefact calibration (60% of
+ * their jaw, frown and eye-squeeze peaks), never lower. With blinks cut out of 4-13 Hz the ratio sits
+ * near 0.3 at rest (replayed recordings: median 0.29, 90th percentile 0.45).
+ */
+internal fun emgGate(profile: ArtefactCalibrationProfile): Float = maxOf(DEFAULT_EMG_GATE, profile.emgNormalizationHfRatio)
+
+internal const val DEFAULT_EMG_GATE = 0.45f
+
+/** Muscle ratios below this add nothing to the artefact score. */
+internal const val EMG_FLOOR = 0.2f

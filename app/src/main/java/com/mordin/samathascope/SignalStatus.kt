@@ -5,11 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -19,20 +19,29 @@ import androidx.compose.ui.unit.dp
 internal enum class SignalLevel { NONE, LOW, MEDIUM, HIGH }
 
 /**
- * During a scored session: the same rule as the Dashboard's reliability card (quality confidence and
- * contamination). Before scoring starts: the headset's own poor-signal value. No live stream: none.
+ * Shared by the dot on every tab and the Dashboard's reliability card.
+ *
+ * - No headset (or replay) delivering a live stream: none.
+ * - During a scored session, over the last [RECENT_WINDOWS] windows (about 10 s): poor when half or
+ *   more were contaminated or quality is under 40%; fair when a fifth or more were, or quality is
+ *   under 70%; good otherwise. One blink no longer flips it.
+ * - Before scoring: the headset's own poor-signal value.
  */
 internal fun signalLevel(ui: UiState): SignalLevel = when {
-  !ui.eegStreamReady -> SignalLevel.NONE
+  !(ui.connected || ui.debugRawLoopEnabled) -> SignalLevel.NONE
+  ui.eegStreamStatus != EegStreamStatus.LIVE && ui.eegStreamStatus != EegStreamStatus.DEBUG_REPLAY -> SignalLevel.NONE
   ui.sessionRunning && !ui.calibrating -> when {
-    ui.displayedStateLabel == StateLabel.SIGNAL_CONTAMINATED || ui.qualityConfidence < 0.40f -> SignalLevel.LOW
-    ui.qualityConfidence < 0.70f -> SignalLevel.MEDIUM
+    ui.recentContaminatedShare >= 0.5f || ui.qualityConfidence < 0.40f -> SignalLevel.LOW
+    ui.recentContaminatedShare >= 0.2f || ui.qualityConfidence < 0.70f -> SignalLevel.MEDIUM
     else -> SignalLevel.HIGH
   }
   ui.poorSignal >= 51 -> SignalLevel.LOW
   ui.poorSignal > 0 -> SignalLevel.MEDIUM
   else -> SignalLevel.HIGH
 }
+
+/** How many recent windows the signal level looks at (one per second). */
+internal const val RECENT_WINDOWS = 10
 
 /** A small coloured dot: green good, amber fair, red poor, grey no signal. Tapping it opens the Dashboard. */
 @Composable
@@ -42,7 +51,7 @@ internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Mo
     SignalLevel.HIGH -> Color(0xFF43A047)
     SignalLevel.MEDIUM -> Color(0xFFF9A825)
     SignalLevel.LOW -> Color(0xFFE53935)
-    SignalLevel.NONE -> MaterialTheme.colorScheme.outline
+    SignalLevel.NONE -> Color(0xFF9E9E9E)
   }
   val description = stringResource(
     when (level) {
@@ -59,6 +68,13 @@ internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Mo
       .padding(horizontal = 14.dp, vertical = 12.dp)
       .semantics { contentDescription = description },
   ) {
-    Canvas(modifier = Modifier.size(14.dp)) { drawCircle(color) }
+    Canvas(modifier = Modifier.size(14.dp)) {
+      // No signal is a hollow ring, so it can't be mistaken for a colour.
+      if (level == SignalLevel.NONE) {
+        drawCircle(color, radius = size.minDimension / 2 - 1.5.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
+      } else {
+        drawCircle(color)
+      }
+    }
   }
 }

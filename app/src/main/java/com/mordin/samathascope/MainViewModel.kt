@@ -102,6 +102,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val feedbackAudio = FeedbackAudio(ctx) { onAudioFocusLost() }
   /** Whether the app is on screen (started); drives automatic eyes mode. */
   private var appVisible = true
+  /** Contamination of the last [RECENT_WINDOWS] scored windows, for the signal level. */
+  private val recentContamination = ArrayDeque<Boolean>(RECENT_WINDOWS)
   private var autoEyesJob: Job? = null
   /** The Settings preview's own sound, separate from the session's. */
   private var previewAudio: FeedbackAudio? = null
@@ -150,6 +152,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ArtefactPrompt.LOOK_LEFT_RIGHT,
     ArtefactPrompt.LOOK_UP_DOWN,
     ArtefactPrompt.BLINK,
+    ArtefactPrompt.EYE_SQUEEZE,
     ArtefactPrompt.JAW_CLENCH,
     ArtefactPrompt.FROWN,
     ArtefactPrompt.RELAX,
@@ -469,6 +472,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       scorer.reset()
       artefactCalibrationProfile = ArtefactCalibrationProfile()
       scorer.setArtefactCalibrationProfile(artefactCalibrationProfile)
+      eegProcessor.setPersonalBlinkAmplitude(0f)
+      recentContamination.clear()
       metricHistory.reset()
       resetRawCalibrationStats()
       outputSmoother.reset()
@@ -1192,6 +1197,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     maybeUpdateAdaptiveCalibration(now)
 
     val smoothed = outputSmoother.update(output)
+    if (recentContamination.size >= RECENT_WINDOWS) recentContamination.removeFirst()
+    recentContamination.addLast(output.quality.isContaminated)
+    val contaminatedShare = recentContamination.count { it }.toFloat() / recentContamination.size
+    _ui.update { it.copy(recentContaminatedShare = contaminatedShare) }
     sessionStats.add(smoothed.meditationProxy, atMs = now)
     metricHistory.add(smoothed.metricHistorySample(_ui.value.meditation, _ui.value.attention))
     // Scrolled back: keep the view on the same stretch of the session while new points arrive.
@@ -1299,6 +1308,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       if (artefactPromptIndex >= artefactPromptOrder.size) {
         artefactCalibrationProfile = calibration.buildArtefactCalibrationProfile()
         scorer.setArtefactCalibrationProfile(artefactCalibrationProfile)
+        eegProcessor.setPersonalBlinkAmplitude(artefactCalibrationProfile.blinkAmplitude)
         _ui.update {
           it.copy(
             sessionElapsedSec = elapsedSec,
@@ -1559,6 +1569,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       ArtefactPrompt.LOOK_LEFT_RIGHT -> ctx.getString(R.string.artifact_prompt_look_left_right)
       ArtefactPrompt.LOOK_UP_DOWN -> ctx.getString(R.string.artifact_prompt_look_up_down)
       ArtefactPrompt.BLINK -> ctx.getString(R.string.artifact_prompt_blink)
+      ArtefactPrompt.EYE_SQUEEZE -> ctx.getString(R.string.artifact_prompt_eye_squeeze)
       ArtefactPrompt.JAW_CLENCH -> ctx.getString(R.string.artifact_prompt_jaw_clench)
       ArtefactPrompt.FROWN -> ctx.getString(R.string.artifact_prompt_frown)
       ArtefactPrompt.RELAX -> ctx.getString(R.string.artifact_prompt_relax)

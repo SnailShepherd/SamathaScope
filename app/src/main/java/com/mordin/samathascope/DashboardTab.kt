@@ -583,10 +583,11 @@ private fun DiagnosticsSection(ui: UiState) {
 @Composable
 private fun ReliabilityBadge(ui: UiState) {
   val confidencePercent = (ui.qualityConfidence * 100f).roundToInt().coerceIn(0, 100)
-  val level = when {
-    ui.displayedStateLabel == StateLabel.SIGNAL_CONTAMINATED || ui.qualityConfidence < 0.40f -> ReliabilityLevel.LOW
-    ui.qualityConfidence < 0.70f -> ReliabilityLevel.MEDIUM
-    else -> ReliabilityLevel.HIGH
+  // The same level as the signal dot shown on every tab.
+  val level = when (signalLevel(ui)) {
+    SignalLevel.LOW, SignalLevel.NONE -> ReliabilityLevel.LOW
+    SignalLevel.MEDIUM -> ReliabilityLevel.MEDIUM
+    SignalLevel.HIGH -> ReliabilityLevel.HIGH
   }
   val title = when (level) {
     ReliabilityLevel.HIGH -> stringResource(R.string.reliability_state_high)
@@ -594,7 +595,8 @@ private fun ReliabilityBadge(ui: UiState) {
     ReliabilityLevel.LOW -> stringResource(R.string.reliability_state_low)
   }
   val message = when {
-    ui.displayedStateLabel == StateLabel.SIGNAL_CONTAMINATED -> stringResource(R.string.reliability_message_contaminated)
+    signalLevel(ui) == SignalLevel.NONE -> stringResource(R.string.reliability_message_none)
+    ui.recentContaminatedShare >= 0.5f -> stringResource(R.string.reliability_message_contaminated)
     level == ReliabilityLevel.LOW -> stringResource(R.string.reliability_message_low)
     level == ReliabilityLevel.MEDIUM -> stringResource(R.string.reliability_message_medium)
     else -> stringResource(R.string.reliability_message_high)

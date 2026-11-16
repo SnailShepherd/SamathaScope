@@ -80,6 +80,7 @@ enum class ArtefactPrompt {
   LOOK_LEFT_RIGHT,
   LOOK_UP_DOWN,
   BLINK,
+  EYE_SQUEEZE,
   JAW_CLENCH,
   FROWN,
   RELAX,
@@ -204,6 +205,8 @@ data class UiState(
 
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
+  /** Share of the last few windows (see RECENT_WINDOWS) that were contaminated, during a session. */
+  val recentContaminatedShare: Float = 0f,
   /** Settings preview of the feedback sound: playing, and the value it plays at (0 restless, 1 settled). */
   val soundPreviewPlaying: Boolean = false,
   val soundPreviewValue: Float = 0.3f,

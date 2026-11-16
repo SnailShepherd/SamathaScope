@@ -42,7 +42,8 @@ Current version: `0.90` (`versionCode 11`)
   - If the half matching the session already has at least 20 analysis windows, the baseline is built from them.
   - Otherwise scores stay neutral and the dashboard says so. A baseline builds automatically once about 20 seconds of clean signal arrive.
   - The same applies if the timer runs out with too little data in that half (for example after a stream stall): calibration still ends on time.
-- **Optional artefact calibration:** a short guided capture of eye movements, jaw clench and frown. It personalises the blink and muscle (EMG) thresholds and doesn't touch the clean baseline.
+- **Optional artefact calibration:** a short guided capture (eye movements, blinks, eye squeeze, jaw clench, frown). The blink task teaches the app how large your blinks are; the squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you. It doesn't touch the clean baseline.
+- **Blinks are cut out** of every window before its spectrum is computed, so ordinary blinking doesn't spoil the signal; only a window that is mostly blinks is set aside.
 
 ### Practice tab
 Visual scenes for eyes-open practice. Sessions started here use the eyes-open baseline, and the screen stays on while one runs. Each scene receives your feedback metric rescaled to your own recent range, so "typical for you today" sits in the middle. While the signal is contaminated the scene keeps the last clean value and a veil of mist drifts over it; nothing is punished for a blink.

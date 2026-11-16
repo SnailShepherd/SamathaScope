@@ -80,7 +80,8 @@ Derived features:
 - theta and alpha peak frequencies
 - spectral entropy over `4-30 Hz`, normalised to `0-1`
 - `EMG = ln((P_20_40 + eps)/(P_4_13 + eps))`, and `hfRatio = P_hf / (P_4_13 + P_hf)`
-- blink/transient rate: peaks above `median + 6 × 1.4826 × MAD` of the absolute signal, with a `250 ms` refractory period
+- blinks and other large transients: peaks above `median + 6 × 1.4826 × MAD` of the absolute signal, `250 ms` apart. With the person's blink height known from the artefact calibration, the threshold is `45 %` of it (never below `median + 4 × 1.4826 × MAD`), so smaller bumps aren't taken for blinks.
+- **blink cutting:** each blink is masked from `0.2 s` before its peak to `0.25 s` after, with `40 ms` cosine edges, and every spectral feature above is computed from the rest: the Welch taper is multiplied by the mask, each segment's mean is the masked mean, and its power is normalised by its own effective taper (segments keeping under `30 %` are skipped). `blinkFraction` is the share of the window cut. On replayed recordings, blinks had supplied about 90 % of theta and 70-80 % of alpha power in windows that contained them; with the cut, the share of contaminated windows fell from 10-68 % to 0-31 %.
 - clip fraction: share of samples at or beyond `±1900`
 - line-noise ratio: stronger of the `50 Hz` and `60 Hz` lines over `1-70 Hz` raw power
 - signal gap (ms): the larger of (a) lost samples in the window and (b) how far the window's arrival-time span exceeds what its samples explain, minus `300 ms` of Bluetooth jitter tolerance. Late but complete delivery is not a gap.
@@ -113,7 +114,7 @@ Rules:
 
 ### 2. Optional artefact calibration
 
-After the clean baseline, the app offers a `36 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking firmly about once a second, jaw clench, frown, and relaxing. The calibration chime (the same single tone that marks the clean baseline's switch and end) announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink normalisation is `max(1.0, 0.6 * blink-task peak)` (eye movements stand in if the blink task gave no sample); the EMG normalisation is `max(0.35, 0.6 * max(jaw peak, frown peak))`. These windows never enter the clean baseline.
+After the clean baseline, the app offers a `42 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking about once a second, squeezing the eyes shut, jaw clench, frown, and relaxing. The calibration chime (the same single tone that marks the clean baseline's switch and end) announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink task sets the person's blink height (the median height of the blinks detected in its windows), which the blink detector then uses (above). The muscle limit is `max(0.45, 0.6 * max(jaw, frown, eye-squeeze peak hfRatio))`; it is both the contamination gate and the top of the EMG component's scale. These windows never enter the clean baseline.
 
 ## Stage 1: quality gate (`ScoreModel.kt`)
 
@@ -122,8 +123,8 @@ Component scores:
 ```text
 contact   = clamp01(poorSignal / 50)
 lineNoise = clamp01(lineNoiseRatio * 5)
-emg       = clamp01((hfRatio - 0.10) / personalizedEmgSpan)
-blink     = clamp01(blinkRateHz / personalizedBlinkUpper)
+emg       = clamp01((hfRatio - 0.20) / personalizedEmgSpan)
+blink     = clamp01(blinkFraction / 0.5)
 clip      = clamp01(clipFraction / 0.01)
 stall     = clamp01(signalGapMs / 500)
 ```
@@ -131,9 +132,8 @@ stall     = clamp01(signalGapMs / 500)
 Personalised bounds:
 
 ```text
-personalizedBlinkUpper = max(1.0, artefactProfile.blinkNormalizationHz)
-personalizedEmgUpper   = max(0.35, artefactProfile.emgNormalizationHfRatio)
-personalizedEmgSpan    = max(0.15, personalizedEmgUpper - 0.10)
+personalizedEmgUpper   = max(0.45, artefactProfile.emgNormalizationHfRatio)   (the muscle limit)
+personalizedEmgSpan    = max(0.15, personalizedEmgUpper - 0.20)
 ```
 
 Total:
@@ -148,11 +148,11 @@ A window is contaminated if any of these holds:
 - `poorSignal > 25`
 - `clipFraction >= 0.01`
 - `signalGapMs >= 150`
-- `blinkRateHz >= 0.75`
-- `hfRatio >= 0.35`
+- `blinkFraction >= 0.5` (half the window cut out around blinks)
+- `hfRatio >= personalizedEmgUpper` (default `0.45`: with blinks cut, `hfRatio` sits near `0.3` at rest)
 - `ArtefactScore > 0.45`
 
-A contaminated window is labelled `SIGNAL_CONTAMINATED` and the reward path is suppressed. Only windows that pass stricter thresholds (e.g. `signalGapMs < 100`, `blinkRateHz < 0.30`) count as clean for calibration and adaptation.
+A contaminated window is labelled `SIGNAL_CONTAMINATED` and the reward path is suppressed. Only windows that pass stricter thresholds (e.g. `signalGapMs < 100`, `blinkFraction < 0.3`, `hfRatio < 0.7 × personalizedEmgUpper`) count as clean for calibration and adaptation. When fewer than `20` clean windows exist (for example after a skipped calibration), the least contaminated of the last `2 min` of usable windows fill in, so a baseline forms within about `20-30 s` of usable signal.
 
 ## Stage 2: drowsiness-first classification
 
