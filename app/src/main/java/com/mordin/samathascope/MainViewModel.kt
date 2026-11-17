@@ -102,6 +102,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val feedbackAudio = FeedbackAudio(ctx) { onAudioFocusLost() }
   /** Whether the app is on screen (started); drives automatic eyes mode. */
   private var appVisible = true
+  /** When the current headset link came up (0 = not connected), and quiet reconnects left for it. */
+  private var connectedAtMs = 0L
+  private var earlyDropRetriesLeft = 0
+  private var reconnectJob: Job? = null
   /** Contamination of the last [RECENT_WINDOWS] scored windows, for the signal level. */
   private val recentContamination = ArrayDeque<Boolean>(RECENT_WINDOWS)
   private var autoEyesJob: Job? = null
@@ -353,7 +357,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     _ui.update { it.copy(selectedTab = tab) }
   }
 
+  /** The user's connect: allows a couple of quiet reconnects if the fresh link drops early. */
   fun connect() {
+    earlyDropRetriesLeft = EARLY_DROP_RETRIES
+    connectAttempt()
+  }
+
+  private fun connectAttempt() {
     if (_ui.value.connected || _ui.value.headsetConnecting || _ui.value.debugRawLoopEnabled) return
     val mac = _ui.value.selectedDeviceMac ?: return
     val adapter = btAdapter
@@ -399,6 +409,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       onConnected = {
         synchronized(lock) {
           if (client !== newClient) return@synchronized
+          connectedAtMs = nowMs()
           _ui.update {
             it.copy(
               headsetConnecting = false,
@@ -413,6 +424,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         synchronized(lock) {
           if (client !== newClient) return@synchronized
           if (error != null) Log.w(TAG, "Headset connection ended", error)
+          // A headset just switched on (or re-attaching after a stale link) is idle at first; the phone
+          // then puts the link into power-saving mode, which the MindWave doesn't survive, and the link
+          // drops within seconds. Reconnecting then works, so do it quietly instead of failing.
+          val earlyDrop = connectedAtMs > 0L && nowMs() - connectedAtMs < EARLY_DROP_WINDOW_MS
+          if (earlyDrop && earlyDropRetriesLeft > 0 && !_ui.value.sessionRunning) {
+            earlyDropRetriesLeft--
+            Log.i(TAG, "Fresh headset link dropped early; reconnecting ($earlyDropRetriesLeft retries left)")
+            client = null
+            connectedAtMs = 0L
+            resetStreamTracking()
+            _ui.update {
+              it.copy(
+                headsetConnecting = false,
+                connected = false,
+                eegStreamStatus = EegStreamStatus.DISCONNECTED,
+                eegStreamReady = false,
+              )
+            }
+            reconnectJob = viewModelScope.launch {
+              delay(EARLY_DROP_RECONNECT_DELAY_MS)
+              _ui.update { it.copy(headsetConnecting = false) }
+              connectAttempt()
+            }
+            _ui.update { it.copy(headsetConnecting = true, connectionError = null) }
+            return@synchronized
+          }
+          connectedAtMs = 0L
           val message = ctx.getString(
             if (_ui.value.connected) R.string.bt_error_connection_lost else R.string.bt_error_connect_failed
           )
@@ -443,6 +481,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun disconnect() = synchronized(lock) {
+    reconnectJob?.cancel()
+    reconnectJob = null
+    earlyDropRetriesLeft = 0
+    connectedAtMs = 0L
     cancelDebugRawLoopCaptureLocked()
     stopSessionLocked()
     client?.close()
@@ -1625,3 +1667,8 @@ private enum class RawSignalSource {
 
 /** How long a change of app visibility must last before automatic eyes mode follows it. */
 private const val AUTO_EYES_DELAY_MS = 5_000L
+
+/** A fresh headset link that drops within this long is reconnected quietly (see connect). */
+private const val EARLY_DROP_WINDOW_MS = 20_000L
+private const val EARLY_DROP_RETRIES = 2
+private const val EARLY_DROP_RECONNECT_DELAY_MS = 1_000L
