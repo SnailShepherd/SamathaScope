@@ -41,8 +41,8 @@ data class ArtefactCalibrationProfile(
   /** Peak muscle ratio while squeezing the eyes shut. */
   val eyeSqueezeHfPeakRatio: Float = 0f,
   /**
-   * Typical height of this person's deliberate blinks (raw units); 0 if unknown. The blink detector
-   * then ignores bumps under 45% of it. ([blinkNormalizationHz] is kept for the recording only.)
+   * Typical height of this person's deliberate blinks (raw units); 0 if unknown. It can lower the blink
+   * detector's threshold in very blinky windows. ([blinkNormalizationHz] is kept for the recording only.)
    */
   val blinkAmplitude: Float = 0f,
 )

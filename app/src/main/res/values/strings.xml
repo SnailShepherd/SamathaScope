@@ -153,7 +153,7 @@
   <string name="learn_calibration_title">How calibration works</string>
   <string name="learn_calibration_body">The clean baseline calibration lasts 60 seconds. For the first 30 seconds you sit still with your eyes open; for the second 30 seconds you relax your face and close your eyes. Each half sets its own personal median and MAD baselines, and a session is scored against the half that matches its eyes setting (closed or open). During the session the baseline adapts slowly, over a 30-minute window blended with the calibration, so it follows electrode drift without erasing a sustained good state.</string>
   <string name="learn_artifact_calibration_title">Optional artefact calibration</string>
-  <string name="learn_artifact_calibration_body">After the clean baseline, you can run a short artefact capture of about 42 seconds: seven 6-second tasks (look left and right, look up and down, blink, squeeze the eyes shut, clench the jaw, frown, relax), each announced by a soft chime so your eyes can stay on the task. The blink task teaches the app how large your blinks are, so it cuts out real blinks and leaves smaller bumps alone. The squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you. None of this touches the clean meditation baseline.</string>
+  <string name="learn_artifact_calibration_body">After the clean baseline, you can run a short artefact capture of about 42 seconds: seven 6-second tasks (look left and right, look up and down, blink, squeeze the eyes shut, clench the jaw, frown, relax), each announced by a soft chime so your eyes can stay on the task. The blink task measures how large your blinks are, which helps the app find blinks in very blinky stretches. The squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you. None of this touches the clean meditation baseline.</string>
   <string name="learn_score_title">Frontal-state feedback proxy</string>
   <string name="learn_score_body">The live reward is a personalised frontal-state classifier built from 5-second raw EEG windows, updated every second. Dashboard audio uses the source chosen in the Session card.</string>
   <string name="learn_metric_difference_title">Settled is not drowsy</string>
@@ -315,7 +315,7 @@
   <string name="practice_scene_fern_long">Fern</string>
   <string name="practice_scene_tower_long">Tower</string>
   <string name="practice_calibrating_hint">Calibrating your baseline. Follow the prompt on the scene.</string>
-  <string name="practice_artefact_offer">Optional: a 42-second artefact capture learns the size of your blinks and how much muscle tension your forehead shows. A soft chime announces each task.</string>
+  <string name="practice_artefact_offer">Optional: a 42-second artefact capture measures your blinks and how much muscle tension your forehead shows. A soft chime announces each task.</string>
   <string name="practice_artefact_running">Artefact calibration: %1$s (%2$d s)</string>
   <string name="practice_blossom_speed">Fern: how fast blossom builds</string>
   <string name="practice_blossom_slow">Slow</string>
