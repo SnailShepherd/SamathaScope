@@ -63,6 +63,7 @@ internal fun DashboardTab(
   onDebugRawLoopEnabledChange: (Boolean) -> Unit,
   onStartSession: () -> Unit,
   onSessionModeChange: (SessionMode) -> Unit,
+  onAutoEyesModeChange: (Boolean) -> Unit,
   onSkipCalibration: () -> Unit,
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
@@ -105,6 +106,7 @@ internal fun DashboardTab(
             ui = ui,
             onStartSession = onStartSession,
             onSessionModeChange = onSessionModeChange,
+            onAutoEyesModeChange = onAutoEyesModeChange,
             onSkipCalibration = onSkipCalibration,
             onTogglePause = onTogglePause,
             onStopSession = onStopSession,
@@ -144,6 +146,7 @@ internal fun DashboardTab(
           ui = ui,
           onStartSession = onStartSession,
           onSessionModeChange = onSessionModeChange,
+            onAutoEyesModeChange = onAutoEyesModeChange,
           onSkipCalibration = onSkipCalibration,
           onTogglePause = onTogglePause,
           onStopSession = onStopSession,
@@ -318,6 +321,7 @@ private fun SessionSection(
   ui: UiState,
   onStartSession: () -> Unit,
   onSessionModeChange: (SessionMode) -> Unit,
+  onAutoEyesModeChange: (Boolean) -> Unit,
   onSkipCalibration: () -> Unit,
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
@@ -345,6 +349,12 @@ private fun SessionSection(
         )
       }
     }
+    LabeledCheckbox(
+      checked = ui.autoEyesMode,
+      label = stringResource(R.string.auto_eyes_mode),
+      onCheckedChange = onAutoEyesModeChange,
+      modifier = Modifier.testTag("dashboard_auto_eyes_mode"),
+    )
     Text(stringResource(R.string.session_mode_helper), style = MaterialTheme.typography.bodySmall)
     Spacer(Modifier.height(4.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

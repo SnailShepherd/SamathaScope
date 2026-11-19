@@ -21,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +65,8 @@ internal fun PracticeTab(
   onSceneEvents: (PracticeSceneKind, List<SceneEvent>) -> Unit,
 ) {
   val generationValue by generation.collectAsStateWithLifecycle()
+  // Bumped by Reset: the current scene starts afresh while the session runs on.
+  var resetCount by remember { mutableIntStateOf(0) }
   val kind = ui.practiceScene
 
   // The screen must not time out while the user watches a scene during a session.
@@ -92,7 +96,7 @@ internal fun PracticeTab(
     }
 
     if (kind.isScene) {
-      val scene = remember(kind, generationValue) { scenes.get(kind, generationValue) }
+      val scene = remember(kind, generationValue, resetCount) { scenes.get(kind, generationValue) }
       LaunchedEffect(scene, ui.blossomSpeed) {
         scene.applyTuning(PracticeTuning(blossomSpeed = ui.blossomSpeed))
       }
@@ -160,6 +164,19 @@ internal fun PracticeTab(
         filled = false,
         onClick = onStopSession,
         modifier = Modifier.weight(1f),
+      )
+      CompactActionButton(
+        label = stringResource(R.string.practice_reset_scene),
+        enabled = kind.isScene,
+        filled = false,
+        onClick = {
+          scenes.reset(kind)
+          resetCount++
+          if (ui.sessionRunning) onSceneEvents(kind, listOf(SceneEvent("scene_reset")))
+        },
+        modifier = Modifier
+          .weight(1f)
+          .testTag("practice_reset_scene"),
       )
     }
   }

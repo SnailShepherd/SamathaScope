@@ -36,7 +36,6 @@ internal fun SettingsTab(
   onAudioEnabledChange: (Boolean) -> Unit,
   onSoundscapeChange: (SoundscapeSettings) -> Unit,
   onBlossomSpeedChange: (BlossomSpeed) -> Unit,
-  onAutoEyesModeChange: (Boolean) -> Unit,
   onSetFeedbackMetric: (PlotType) -> Unit,
   onGMaxDbChange: (Int) -> Unit,
   onToggleSoundPreview: () -> Unit,
@@ -99,12 +98,6 @@ internal fun SettingsTab(
         onSelect = onSetFeedbackMetric,
       )
       Helper(R.string.feedback_source_helper)
-      LabeledCheckbox(
-        checked = ui.autoEyesMode,
-        label = stringResource(R.string.auto_eyes_mode),
-        onCheckedChange = onAutoEyesModeChange,
-      )
-      Helper(R.string.auto_eyes_mode_helper)
     }
 
     Panel {

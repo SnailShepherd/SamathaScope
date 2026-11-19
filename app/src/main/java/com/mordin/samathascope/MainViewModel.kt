@@ -294,6 +294,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   /** Called by the activity when the app comes on screen or leaves it (including the screen going off). */
   fun onAppVisibilityChanged(visible: Boolean) = synchronized(lock) {
     appVisible = visible
+    // The preview has no session service behind it: off screen, Android treats the app as a cached
+    // background app, confines it to the little cores and starves its audio (it breaks up badly,
+    // worst while a screen recorder competes). So the preview only plays while the app is visible.
+    if (!visible) stopSoundPreview()
     scheduleAutoEyesMode()
   }
 

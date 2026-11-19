@@ -90,13 +90,15 @@ internal fun CompactActionButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  // Tight padding and a label that shrinks to fit, so four buttons in a row stay readable.
+  val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
   if (filled) {
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.height(40.dp)) {
-      Text(label)
+    Button(onClick = onClick, enabled = enabled, contentPadding = padding, modifier = modifier.height(40.dp)) {
+      FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   } else {
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.height(40.dp)) {
-      Text(label)
+    OutlinedButton(onClick = onClick, enabled = enabled, contentPadding = padding, modifier = modifier.height(40.dp)) {
+      FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   }
 }

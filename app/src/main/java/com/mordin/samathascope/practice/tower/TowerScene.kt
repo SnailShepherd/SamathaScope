@@ -66,11 +66,20 @@ internal class TowerScene(seed: Long) : PracticeScene {
       drawStone(stone.shape, pose, fade.toFloat(), scale, ::sx, ::sy)
     }
 
-    // The crane's rope and the stone it holds.
-    val held = Pose(game.craneX, game.craneY, 0.0)
-    val ropeBottom = sy(TowerGame.topOf(game.nextShape, held))
-    drawLine(ROPE, Offset(sx(game.craneX), 0f), Offset(sx(game.craneX), ropeBottom), strokeWidth = 2f)
-    drawStone(game.nextShape, held, 0.95f, scale, ::sx, ::sy)
+    // The crane's rope: its top end fixed above the plinth, the stone swinging from its bottom end.
+    val pivot = game.pivot
+    val held = game.held
+    val end = game.ropeEnd()
+    if (held != null && end != null) {
+      val pose = interpolate(held.previous, held.current, alpha)
+      drawLine(ROPE, Offset(sx(pivot.x), sy(pivot.y)), Offset(sx(end.x), sy(end.y)), strokeWidth = 2f)
+      drawStone(held.shape, pose, 1f, scale, ::sx, ::sy)
+    } else {
+      // Between a release and the next hook: the empty rope hangs straight down.
+      drawLine(ROPE, Offset(sx(pivot.x), sy(pivot.y)), Offset(sx(pivot.x), sy(pivot.y - EMPTY_ROPE)), strokeWidth = 2f)
+    }
+    // The crane's jib, from the top of the view down to the rope's fixed end.
+    drawLine(ROPE, Offset(sx(pivot.x), 0f), Offset(sx(pivot.x), sy(pivot.y)), strokeWidth = 4f)
   }
 
   private fun DrawScope.drawSky(calm: Float, cameraBottom: Float) {
@@ -135,6 +144,7 @@ internal class TowerScene(seed: Long) : PracticeScene {
     val PLINTH = Color(0xFF6E655B)
     val BEST_LINE = Color(0x66FFD27A)
     val ROPE = Color(0xCC2B2B2B)
+    const val EMPTY_ROPE = 0.8
     val STONE_DARK = Color(0xFF6F6B64)
     val STONE_LIGHT = Color(0xFFADA595)
     val STONE_EDGE = Color(0xFF3F3C37)

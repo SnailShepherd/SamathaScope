@@ -96,7 +96,7 @@
   <string name="session_mode_label">Eyes during the session</string>
   <string name="session_mode_eyes_closed">Eyes closed</string>
   <string name="session_mode_eyes_open">Eyes open</string>
-  <string name="session_mode_helper">Calibration records both. You can switch during a session too: the score then uses the matching half. With automatic eyes mode (Settings), the session switches by itself when the screen goes off or comes back.</string>
+  <string name="session_mode_helper">Calibration records both, and you can switch during a session: the score then uses the matching half. Automatically: eyes open while the app is on screen, eyes closed when the screen is off or another app is in front, once the change has lasted 5 seconds.</string>
   <string name="section_feedback_source">Session feedback source</string>
 
   <string name="settings_audio_title">Audio</string>
@@ -423,8 +423,7 @@
   <string name="bed_curve_early">Early</string>
   <string name="bed_curve_helper">Early: it starts fading as soon as you begin to settle. Late: it stays until you are clearly settled, then fades quickly.</string>
   <string name="settings_session_title">Session</string>
-  <string name="auto_eyes_mode">Switch eyes open or closed automatically</string>
-  <string name="auto_eyes_mode_helper">During a session: eyes open while the app is on screen, eyes closed when the screen is off or another app is in front. A change counts after 5 seconds, so a glance does not switch it. You can also switch by hand on the Dashboard.</string>
+  <string name="auto_eyes_mode">Switch automatically</string>
   <string name="feedback_source_helper">The metric that drives the sound and the Practice scenes.</string>
   <string name="drop_kind_title">Sound</string>
   <string name="drop_kind_water">Water</string>
@@ -443,4 +442,5 @@
   <string name="plot_window_whole">Whole</string>
   <string name="plot_back_to_live">Back to live</string>
   <string name="reliability_message_none">No live signal from the headset.</string>
+  <string name="practice_reset_scene">Reset</string>
 </resources>

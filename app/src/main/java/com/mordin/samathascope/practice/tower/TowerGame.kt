@@ -6,6 +6,7 @@ import com.mordin.samathascope.practice.SignalQuality
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.sqrt
 import kotlin.math.sin
 
 /**
@@ -48,14 +49,13 @@ internal class TowerGame(
   private var calm = 0.5
   private var lastDropSec = FIRST_DROP_AT_SEC - dropIntervalSec
 
-  // Crane.
-  private var cranePhase = 0.0
-  private var craneCentre = 0.0
-  var craneX = 0.0
+  // The crane: a rope whose top end is fixed above the plinth centre (raised only as the tower grows).
+  var pivotY = PLINTH_TOP + PIVOT_ABOVE_TOP
     private set
-  private var craneVelocityX = 0.0
-  var craneY = PLINTH_TOP + 1.2
+  /** The stone hanging from the rope, or null between a release and the next hook. */
+  var held: Stone? = null
     private set
+  private var hookedAtSec = 0.0
   var nextShape: StoneShape = StoneFactory.create(stoneSeed(0), regularity = 0.5)
     private set
 
@@ -77,13 +77,19 @@ internal class TowerGame(
   init {
     physics.addStaticBox(centerX = 0.0, centerY = -0.5, width = GROUND_WIDTH, height = 1.0, friction = StoneMaterial.GROUND_FRICTION)
     physics.addStaticBox(centerX = 0.0, centerY = PLINTH_TOP / 2, width = PLINTH_WIDTH, height = PLINTH_TOP, friction = StoneMaterial.FRICTION)
+    // The first stone already hangs from the rope before the session starts, still.
+    hook(NeuroInput.IDLE)
   }
 
   /** The eased calm (0..1) the game is responding to; the scene tints the sky with it. */
   val calmLevel: Double get() = calm
 
-  /** Current crane sway amplitude (metres) for the eased calm. */
-  val craneAmplitude: Double get() = MIN_SWAY + (MAX_SWAY - MIN_SWAY) * (1.0 - calm)
+  /** How hard a stone swings when it is hooked (metres of swing) for the eased calm. */
+  val swingAmplitude: Double get() = MIN_SWING + (MAX_SWING - MIN_SWING) * (1.0 - calm)
+
+  /** Where the rope's fixed top end is, and its bottom end on the hanging stone (null when empty). */
+  val pivot: Vec get() = Vec(PIVOT_X, pivotY)
+  fun ropeEnd(): Vec? = held?.let { physics.ropeEnd(it.id) }
 
   fun step(dt: Double, input: NeuroInput) {
     time += dt
@@ -91,11 +97,13 @@ internal class TowerGame(
       calm += (input.value - calm) * (1.0 - exp(-dt / CALM_EASE_SEC))
     }
 
-    updateCrane(dt)
+    updateCrane(dt, input)
 
     for (s in stones) s.previous = s.current
+    held?.let { it.previous = it.current }
     physics.step(dt)
     for (s in stones) physics.pose(s.id)?.let { s.current = it }
+    held?.let { h -> physics.pose(h.id)?.let { h.current = it } }
 
     updateActiveStone(dt)
     updateLostStones()
@@ -107,21 +115,50 @@ internal class TowerGame(
     cameraBottom += (cameraTarget - cameraBottom) * (1.0 - exp(-dt / CAMERA_EASE_SEC))
   }
 
-  private fun updateCrane(dt: Double) {
-    val frequency = MIN_SWAY_HZ + (MAX_SWAY_HZ - MIN_SWAY_HZ) * (1.0 - calm)
-    cranePhase = (cranePhase + 2 * PI * frequency * dt) % (2 * PI)
-    craneCentre += (topX - craneCentre) * (1.0 - exp(-dt / CRANE_FOLLOW_SEC))
-    val previousX = craneX
-    craneX = craneCentre + craneAmplitude * sin(cranePhase)
-    craneVelocityX = if (dt > 0) (craneX - previousX) / dt else 0.0
-    // The crane lifts the next stone high, then lowers it to just above the top before release, as
-    // a careful stacker would: a stone dropped from a metre would hit at 4.4 m/s and tumble off.
-    val progress = ((time - lastDropSec) / dropIntervalSec).coerceIn(0.0, 1.0)
-    val lowering = smoothstep(0.15, 0.85, progress)
+  /**
+   * The crane hooks the next stone as soon as the last one has settled, then pays out rope so the
+   * stone comes down to just above the top by release time: a stone dropped from a metre would hit at
+   * 4.4 m/s and tumble off. The rope's top stays put; the stone swings as a real pendulum.
+   */
+  private fun updateCrane(dt: Double, input: NeuroInput) {
+    val targetPivot = PLINTH_TOP + height + PIVOT_ABOVE_TOP
+    pivotY += (targetPivot - pivotY) * (1.0 - exp(-dt / PIVOT_RAISE_SEC))
+    if (held == null && active == null) hook(input)
+    val stone = held ?: return
+    physics.movePivot(stone.id, pivot)
+    val releaseAt = lastDropSec + dropIntervalSec
+    val progress = ((time - hookedAtSec) / (releaseAt - hookedAtSec).coerceAtLeast(0.5)).coerceIn(0.0, 1.0)
+    val lowering = smoothstep(0.1, 0.85, progress)
     val clearance = LIFT_CLEARANCE + (RELEASE_CLEARANCE - LIFT_CLEARANCE) * lowering
-    val stoneBottom = -nextShape.vertices.minOf { it.y }
-    val targetY = PLINTH_TOP + height + clearance + stoneBottom
-    craneY += (targetY - craneY) * (1.0 - exp(-dt / CRANE_LOWER_SEC))
+    val stoneHeight = stone.shape.height
+    val length = pivotY - (PLINTH_TOP + height + clearance + stoneHeight)
+    physics.setRopeLength(stone.id, length.coerceAtLeast(MIN_ROPE))
+  }
+
+  /**
+   * Hooks the next stone under the rope's top. Its only signal-driven property is the push it starts
+   * with (a steadier hand hooks it more gently): after that it is plain physics.
+   */
+  private fun hook(input: NeuroInput) {
+    val shape = nextShape
+    val attach = Vec(0.0, shape.vertices.maxOf { it.y })
+    val length = pivotY - (PLINTH_TOP + height + LIFT_CLEARANCE + shape.height)
+    val ropeLength = length.coerceAtLeast(MIN_ROPE)
+    val x = PIVOT_X
+    val y = pivotY - ropeLength - attach.y
+    // Hooked at the bottom of its swing with the speed that makes a swing of [swingAmplitude].
+    val omega = sqrt(StoneMaterial.GRAVITY / (ropeLength + attach.y))
+    val direction = if (stoneCounter % 2 == 0) 1.0 else -1.0
+    val id = physics.spawn(shape, x = x, y = y, angle = 0.0, velocityX = direction * swingAmplitude * omega, velocityY = 0.0)
+    physics.hang(id, pivot, attach)
+    held = Stone(id, shape, time).apply {
+      current = Pose(x, y, 0.0)
+      previous = current
+    }
+    hookedAtSec = time
+    stoneCounter++
+    val regularity = (0.3 + 0.55 * input.value + 0.3 * input.trend).coerceIn(0.0, 1.0)
+    nextShape = StoneFactory.create(stoneSeed(stoneCounter), regularity)
   }
 
   private fun updateActiveStone(dt: Double) {
@@ -203,21 +240,19 @@ internal class TowerGame(
   private fun maybeDrop(input: NeuroInput) {
     if (active != null || input.quality == SignalQuality.LOST) return
     if (time - lastDropSec < dropIntervalSec) return
-    val shape = nextShape
-    val id = physics.spawn(shape, x = craneX, y = craneY, angle = 0.0, velocityX = craneVelocityX, velocityY = 0.0)
-    val stone = Stone(id, shape, time).apply {
-      current = Pose(craneX, craneY, 0.0)
-      previous = current
+    val stone = held ?: return
+    physics.release(stone.id)
+    held = null
+    val released = Stone(stone.id, stone.shape, time).apply {
+      current = stone.current
+      previous = stone.previous
     }
-    stones += stone
-    active = stone
+    stones += released
+    active = released
     stillSec = 0.0
     lastDropSec = time
     droppedCount++
     events += SceneEvent("stone_dropped", calm.toFloat())
-    stoneCounter++
-    val regularity = (0.3 + 0.55 * input.value + 0.3 * input.trend).coerceIn(0.0, 1.0)
-    nextShape = StoneFactory.create(stoneSeed(stoneCounter), regularity)
   }
 
   /** Stones to draw, oldest first. */
@@ -239,18 +274,21 @@ internal class TowerGame(
     const val NOT_YET = -1.0
     const val FIRST_DROP_AT_SEC = 3.0
     const val GROUND_WIDTH = 60.0
-    const val PLINTH_WIDTH = 1.4
+    /** Narrow enough that an off-centre stone falls off instead of starting an unbuildable pile. */
+    const val PLINTH_WIDTH = 1.0
     const val PLINTH_TOP = 0.45
     const val LIFT_CLEARANCE = 1.0
     /** Gap between the stone's underside and the tower top at release: a 0.12 m fall, ~1.5 m/s impact. */
     const val RELEASE_CLEARANCE = 0.12
-    const val CRANE_LOWER_SEC = 0.5
-    const val MIN_SWAY = 0.06
-    const val MAX_SWAY = 0.75
-    const val MIN_SWAY_HZ = 0.07
-    const val MAX_SWAY_HZ = 0.22
+    /** The rope's fixed top: above the plinth centre, this far above the tower top. */
+    const val PIVOT_X = 0.0
+    const val PIVOT_ABOVE_TOP = 2.6
+    const val PIVOT_RAISE_SEC = 4.0
+    const val MIN_ROPE = 0.3
+    /** Swing a stone starts with: a steady hand to a shaky one. */
+    const val MIN_SWING = 0.02
+    const val MAX_SWING = 0.45
     const val CALM_EASE_SEC = 3.0
-    const val CRANE_FOLLOW_SEC = 3.0
     const val SETTLE_SPEED = 0.03
     const val SETTLE_ANGULAR_SPEED = 0.05
     const val SETTLE_STILL_SEC = 1.0

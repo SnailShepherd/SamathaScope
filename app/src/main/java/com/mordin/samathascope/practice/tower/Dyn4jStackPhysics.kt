@@ -2,6 +2,7 @@ package com.mordin.samathascope.practice.tower
 
 import org.dyn4j.dynamics.Body
 import org.dyn4j.dynamics.ContinuousDetectionMode
+import org.dyn4j.dynamics.joint.DistanceJoint
 import org.dyn4j.geometry.Geometry
 import org.dyn4j.geometry.MassType
 import org.dyn4j.geometry.Polygon
@@ -34,6 +35,10 @@ internal class Dyn4jStackPhysics(
   }
   private val bodies = HashMap<Int, Body>()
   private val frozen = HashSet<Int>()
+
+  /** A hanging stone's rope: the fixed top (a sensor body that touches nothing) and the joint. */
+  private class Rope(val top: Body, val joint: DistanceJoint<Body>, val attach: Vector2)
+  private val ropes = HashMap<Int, Rope>()
   private var nextId = 1
 
   override fun addStaticBox(centerX: Double, centerY: Double, width: Double, height: Double, friction: Double) {
@@ -92,7 +97,56 @@ internal class Dyn4jStackPhysics(
     body.setMass(MassType.INFINITE)
   }
 
+  override fun hang(id: Int, pivot: Vec, attach: Vec) {
+    val stone = bodies[id] ?: return
+    release(id)
+    val top = Body()
+    top.addFixture(Geometry.createCircle(0.01)).apply { isSensor = true }
+    top.setMass(MassType.INFINITE)
+    top.translate(pivot.x, pivot.y)
+    world.addBody(top)
+    val local = Vector2(attach.x, attach.y)
+    val attachWorld = stone.getWorldPoint(local)
+    // A taut rope: a fixed-length link, free to swing about both ends.
+    val joint = DistanceJoint(top, stone, Vector2(pivot.x, pivot.y), attachWorld)
+    joint.setRestDistance(Vector2(pivot.x, pivot.y).distance(attachWorld))
+    joint.setSpringEnabled(false)
+    world.addJoint(joint)
+    // Swinging stones must not fall asleep; air and the rope's own friction damp the swing slowly.
+    stone.setAtRestDetectionEnabled(false)
+    stone.setLinearDamping(HANGING_DAMPING)
+    ropes[id] = Rope(top, joint, local)
+  }
+
+  override fun setRopeLength(id: Int, length: Double) {
+    ropes[id]?.joint?.setRestDistance(length)
+  }
+
+  override fun movePivot(id: Int, pivot: Vec) {
+    val rope = ropes[id] ?: return
+    val t = rope.top.transform
+    rope.top.translate(pivot.x - t.translationX, pivot.y - t.translationY)
+  }
+
+  override fun release(id: Int) {
+    val rope = ropes.remove(id) ?: return
+    world.removeJoint(rope.joint)
+    world.removeBody(rope.top)
+    bodies[id]?.apply {
+      setAtRestDetectionEnabled(true)
+      setLinearDamping(0.0)
+      setAtRest(false)
+    }
+  }
+
+  override fun ropeEnd(id: Int): Vec? {
+    val rope = ropes[id] ?: return null
+    val p = bodies[id]?.getWorldPoint(rope.attach) ?: return null
+    return Vec(p.x, p.y)
+  }
+
   override fun remove(id: Int) {
+    release(id)
     val body = bodies.remove(id) ?: return
     frozen.remove(id)
     world.removeBody(body)
@@ -107,5 +161,7 @@ internal class Dyn4jStackPhysics(
     const val VELOCITY_ITERATIONS = 20
     const val POSITION_ITERATIONS = 10
     const val ANGULAR_DAMPING = 0.02
+    /** Air drag and rope friction on a hanging stone: a swing halves in about 15 s. */
+    const val HANGING_DAMPING = 0.045
   }
 }

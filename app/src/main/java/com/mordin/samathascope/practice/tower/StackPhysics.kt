@@ -55,6 +55,25 @@ internal interface StackPhysics {
   fun dynamicBodyCount(): Int
 
   fun bodyCount(): Int
+
+  /**
+   * Hangs a stone from a taut rope: the rope's top end is fixed at [pivot] (world), its bottom end at
+   * [attach] (the stone's local coordinates). The engine then simulates rope and stone together, a
+   * real pendulum, until [release]. The rope length starts as the current distance.
+   */
+  fun hang(id: Int, pivot: Vec, attach: Vec)
+
+  /** Pays rope out or in. */
+  fun setRopeLength(id: Int, length: Double)
+
+  /** Moves the rope's fixed top end (the crane is raised as the tower grows). */
+  fun movePivot(id: Int, pivot: Vec)
+
+  /** Cuts the rope: the stone flies on with whatever motion it had. */
+  fun release(id: Int)
+
+  /** World position of the rope's bottom end on a hanging stone, or null if it isn't hanging. */
+  fun ropeEnd(id: Int): Vec?
 }
 
 /** Real-world material constants. Stones are granite slabs; the scene is at true scale and speed. */

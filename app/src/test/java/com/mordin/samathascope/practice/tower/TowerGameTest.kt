@@ -16,20 +16,31 @@ class TowerGameTest {
   private fun TowerGame.run(seconds: Double, input: NeuroInput) = repeat((seconds / dt).toInt()) { step(dt, input) }
 
   @Test
-  fun calm_narrowsTheCraneSway() {
-    fun swayRange(value: Double): Double {
+  fun calm_swingsTheHangingStoneLess() {
+    fun swingRange(value: Double): Double {
       val game = TowerGame(seed = 1L)
       game.run(15.0, signal(value)) // Let the calm estimate settle.
       var min = Double.MAX_VALUE
       var max = -Double.MAX_VALUE
-      repeat((15.0 / dt).toInt()) {
+      repeat((30.0 / dt).toInt()) {
         game.step(dt, signal(value))
-        min = minOf(min, game.craneX)
-        max = maxOf(max, game.craneX)
+        game.held?.let {
+          min = minOf(min, it.current.x)
+          max = maxOf(max, it.current.x)
+        }
       }
       return max - min
     }
-    assertThat(swayRange(1.0)).isLessThan(swayRange(0.0) / 4)
+    assertThat(swingRange(1.0)).isLessThan(swingRange(0.0) / 4)
+  }
+
+  @Test
+  fun theRopesTopEnd_staysPut_overThePlinthCentre() {
+    val game = TowerGame(seed = 8L)
+    repeat((20.0 / dt).toInt()) {
+      game.step(dt, signal(0.0))
+      assertThat(game.pivot.x).isEqualTo(TowerGame.PIVOT_X)
+    }
   }
 
   @Test
@@ -53,13 +64,17 @@ class TowerGameTest {
 
   @Test
   fun calmPlay_buildsATallerTowerThanRestlessPlay() {
-    fun play(value: Double): TowerGame = TowerGame(seed = 4L, dropIntervalSec = 4.0).also { it.run(30 * 4.0, signal(value)) }
+    // Real physics varies a lot between stone sequences, so compare over several of them.
+    fun play(value: Double): List<TowerGame> = (1L..6L).map { seed ->
+      TowerGame(seed = seed, dropIntervalSec = 6.0).also { it.run(30 * 6.0, signal(value)) }
+    }
     val calm = play(1.0)
     val restless = play(0.0)
-    assertThat(calm.droppedCount).isEqualTo(restless.droppedCount)
-    assertThat(calm.height).isGreaterThan(restless.height)
-    assertThat(calm.lostCount).isLessThan(restless.lostCount)
-    assertThat(calm.height).isGreaterThan(1.5)
+    val calmHeight = calm.map { it.bestHeight }.average()
+    val restlessHeight = restless.map { it.bestHeight }.average()
+    assertThat(calmHeight).isGreaterThan(restlessHeight * 1.8)
+    assertThat(calmHeight).isGreaterThan(1.5)
+    assertThat(calm.sumOf { it.lostCount }).isLessThan(restless.sumOf { it.lostCount })
   }
 
   @Test

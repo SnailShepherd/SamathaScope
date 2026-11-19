@@ -12,13 +12,20 @@ import com.mordin.samathascope.practice.fern.FernScene
 internal class PracticeSceneCache {
   private var generation = Int.MIN_VALUE
   private val scenes = HashMap<PracticeSceneKind, PracticeScene>()
+  private var resets = 0
 
   fun get(kind: PracticeSceneKind, generation: Int): PracticeScene {
     if (generation != this.generation) {
       scenes.clear()
       this.generation = generation
     }
-    return scenes.getOrPut(kind) { createPracticeScene(kind, seed = generation.toLong()) }
+    return scenes.getOrPut(kind) { createPracticeScene(kind, seed = generation.toLong() * 1_009L + resets) }
+  }
+
+  /** Starts [kind] afresh (a new tower, a new fern) without touching the session. */
+  fun reset(kind: PracticeSceneKind) {
+    scenes.remove(kind)
+    resets++
   }
 }
 

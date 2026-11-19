@@ -142,4 +142,54 @@ class PhysicsRealismTest {
     val round = (0 until 100).map { StoneFactory.create(it.toLong(), 0.0).let { s -> s.width / s.height } }.average()
     assertThat(flat).isGreaterThan(round + 0.5)
   }
+
+  @Test
+  fun aStoneOnARope_swingsWithThePendulumPeriod() {
+    // A small swing of a stone hung from its top on a 2 m rope: period 2 pi sqrt(L / g), with L the
+    // distance from the rope's top to the stone's centre (the stone is small next to the rope).
+    val physics = Dyn4jStackPhysics()
+    val shape = StoneFactory.create(seed = 3L, regularity = 0.8)
+    val rope = 2.0
+    val attach = Vec(0.0, shape.vertices.maxOf { it.y })
+    val pivotY = 10.0
+    val id = physics.spawn(shape, x = 0.0, y = pivotY - rope - attach.y, angle = 0.0, velocityX = 0.15, velocityY = 0.0)
+    physics.hang(id, Vec(0.0, pivotY), attach)
+    var lastX = 0.0
+    val crossings = ArrayList<Double>()
+    var t = 0.0
+    repeat((30.0 / Dyn4jStackPhysics.STEP_SEC).toInt()) {
+      physics.step(Dyn4jStackPhysics.STEP_SEC)
+      t += Dyn4jStackPhysics.STEP_SEC
+      val x = physics.pose(id)!!.x
+      if (lastX < 0 && x >= 0) crossings += t // Upward zero crossings: one per period.
+      lastX = x
+    }
+    val periods = crossings.zipWithNext { a, b -> b - a }
+    val expected = 2 * Math.PI * kotlin.math.sqrt((rope + attach.y) / StoneMaterial.GRAVITY)
+    assertThat(periods.average()).isWithin(expected * 0.05).of(expected)
+    // It stays on a rope of fixed length: the rope end is always rope-length from the top.
+    val end = physics.ropeEnd(id)!!
+    assertThat(kotlin.math.hypot(end.x, end.y - pivotY)).isWithin(0.01).of(rope)
+  }
+
+  @Test
+  fun aHangingSwing_isRegular_notChaotic() {
+    // Two hangings that start a hair apart stay together: small swings of a stone on a rope are
+    // regular. (A double pendulum is chaotic only at large swings.)
+    fun trace(push: Double): List<Double> {
+      val physics = Dyn4jStackPhysics()
+      val shape = StoneFactory.create(seed = 9L, regularity = 0.4)
+      val attach = Vec(0.0, shape.vertices.maxOf { it.y })
+      val id = physics.spawn(shape, x = 0.0, y = 10.0 - 1.5 - attach.y, angle = 0.0, velocityX = push, velocityY = 0.0)
+      physics.hang(id, Vec(0.0, 10.0), attach)
+      return List((20.0 / Dyn4jStackPhysics.STEP_SEC).toInt()) {
+        physics.step(Dyn4jStackPhysics.STEP_SEC)
+        physics.pose(id)!!.x
+      }
+    }
+    val a = trace(1.0)
+    val b = trace(1.0 + 1e-4)
+    val drift = a.zip(b).maxOf { (x, y) -> kotlin.math.abs(x - y) }
+    assertThat(drift).isLessThan(0.01) // Under a centimetre after 20 s.
+  }
 }
