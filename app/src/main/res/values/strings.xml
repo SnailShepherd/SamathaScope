@@ -353,8 +353,8 @@
   <string name="guide_tower_sway_why">Restlessness: calm hooks each stone more gently.</string>
   <string name="guide_tower_stones">Flatter, even stones</string>
   <string name="guide_tower_stones_why">Calm and a rising trend.</string>
-  <string name="guide_tower_sky">Sky clearing to morning</string>
-  <string name="guide_tower_sky_why">Calm.</string>
+  <string name="guide_tower_sky">Mist rolling in</string>
+  <string name="guide_tower_sky_why">Restlessness: the mist lifts and the sky clears as you settle.</string>
   <string name="guide_tower_line">Golden line</string>
   <string name="guide_tower_line_why">Your best height.</string>
   <string name="guide_tower_moss">Moss and vines</string>
@@ -362,7 +362,7 @@
 
   <!-- The return insight -->
   <string name="insight_return_title">Return is the practice</string>
-  <string name="insight_return_short">Noticing that the mind has wandered is the practice. Come back gently, without scolding: a flicker or a darker sky is information, not a verdict.</string>
+  <string name="insight_return_short">Noticing that the mind has wandered is the practice. Come back gently, without scolding: a flicker or rolling mist is information, not a verdict.</string>
   <string name="insight_return_long_title">Reward the return, don\'t punish the wandering</string>
   <string name="insight_return_long_body">Minds wander. In one sitting it can happen dozens or hundreds of times, for beginners and experienced meditators alike. The moment you realise you have drifted is itself a moment of mindfulness, and what you do in that moment shapes the habit you are training.\n\nIf you meet it with self-criticism (a sigh, an inner \"not again\", tension in the face), you pair noticing with something unpleasant. The mind learns that noticing feels bad: it notices less, or practice turns into a struggle with frustration and aversion, which are hindrances in themselves. People often call this negative reinforcement; in learning terms it is punishment.\n\nIf you meet it with appreciation (a quiet \"good, I\'m back\", a moment of gladness, a softening of the face), you reward exactly the skill you want: catching the drift sooner and returning gently. This is positive reinforcement. Then simply rest attention on the object again.\n\nThe feedback in this app works the same way. A flickering flame, a stirring fern or a rising tone tells you where attention is; it is not a score of your worth. The moment to celebrate is the turn back, when the signal starts to settle again.</string>
   <string name="learn_cycle_title">The science: a cycle, not a straight line</string>
