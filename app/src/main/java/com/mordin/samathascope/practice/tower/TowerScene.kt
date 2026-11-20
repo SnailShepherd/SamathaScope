@@ -22,7 +22,7 @@ import kotlin.math.sin
 
 /**
  * The stone tower: real rigid-body physics (see [TowerGame] and [Dyn4jStackPhysics]) drawn at true
- * scale, six metres of world on screen. Poses are interpolated between physics steps, so motion is
+ * scale, 3.6 metres of world on screen (the tower top about half way up). Poses are interpolated between physics steps, so motion is
  * smooth at any frame rate. Calm clears the sky from dusk towards a bright morning.
  */
 internal class TowerScene(seed: Long) : PracticeScene {
@@ -123,7 +123,7 @@ internal class TowerScene(seed: Long) : PracticeScene {
     }
     for (layer in 0..1) {
       val depth = if (layer == 0) HILLS_FAR_LAYER else HILLS_NEAR_LAYER
-      val base = size.height * (0.72f + depth * 0.4f) + cameraBottom * depth * size.height / 6f
+      val base = size.height * (0.72f + depth * 0.4f) + cameraBottom * depth * size.height / TowerGame.VIEW_HEIGHT.toFloat()
       translate(top = base) { drawPath(if (layer == 0) hillsFar else hillsNear, if (layer == 0) HILLS_FAR else HILLS_NEAR) }
     }
   }

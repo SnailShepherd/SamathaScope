@@ -58,9 +58,11 @@ internal class KasinaScene : PracticeScene {
   /** 0..1: smoke and guttering while the signal is held (contaminated). */
   private var smoke = 0f
   private var background = DARK_BACKGROUND
+  private var glare = DARK_GLARE
 
   override fun applyTheme(dark: Boolean) {
     background = if (dark) DARK_BACKGROUND else LIGHT_BACKGROUND
+    glare = if (dark) DARK_GLARE else 1f
   }
 
   override fun step(dt: Float, input: NeuroInput) {
@@ -87,6 +89,7 @@ internal class KasinaScene : PracticeScene {
     shader.setFloatUniform("background", background[0], background[1], background[2])
     shader.setFloatUniform("backgroundEdge", background[3], background[4], background[5])
     shader.setFloatUniform("swayNoise", ShaderNoise.fbm(time * 0.55f, 4.7f))
+    shader.setFloatUniform("glare", glare)
     drawRect(brush = ShaderBrush(shader))
   }
 
@@ -96,7 +99,9 @@ internal class KasinaScene : PracticeScene {
     const val IGNITE_SEC = 2.5f
     const val SMOKE_EASE_SEC = 1.2f
     /** Centre then edge colour, RGB 0..1. Deep teal in the dark theme, muted teal in the light. */
-    val DARK_BACKGROUND = floatArrayOf(0.085f, 0.235f, 0.255f, 0.035f, 0.125f, 0.140f)
+    // The dark theme's teal is lifted a little and the flame softened, for less contrast on long sits.
+    val DARK_BACKGROUND = floatArrayOf(0.12f, 0.27f, 0.285f, 0.065f, 0.165f, 0.18f)
+    const val DARK_GLARE = 0.68f
     val LIGHT_BACKGROUND = floatArrayOf(0.40f, 0.56f, 0.55f, 0.31f, 0.46f, 0.45f)
   }
 }
@@ -117,6 +122,11 @@ uniform float3 background;
 uniform float3 backgroundEdge;
 // fbm(time * 0.55, 4.7), the same for every pixel, so computed once per frame on the CPU.
 uniform float swayNoise;
+// How strongly the flame's light is added: lower in the dark theme, where a full-strength flame on a
+// deep background is a glare the eyes tire of.
+uniform float glare;
+
+const float ZOOM = 1.6;
 
 float hash(float2 p) {
   p = fract(p * 0.3183099 + float2(0.71, 0.113));
@@ -147,9 +157,10 @@ float fbm(float2 p) {
 }
 
 half4 main(float2 fragCoord) {
-  float s = min(resolution.x, resolution.y);
+  // Zoomed in so the flame fills more of the screen; the candle runs off the bottom edge.
+  float s = min(resolution.x, resolution.y) * ZOOM;
   // Origin at the flame base, a little below the centre; y grows upwards.
-  float2 uv = (fragCoord - float2(resolution.x * 0.5, resolution.y * 0.6)) / s;
+  float2 uv = (fragCoord - float2(resolution.x * 0.5, resolution.y * 0.62)) / s;
   uv.y = -uv.y;
 
   // Contamination makes the flame gutter: lower and more agitated.
@@ -190,9 +201,9 @@ half4 main(float2 fragCoord) {
   float wick = (1.0 - smoothstep(0.003, 0.006, abs(uv.x))) * step(-0.03, uv.y) * step(uv.y, 0.005);
   col = mix(col, float3(0.05, 0.04, 0.03), wick);
 
-  col += float3(1.0, 0.42, 0.10) * body * (0.7 + 0.3 * brightness);
-  col += float3(1.0, 0.88, 0.62) * core;
-  col += float3(1.0, 0.55, 0.20) * glow;
+  col += float3(1.0, 0.42, 0.10) * body * (0.7 + 0.3 * brightness) * glare;
+  col += float3(1.0, 0.88, 0.62) * core * glare;
+  col += float3(1.0, 0.55, 0.20) * glow * glare;
 
   // Smoke: a soft grey plume rising and drifting above the flame tip. Only evaluated while there
   // is smoke, inside the plume's reach (its drift is at most 0.06 * uv.y sideways).

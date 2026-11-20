@@ -284,10 +284,10 @@ internal class TowerGame(
     const val NOT_YET = -1.0
     const val FIRST_DROP_AT_SEC = 3.0
     const val GROUND_WIDTH = 60.0
-    /** Narrow enough that an off-centre stone falls off instead of starting an unbuildable pile. */
-    const val PLINTH_WIDTH = 1.0
+    /** Just wider than a stone (0.5 m), so an off-centre stone falls off instead of landing beside the tower. */
+    const val PLINTH_WIDTH = 0.6
     const val PLINTH_TOP = 0.45
-    const val LIFT_CLEARANCE = 1.0
+    const val LIFT_CLEARANCE = 0.6
     /** Gap between the stone's underside and the tower top at release: a 0.12 m fall, ~1.5 m/s impact. */
     const val RELEASE_CLEARANCE = 0.12
     /** The rope's fixed top: over the plinth centre, just above the top edge of the view. */
@@ -307,11 +307,12 @@ internal class TowerGame(
     /** Landed stones that stay live physics; all older ones are frozen into the tower. */
     const val LIVE_STONES = 1
     const val PRUNE_BELOW_VIEW = 3.0
-    const val CAMERA_MIN_BOTTOM = -0.4
-    const val CAMERA_TOP_MARGIN = 3.4
+    const val CAMERA_MIN_BOTTOM = -0.25
+    /** The tower's top is kept this far below the top of the view: about half way up. */
+    const val CAMERA_TOP_MARGIN = 1.8
     const val CAMERA_EASE_SEC = 2.5
     /** World height shown on screen, metres. */
-    const val VIEW_HEIGHT = 6.0
+    const val VIEW_HEIGHT = 3.6
 
     fun smoothstep(edge0: Double, edge1: Double, x: Double): Double {
       val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0.0, 1.0)

@@ -254,13 +254,16 @@ internal class FernScene(seed: Long) : PracticeScene {
     /** Matches [FractalFern.SWAY_MAX_PX] at the default detail limit; longer branches never sway. */
     const val SWAY_MAX_DP = 110.0
 
-    /** Teal, deep in the dark theme and muted in the light theme, so neither glares nor swallows. */
+    /**
+     * Teal, deep in the dark theme and muted in the light theme, so neither glares nor swallows. In the
+     * dark theme the ink is a soft sage rather than near-white, so the contrast doesn't tire the eyes.
+     */
     val DARK = Palette(
-      backgroundCentre = Color(0xFF174045),
-      backgroundEdge = Color(0xFF0A2427),
-      ink = Color(0xFFD5E7E2),
-      blossom = Color(0xFFF0A6BC),
-      mist = Color(0xFF6F8F8E),
+      backgroundCentre = Color(0xFF1B474B),
+      backgroundEdge = Color(0xFF102F32),
+      ink = Color(0xFF94B8B1),
+      blossom = Color(0xFFC995A6),
+      mist = Color(0xFF5F7F7E),
     )
     val LIGHT = Palette(
       backgroundCentre = Color(0xFFA7CAC5),
