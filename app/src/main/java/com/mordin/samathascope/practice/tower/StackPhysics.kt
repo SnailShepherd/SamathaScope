@@ -101,13 +101,15 @@ internal object StoneFactory {
 
   /**
    * [regularity] 0..1: 1 gives flat, smooth, even stones that stack well; 0 gives rounder, lumpier,
-   * more irregular ones. Widths are 0.35..0.7 m.
+   * more irregular ones. Widths stay close, 0.46..0.54 m: a much
+   * narrower stone below a wider one leaves it nowhere to land. Stones differ in height instead,
+   * about 0.15..0.4 m, and in shape.
    */
   fun create(seed: Long, regularity: Double): StoneShape {
     val rng = Random(seed)
     val r = regularity.coerceIn(0.0, 1.0)
-    val halfWidth = 0.175 + 0.175 * rng.nextDouble()
-    val aspect = 1.2 + (0.4 + 0.6 * r) * rng.nextDouble() + 0.6 * r // Flatter when regular.
+    val halfWidth = HALF_WIDTH * (1.0 + WIDTH_SPREAD * (rng.nextDouble() - 0.5))
+    val aspect = 1.3 + (0.6 + 0.8 * r) * rng.nextDouble() + 0.5 * r // Flatter when regular.
     val halfHeight = halfWidth / aspect
     val count = 10 + rng.nextInt(4)
     val exponent = 2.4 + 3.6 * r // 2.4: a rounded pebble; 6: a slab with flat faces.
@@ -118,7 +120,11 @@ internal object StoneFactory {
       val k = 1.0 + (rng.nextDouble() - 0.5) * 2 * radialJitter
       Vec(superellipse(cos(t), exponent) * halfWidth * k, superellipse(sin(t), exponent) * halfHeight * k)
     }
-    return StoneShape(centreOnCentroid(convexHull(points)), tone = rng.nextFloat())
+    // The jitter makes the outline lumpy but would also stretch the width: rescale it horizontally
+    // to the chosen width, which keeps the lumps and keeps widths close.
+    val hull = convexHull(points)
+    val stretch = 2 * halfWidth / (hull.maxOf { it.x } - hull.minOf { it.x })
+    return StoneShape(centreOnCentroid(hull.map { Vec(it.x * stretch, it.y) }), tone = rng.nextFloat())
   }
 
   private fun superellipse(c: Double, exponent: Double): Double = sign(c) * abs(c).pow(2.0 / exponent)
@@ -172,4 +178,7 @@ internal object StoneFactory {
   }
 
   private const val COLLINEAR_EPS = 1e-9
+  /** Typical half-width, metres, and the spread of widths around it (0.18: +-9 %). */
+  const val HALF_WIDTH = 0.25
+  const val WIDTH_SPREAD = 0.18
 }

@@ -48,13 +48,13 @@ Current version: `0.90` (`versionCode 11`)
 ### Practice tab
 Visual scenes for eyes-open practice. Sessions started here use the eyes-open baseline, and the screen stays on while one runs. Each scene receives your feedback metric rescaled to your own recent range, so "typical for you today" sits in the middle. While the signal is contaminated the scene keeps the last clean value and a veil of mist drifts over it; nothing is punished for a blink.
 
-Scenes stay still until a session starts (the candle is unlit). The first page, **Guide**, explains what drives every visual in each scene. During a session the baseline can be skipped and the artefact calibration run from below the scene.
+Scenes stay still until a session starts (the candle is unlit). The first page, **Guide**, says in a line what each visual cue means; **Learn** has the details. During a session the baseline can be skipped and the artefact calibration run from below the scene.
 
 Flame and Fern sit on a teal background: deep in the dark theme, muted in the light theme.
 
 - **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha. Calm makes it burn still and bright, restlessness makes it flicker, clear drowsiness (above 55%) greys it, and a contaminated signal makes it gutter and smoke.
 - **Fern:** a double fern spiral the view zooms into forever, like a Mandelbrot zoom video. The fern is exactly self-similar, so the zoom loops seamlessly at a steady pace and the shape never changes. Restlessness stirs the small twigs. **Blossom builds** while you stay above your typical level and fades half as fast while you drift, so every return adds to it. New flowers open only on the newest twigs at the centre and stay as the spiral grows outward. Blossom speed (Slow, Normal, Fast) is set in Settings.
-- **Tower:** a hands-free stone tower with real rigid-body physics. A rope comes down from above the top edge of the screen; each stone hangs in a two-legged sling, so it swings without turning over. The engine simulates rope and stone together as a real pendulum while rope is paid out, and the stone is released every 10 seconds. Calm hooks each stone with a gentler swing and chooses flatter stones; after that the signal never touches it. Once a newer stone has landed on it, a stone is frozen into the tower for good and grows moss and vines, so a collapse can only take the top stone. The platform is 1 m wide, so an off-centre stone falls off instead of starting an unbuildable pile. Stones that fall off are counted, and **Reset** (next to Start, Pause and Stop) starts the scene afresh without stopping the session.
+- **Tower:** a hands-free stone tower with real rigid-body physics. A rope comes down from above the top edge of the screen; each stone hangs in a two-legged sling, so it swings without turning over. The engine simulates rope and stone together as a real pendulum while rope is paid out, and the stone is released every 10 seconds. Stones are all about half a metre wide (within about 18 %) and differ in height and shape, so each one has room to land on the last. Calm hooks each stone with a gentler swing and chooses flatter stones; after that the signal never touches it. Once a newer stone has landed on it, a stone is frozen into the tower for good and grows moss and vines, so a collapse can only take the top stone. The platform is 1 m wide, so an off-centre stone falls off instead of starting an unbuildable pile. Stones that fall off are counted, and **Reset** (next to Start, Pause and Stop) starts the scene afresh without stopping the session.
 
 ### Signal dot
 A coloured dot at the left of the tab row shows the signal from every tab: green good, amber fair, red poor, grey no live signal. During a scored session it follows the reliability shown on the Dashboard; before that, the headset's own signal value. Tapping it opens the Dashboard. The feedback source (the metric that drives the sound and the scenes) is chosen in Settings → Session.
@@ -70,7 +70,7 @@ The feedback is one fully synthesised, never-repeating soundscape for eyes open 
 - **Drone:** a low chord that beats when restless and resolves to a pure fifth; as you settle its upper harmonics (twelfth, double octave and the fifth above) slowly open. Its key is selectable.
 - **Bell:** one quiet bell, always the same note one or two octaves above the drone (your choice), after staying lightly, plainly or deeply settled for 8 seconds.
 
-Settings keep three kinds apart: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drop sound, drone key, bell pitch) and **How the sound follows you** (how far and when the sea fades, when the bell rings, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider.
+Settings keep three kinds apart: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drop sound, drone key, bell pitch) and **How the sound follows you** (how far and when the sea fades, when the bell rings, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider. Each setting's explanation sits behind an ⓘ next to its name.
 
 - If another app takes the audio (a call, a video), the session pauses; tap Resume when ready. Notification sounds only duck it briefly.
 - Stopping a session fades the sound out instead of cutting it.
@@ -103,7 +103,7 @@ All settings are saved and restored on the next launch.
 4. Wait for the stream state to show **Live raw EEG**, choose **Eyes closed** or **Eyes open**, then tap **Start session**. On Android 13+ the first start asks to show notifications, for the "Session running" notification; the session starts either way.
 5. Follow the calibration prompts: eyes open, then eyes closed.
 6. Optionally run the artefact calibration when it's offered.
-7. In the **Session** card, choose the feedback metric. Then meditate and let the audio guide you.
+7. In **Settings**, choose the feedback metric. Then meditate and let the audio guide you.
 8. Pause or stop to review the plots. Turn on recording in **Settings** to keep the data.
 
 ## EEG pipeline

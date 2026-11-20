@@ -144,6 +144,7 @@ private fun FoundationsView() {
   LearnCard(R.string.learn_score_title, R.string.learn_score_body)
   LearnCard(R.string.learn_metric_difference_title, R.string.learn_metric_difference_body)
   LearnCard(R.string.learn_calibration_title, R.string.learn_calibration_body)
+  LearnCard(R.string.learn_practice_title, R.string.learn_practice_body)
   LearnCard(R.string.learn_artifact_calibration_title, R.string.learn_artifact_calibration_body)
   LearnCard(R.string.learn_caveat_title, R.string.learn_caveat_body)
   LearnCard(

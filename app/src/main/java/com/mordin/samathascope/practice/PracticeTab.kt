@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import com.mordin.samathascope.InfoButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -267,7 +268,6 @@ private fun PracticeGuide(
     GuideScene(
       title = R.string.practice_scene_fern_long,
       rows = listOf(
-        R.string.guide_fern_zoom to R.string.guide_fern_zoom_why,
         R.string.guide_fern_sway to R.string.guide_fern_sway_why,
         R.string.guide_fern_blossom to R.string.guide_fern_blossom_why,
         R.string.guide_fern_grey to R.string.guide_fern_grey_why,
@@ -280,9 +280,8 @@ private fun PracticeGuide(
         R.string.guide_tower_sway to R.string.guide_tower_sway_why,
         R.string.guide_tower_stones to R.string.guide_tower_stones_why,
         R.string.guide_tower_sky to R.string.guide_tower_sky_why,
-        R.string.guide_tower_cadence to R.string.guide_tower_cadence_why,
-        R.string.guide_tower_falls to R.string.guide_tower_falls_why,
         R.string.guide_tower_line to R.string.guide_tower_line_why,
+        R.string.guide_tower_moss to R.string.guide_tower_moss_why,
         R.string.guide_mist to R.string.guide_mist_why,
       ),
     )
@@ -312,7 +311,10 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
 @Composable
 internal fun BlossomSpeedSelector(value: BlossomSpeed, onChange: (BlossomSpeed) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(stringResource(R.string.practice_blossom_speed), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(stringResource(R.string.practice_blossom_speed), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+      InfoButton(stringResource(R.string.practice_blossom_speed), stringResource(R.string.practice_blossom_speed_helper))
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       BlossomSpeed.entries.forEach { option ->
         ChoiceButton(
@@ -331,7 +333,6 @@ internal fun BlossomSpeedSelector(value: BlossomSpeed, onChange: (BlossomSpeed) 
         )
       }
     }
-    Text(stringResource(R.string.practice_blossom_speed_helper), style = MaterialTheme.typography.bodySmall)
   }
 }
 

@@ -1,6 +1,19 @@
 package com.mordin.samathascope
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
@@ -199,6 +212,34 @@ internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false) 
     LinearProgressIndicator(
       progress = { value.coerceIn(0f, 1f) },
       modifier = Modifier.fillMaxWidth()
+    )
+  }
+}
+
+/**
+ * A small ⓘ that opens [text] in a pop-up titled [title]. Settings keep their explanations one tap
+ * away, next to the heading they explain, instead of as text under every control.
+ */
+@Composable
+internal fun InfoButton(title: String, text: String, modifier: Modifier = Modifier) {
+  var open by remember { mutableStateOf(false) }
+  val description = stringResource(R.string.info_about, title)
+  Box(
+    modifier = modifier
+      .size(36.dp)
+      .clip(CircleShape)
+      .clickable { open = true }
+      .semantics { contentDescription = description },
+    contentAlignment = Alignment.Center,
+  ) {
+    Text("\u24D8", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+  }
+  if (open) {
+    AlertDialog(
+      onDismissRequest = { open = false },
+      confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.info_close)) } },
+      title = { Text(title) },
+      text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
     )
   }
 }

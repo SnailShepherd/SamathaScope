@@ -137,6 +137,17 @@ class PhysicsRealismTest {
   }
 
   @Test
+  fun stones_differInHeightMoreThanInWidth() {
+    val stones = (0 until 200).map { StoneFactory.create(it.toLong(), (it % 5) / 4.0) }
+    fun spread(values: List<Double>) = values.max() / values.min()
+    // Widths within about a fifth of each other.
+    assertThat(spread(stones.map { it.width })).isLessThan(1.2)
+    assertThat(stones.map { it.width }.average()).isWithin(0.03).of(0.5)
+    // Heights vary much more: at least twofold.
+    assertThat(spread(stones.map { it.height })).isGreaterThan(2.0)
+  }
+
+  @Test
   fun regularStones_areFlatterThanIrregularOnes() {
     val flat = (0 until 100).map { StoneFactory.create(it.toLong(), 1.0).let { s -> s.width / s.height } }.average()
     val round = (0 until 100).map { StoneFactory.create(it.toLong(), 0.0).let { s -> s.width / s.height } }.average()

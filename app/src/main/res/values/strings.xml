@@ -152,6 +152,8 @@
   <string name="learn_samatha_body">Samatha in practice points toward calm collectedness. This app tries to reward relaxed alertness rather than quiet drowsiness, so the feedback signal fades down when the frontal pattern looks sleepy or contaminated.</string>
   <string name="learn_calibration_title">How calibration works</string>
   <string name="learn_calibration_body">The clean baseline calibration lasts 60 seconds. For the first 30 seconds you sit still with your eyes open; for the second 30 seconds you relax your face and close your eyes. Each half sets its own personal median and MAD baselines, and a session is scored against the half that matches its eyes setting (closed or open). During the session the baseline adapts slowly, over a 30-minute window blended with the calibration, so it follows electrode drift without erasing a sustained good state.</string>
+  <string name="learn_practice_title">How the Practice scenes respond</string>
+  <string name="learn_practice_body" formatted="false">Each scene follows the feedback source chosen in Settings. The value is measured against your own last three minutes: the middle means typical for you right now, the top means your best recent moments. A new value arrives every second and the scene eases towards it, so it drifts rather than jumps. Sessions started from the Practice tab use your eyes-open baseline.\n\nWhen blinks, eye movement or face tension spoil the signal, the scene keeps its last clean state under a misty veil (the flame smokes instead). After 10 seconds of poor signal it rests until the signal is clean again. Colours fade to grey only with clear drowsiness: greying starts when the drowsiness score passes 55% and is complete at 85%, since 40 to 55% is common while awake with eyes open.\n\nThe fern zooms at one slow, steady pace forever; it is exactly self-similar, so its shape never changes and the eyes can rest. Blossom builds while you stay above your usual level, fades half as fast while you drift, and holds while the signal is poor; its speed is set in Settings.\n\nThe tower uses real physics at true scale. Your signal never pushes a stone: it only sets how gently the next stone is hooked onto the rope and how flat and even it is. A stone is released every 10 seconds (paused while the signal is lost); after that, falls and collapses are plain physics, not a penalty. Once a newer stone lands on it, a stone is set into the tower for good and grows moss, so only the top stone can still fall.</string>
   <string name="learn_artifact_calibration_title">Optional artefact calibration</string>
   <string name="learn_artifact_calibration_body">After the clean baseline, you can run a short artefact capture of about 42 seconds: seven 6-second tasks (look left and right, look up and down, blink, squeeze the eyes shut, clench the jaw, frown, relax), each announced by a soft chime so your eyes can stay on the task. The blink task measures how large your blinks are, which helps the app find blinks in very blinky stretches. The squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you. None of this touches the clean meditation baseline.</string>
   <string name="learn_score_title">Frontal-state feedback proxy</string>
@@ -325,46 +327,42 @@
   <string name="settings_practice_title">Practice scenes</string>
 
   <string name="practice_guide_common_title">How the scenes listen</string>
-  <string name="practice_guide_common_body">Each scene follows the feedback source chosen on the Dashboard (Meditation Proxy, Settledness or Alertness). The value is measured against your own last three minutes: the middle means typical for you right now, the top means your best recent moments. A new value arrives every second and the scene eases towards it.\n\nScenes stay still until you start a session here. Sessions started from this tab use your eyes-open baseline, and you can run the artefact calibration below the scene once the baseline is done.\n\nWhen a blink, jaw tension or movement spoils the signal, the scene keeps its last clean state and mist drifts over it. After 10 seconds of poor signal it rests until the signal is clean again.</string>
+  <string name="practice_guide_common_body">Each scene follows your feedback source, measured against your own last few minutes, and eases to each new value once a second. Start a session here to bring a scene to life.</string>
 
-  <string name="guide_mist">Mist or smoke veil</string>
-  <string name="guide_mist_why">A contaminated signal: blinks, eye movement, jaw or forehead tension. Soften the face and rest the eyes on one spot.</string>
+  <string name="guide_mist">Misty veil</string>
+  <string name="guide_mist_why">Disturbed signal: blinks, eye movement or face tension. Soften the face and rest the eyes.</string>
   <string name="guide_flame_flicker">Flicker</string>
-  <string name="guide_flame_flicker_why">Restlessness. The flame stands stiller as your value rises.</string>
+  <string name="guide_flame_flicker_why">Restlessness: the flame steadies as you settle.</string>
   <string name="guide_flame_bright">Height and brightness</string>
-  <string name="guide_flame_bright_why">Your value plus its trend: a rising value makes the flame taller and brighter.</string>
-  <string name="guide_flame_grey">Colour fading to grey, dimmer light</string>
-  <string name="guide_flame_grey_why" formatted="false">Clear drowsiness: greying starts when the drowsiness score passes 55% and is complete at 85%. Scores of 40 to 55% are common while awake with eyes open, so they leave the colour alone.</string>
+  <string name="guide_flame_bright_why">Rising calm.</string>
+  <string name="guide_flame_grey">Fading to grey, dimmer</string>
+  <string name="guide_flame_grey_why">Drowsiness.</string>
   <string name="guide_flame_smoke">Smoke, guttering flame</string>
-  <string name="guide_flame_smoke_why">A contaminated signal: blinks, eye movement, jaw or forehead tension. Soften the face and rest the eyes on the flame.</string>
+  <string name="guide_flame_smoke_why">Disturbed signal: blinks, eye movement or face tension. Soften the face.</string>
   <string name="guide_flame_resting">Small, calm flame</string>
-  <string name="guide_flame_resting_why">No usable signal yet, for example during calibration.</string>
+  <string name="guide_flame_resting_why">No usable signal yet, for example while calibrating.</string>
   <string name="guide_flame_unlit">Unlit candle</string>
-  <string name="guide_flame_unlit_why">No session running. The flame is lit when the session starts.</string>
-  <string name="guide_fern_zoom">Zoom</string>
-  <string name="guide_fern_zoom_why">Always the same slow, steady zoom towards the centre, like a Mandelbrot zoom video. The fern\'s shape never changes, so the eyes can rest.</string>
+  <string name="guide_flame_unlit_why">No session running.</string>
   <string name="guide_fern_sway">Twigs stirring in the wind</string>
-  <string name="guide_fern_sway_why">Restlessness. Only the small twigs move, and they go still as you settle.</string>
+  <string name="guide_fern_sway_why">Restlessness: the twigs go still as you settle.</string>
   <string name="guide_fern_blossom">Blossom</string>
-  <string name="guide_fern_blossom_why">Blossom builds while you stay above your typical level and fades half as fast while you drift; it holds while the signal is poor. New flowers open only on the newest twigs at the centre, so the blossom level at that moment decides them, and flowers stay on their branches as the spiral grows outward. Its speed is set in Settings.</string>
-  <string name="guide_fern_grey">Colours fading to grey</string>
-  <string name="guide_fern_grey_why" formatted="false">Clear drowsiness (score above 55%).</string>
-  <string name="guide_tower_sway">Crane sway: width and speed</string>
-  <string name="guide_tower_sway_why">Restlessness. Calm brings the crane to the tower\'s centre and slows it, so stones are released where they can rest.</string>
-  <string name="guide_tower_stones">Flatter, more regular stones</string>
-  <string name="guide_tower_stones_why">Calm and a rising trend at the moment the next stone is chosen.</string>
-  <string name="guide_tower_sky">Sky from dusk to clear morning</string>
+  <string name="guide_fern_blossom_why">Builds while you stay above your usual level. New flowers open at the centre and stay.</string>
+  <string name="guide_fern_grey">Fading to grey</string>
+  <string name="guide_fern_grey_why">Drowsiness.</string>
+  <string name="guide_tower_sway">Stone swinging on the rope</string>
+  <string name="guide_tower_sway_why">Restlessness: calm hooks each stone more gently.</string>
+  <string name="guide_tower_stones">Flatter, even stones</string>
+  <string name="guide_tower_stones_why">Calm and a rising trend.</string>
+  <string name="guide_tower_sky">Sky clearing to morning</string>
   <string name="guide_tower_sky_why">Calm.</string>
-  <string name="guide_tower_cadence">A stone every 10 seconds</string>
-  <string name="guide_tower_cadence_why">Drops continue while the signal is held and pause while it is lost.</string>
-  <string name="guide_tower_falls">Stones falling, collapses</string>
-  <string name="guide_tower_falls_why">Real physics, never a penalty from the signal. The signal only decides where and what is released.</string>
   <string name="guide_tower_line">Golden line</string>
-  <string name="guide_tower_line_why">Your best height this session.</string>
+  <string name="guide_tower_line_why">Your best height.</string>
+  <string name="guide_tower_moss">Moss and vines</string>
+  <string name="guide_tower_moss_why">Stones set into the tower for good; only the top stone can still fall.</string>
 
   <!-- The return insight -->
   <string name="insight_return_title">Return is the practice</string>
-  <string name="insight_return_short">Noticing that the mind has wandered is not a failure: that moment of noticing is mindfulness itself. Don\'t scold yourself. Each time you notice and come back, quietly appreciate it. Rewarding the return, rather than punishing the wandering, is what trains the habit of returning. A flicker or a darker sky is information, not a verdict.</string>
+  <string name="insight_return_short">Noticing that the mind has wandered is the practice. Come back gently, without scolding: a flicker or a darker sky is information, not a verdict.</string>
   <string name="insight_return_long_title">Reward the return, don\'t punish the wandering</string>
   <string name="insight_return_long_body">Minds wander. In one sitting it can happen dozens or hundreds of times, for beginners and experienced meditators alike. The moment you realise you have drifted is itself a moment of mindfulness, and what you do in that moment shapes the habit you are training.\n\nIf you meet it with self-criticism (a sigh, an inner \"not again\", tension in the face), you pair noticing with something unpleasant. The mind learns that noticing feels bad: it notices less, or practice turns into a struggle with frustration and aversion, which are hindrances in themselves. People often call this negative reinforcement; in learning terms it is punishment.\n\nIf you meet it with appreciation (a quiet \"good, I\'m back\", a moment of gladness, a softening of the face), you reward exactly the skill you want: catching the drift sooner and returning gently. This is positive reinforcement. Then simply rest attention on the object again.\n\nThe feedback in this app works the same way. A flickering flame, a stirring fern or a rising tone tells you where attention is; it is not a score of your worth. The moment to celebrate is the turn back, when the signal starts to settle again.</string>
   <string name="learn_cycle_title">The science: a cycle, not a straight line</string>
@@ -443,4 +441,7 @@
   <string name="plot_back_to_live">Back to live</string>
   <string name="reliability_message_none">No live signal from the headset.</string>
   <string name="practice_reset_scene">Reset</string>
+  <string name="info_about">About %1$s</string>
+  <string name="info_close">Close</string>
+  <string name="drop_kinds_info">Water: %1$s\n\nLeaves: %2$s\n\nTuned: %3$s</string>
 </resources>
