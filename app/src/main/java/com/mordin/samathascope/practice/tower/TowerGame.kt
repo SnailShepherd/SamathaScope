@@ -18,8 +18,10 @@ import kotlin.math.sin
  *   with less sideways speed (a released stone keeps the crane's velocity, as a real one would);
  * - a calm, rising signal makes the next stone flatter and more regular.
  *
- * Semi-endless: settled stones well below the top are frozen (static), which bounds the work per
- * step and stops error building up in a tall stack; frozen stones far out of view are removed. A
+ * Semi-endless: of the stones that have landed on the tower, all but the newest [LIVE_STONES] are
+ * frozen (static, as if mortared in, and drawn with a growing cover of moss). Frozen stones never
+ * thaw, so a collapse can only take down the live top, and the frozen part only grows. This also
+ * bounds the work per step; frozen stones far out of view are removed. A
  * stone that falls off the plinth is counted as lost and fades away. A collapse costs height but the
  * game goes on.
  */
@@ -33,7 +35,8 @@ internal class TowerGame(
     var current: Pose = Pose(0.0, 0.0, 0.0)
     var lostAtSec: Double = NOT_YET
     var frozen = false
-    var asleepSec = 0.0
+    /** When the stone was frozen into the tower; moss grows from then on. */
+    var frozenAtSec = NOT_YET
     var settled = false
     val lost: Boolean get() = lostAtSec != NOT_YET
   }
@@ -49,11 +52,15 @@ internal class TowerGame(
   private var calm = 0.5
   private var lastDropSec = FIRST_DROP_AT_SEC - dropIntervalSec
 
-  // The crane: a rope whose top end is fixed above the plinth centre (raised only as the tower grows).
-  var pivotY = PLINTH_TOP + PIVOT_ABOVE_TOP
-    private set
+  // The crane: a rope whose top end is fixed just above the top edge of the view, over the plinth
+  // centre (it rises only with the camera). The view always shows VIEW_HEIGHT metres, whatever the
+  // screen, so the rope enters from the top edge on every screen size.
+  val pivotY: Double get() = cameraBottom + VIEW_HEIGHT + PIVOT_ABOVE_VIEW
   /** The stone hanging from the rope, or null between a release and the next hook. */
   var held: Stone? = null
+    private set
+  /** The held stone's sling (in the stone's own coordinates), or null when nothing hangs. */
+  var bridle: Bridle? = null
     private set
   private var hookedAtSec = 0.0
   var nextShape: StoneShape = StoneFactory.create(stoneSeed(0), regularity = 0.5)
@@ -78,18 +85,17 @@ internal class TowerGame(
     physics.addStaticBox(centerX = 0.0, centerY = -0.5, width = GROUND_WIDTH, height = 1.0, friction = StoneMaterial.GROUND_FRICTION)
     physics.addStaticBox(centerX = 0.0, centerY = PLINTH_TOP / 2, width = PLINTH_WIDTH, height = PLINTH_TOP, friction = StoneMaterial.FRICTION)
     // The first stone already hangs from the rope before the session starts, still.
-    hook(NeuroInput.IDLE)
+    hook(NeuroInput.IDLE, swing = 0.0)
   }
 
   /** The eased calm (0..1) the game is responding to; the scene tints the sky with it. */
   val calmLevel: Double get() = calm
 
   /** How hard a stone swings when it is hooked (metres of swing) for the eased calm. */
-  val swingAmplitude: Double get() = MIN_SWING + (MAX_SWING - MIN_SWING) * (1.0 - calm)
+  val swingAmplitude: Double get() = MIN_SWING + (MAX_SWING - MIN_SWING) * (1.0 - calm) * (1.0 - calm)
 
-  /** Where the rope's fixed top end is, and its bottom end on the hanging stone (null when empty). */
+  /** Where the rope's fixed top end is. */
   val pivot: Vec get() = Vec(PIVOT_X, pivotY)
-  fun ropeEnd(): Vec? = held?.let { physics.ropeEnd(it.id) }
 
   fun step(dt: Double, input: NeuroInput) {
     time += dt
@@ -97,7 +103,7 @@ internal class TowerGame(
       calm += (input.value - calm) * (1.0 - exp(-dt / CALM_EASE_SEC))
     }
 
-    updateCrane(dt, input)
+    updateCrane(input)
 
     for (s in stones) s.previous = s.current
     held?.let { it.previous = it.current }
@@ -108,7 +114,7 @@ internal class TowerGame(
     updateActiveStone(dt)
     updateLostStones()
     updateTowerTop()
-    freezeAndPrune(dt)
+    freezeAndPrune()
     maybeDrop(input)
 
     val cameraTarget = maxOf(CAMERA_MIN_BOTTOM, PLINTH_TOP + height - CAMERA_TOP_MARGIN)
@@ -120,37 +126,39 @@ internal class TowerGame(
    * stone comes down to just above the top by release time: a stone dropped from a metre would hit at
    * 4.4 m/s and tumble off. The rope's top stays put; the stone swings as a real pendulum.
    */
-  private fun updateCrane(dt: Double, input: NeuroInput) {
-    val targetPivot = PLINTH_TOP + height + PIVOT_ABOVE_TOP
-    pivotY += (targetPivot - pivotY) * (1.0 - exp(-dt / PIVOT_RAISE_SEC))
+  private fun updateCrane(input: NeuroInput) {
     if (held == null && active == null) hook(input)
     val stone = held ?: return
+    val sling = bridle ?: return
     physics.movePivot(stone.id, pivot)
     val releaseAt = lastDropSec + dropIntervalSec
     val progress = ((time - hookedAtSec) / (releaseAt - hookedAtSec).coerceAtLeast(0.5)).coerceIn(0.0, 1.0)
     val lowering = smoothstep(0.1, 0.85, progress)
     val clearance = LIFT_CLEARANCE + (RELEASE_CLEARANCE - LIFT_CLEARANCE) * lowering
-    val stoneHeight = stone.shape.height
-    val length = pivotY - (PLINTH_TOP + height + clearance + stoneHeight)
+    val length = pivotY - (PLINTH_TOP + height + clearance + sling.depth)
     physics.setRopeLength(stone.id, length.coerceAtLeast(MIN_ROPE))
   }
 
   /**
-   * Hooks the next stone under the rope's top. Its only signal-driven property is the push it starts
-   * with (a steadier hand hooks it more gently): after that it is plain physics.
+   * Hooks the next stone under the rope's top, slung in a bridle. Its only signal-driven property is
+   * the push it starts with (a steadier hand hooks it more gently): after that it is plain physics.
    */
-  private fun hook(input: NeuroInput) {
+  private fun hook(input: NeuroInput, swing: Double = swingAmplitude) {
     val shape = nextShape
-    val attach = Vec(0.0, shape.vertices.maxOf { it.y })
-    val length = pivotY - (PLINTH_TOP + height + LIFT_CLEARANCE + shape.height)
+    val sling = Bridle.of(shape)
+    val length = pivotY - (PLINTH_TOP + height + LIFT_CLEARANCE + sling.depth)
     val ropeLength = length.coerceAtLeast(MIN_ROPE)
     val x = PIVOT_X
-    val y = pivotY - ropeLength - attach.y
-    // Hooked at the bottom of its swing with the speed that makes a swing of [swingAmplitude].
-    val omega = sqrt(StoneMaterial.GRAVITY / (ropeLength + attach.y))
+    val y = pivotY - ropeLength - sling.ring.y
+    // Hooked at the bottom of its swing with the speed that makes a swing of [swingAmplitude], and
+    // turning with the rope as one rigid pendulum would, so it swings without starting to rock.
+    val reach = ropeLength + sling.ring.y
+    val omega = sqrt(StoneMaterial.GRAVITY / reach)
     val direction = if (stoneCounter % 2 == 0) 1.0 else -1.0
-    val id = physics.spawn(shape, x = x, y = y, angle = 0.0, velocityX = direction * swingAmplitude * omega, velocityY = 0.0)
-    physics.hang(id, pivot, attach)
+    val velocity = direction * swing * omega
+    val id = physics.spawn(shape, x = x, y = y, angle = 0.0, velocityX = velocity, velocityY = 0.0, angularVelocity = velocity / reach)
+    physics.hang(id, pivot, sling.ring)
+    bridle = sling
     held = Stone(id, shape, time).apply {
       current = Pose(x, y, 0.0)
       previous = current
@@ -206,19 +214,19 @@ internal class TowerGame(
     }
   }
 
-  private fun freezeAndPrune(dt: Double) {
-    val towerTop = PLINTH_TOP + height
-    val candidates = stones.filter { !it.lost && !it.frozen && it.settled }
-    for (s in candidates) {
-      s.asleepSec = if (physics.isAsleep(s.id)) s.asleepSec + dt else 0.0
-      if (s.asleepSec >= FREEZE_AFTER_ASLEEP_SEC && topOf(s.shape, s.current) < towerTop - FREEZE_DEPTH) freeze(s)
-    }
-    // Hard cap on simulated stones: freeze the lowest settled ones if there are too many.
-    if (physics.dynamicBodyCount() > MAX_DYNAMIC_STONES) {
-      candidates.filter { !it.frozen }
-        .sortedBy { it.current.y }
-        .take(physics.dynamicBodyCount() - MAX_DYNAMIC_STONES)
-        .forEach { freeze(it) }
+  private fun freezeAndPrune() {
+    // Landed stones, oldest first (the list is in drop order): all but the newest LIVE_STONES freeze,
+    // each once it is at rest, in order.
+    var live = 0
+    for (s in stones) if (!s.lost && !s.frozen && s.settled) live++
+    for (s in stones) {
+      if (live <= LIVE_STONES) break
+      if (s.lost || s.frozen || !s.settled) continue
+      val resting = physics.isAsleep(s.id) ||
+        (physics.speed(s.id) < SETTLE_SPEED && physics.angularSpeed(s.id) < SETTLE_ANGULAR_SPEED)
+      if (!resting) break // Wait for it, so stones freeze strictly from the bottom up.
+      freeze(s)
+      live--
     }
     // Frozen stones far below the view can never matter again.
     val iterator = stones.iterator()
@@ -234,6 +242,7 @@ internal class TowerGame(
   private fun freeze(s: Stone) {
     physics.freeze(s.id)
     s.frozen = true
+    s.frozenAtSec = time
     s.previous = s.current
   }
 
@@ -243,6 +252,7 @@ internal class TowerGame(
     val stone = held ?: return
     physics.release(stone.id)
     held = null
+    bridle = null
     val released = Stone(stone.id, stone.shape, time).apply {
       current = stone.current
       previous = stone.previous
@@ -280,10 +290,9 @@ internal class TowerGame(
     const val LIFT_CLEARANCE = 1.0
     /** Gap between the stone's underside and the tower top at release: a 0.12 m fall, ~1.5 m/s impact. */
     const val RELEASE_CLEARANCE = 0.12
-    /** The rope's fixed top: above the plinth centre, this far above the tower top. */
+    /** The rope's fixed top: over the plinth centre, just above the top edge of the view. */
     const val PIVOT_X = 0.0
-    const val PIVOT_ABOVE_TOP = 2.6
-    const val PIVOT_RAISE_SEC = 4.0
+    const val PIVOT_ABOVE_VIEW = 0.3
     const val MIN_ROPE = 0.3
     /** Swing a stone starts with: a steady hand to a shaky one. */
     const val MIN_SWING = 0.02
@@ -295,9 +304,8 @@ internal class TowerGame(
     const val SETTLE_TIMEOUT_SEC = 10.0
     const val LOST_MARGIN = 0.05
     const val LOST_FADE_SEC = 3.0
-    const val FREEZE_AFTER_ASLEEP_SEC = 2.0
-    const val FREEZE_DEPTH = 1.2
-    const val MAX_DYNAMIC_STONES = 25
+    /** Landed stones that stay live physics; all older ones are frozen into the tower. */
+    const val LIVE_STONES = 1
     const val PRUNE_BELOW_VIEW = 3.0
     const val CAMERA_MIN_BOTTOM = -0.4
     const val CAMERA_TOP_MARGIN = 3.4
@@ -315,6 +323,47 @@ internal class TowerGame(
       val c = cos(pose.angle)
       val s = sin(pose.angle)
       return pose.y + shape.vertices.maxOf { v -> v.x * s + v.y * c }
+    }
+  }
+}
+
+/**
+ * A crane sling: two legs from points on the stone's top, either side of its centre of mass, up to a
+ * ring directly above the centre of mass, where the crane rope is tied. All in the stone's own
+ * coordinates (origin at the centre of mass).
+ *
+ * While both legs are taut, legs and stone form a rigid triangle, so the stone hangs from the ring as
+ * if from a point fixed above it: the physics simulates exactly that. Raising the hanging point from
+ * the stone's top to the ring is what steadies it: to turn the stone over, the swing has to lift its
+ * centre of mass by twice the ring's height above it, three to five times more than before.
+ */
+internal class Bridle(val ring: Vec, val left: Vec, val right: Vec, val depth: Double) {
+  companion object {
+    /** How far out the legs grip, as a share of the stone's half-width. */
+    const val SPREAD = 0.6
+    /** Ring height above the stone's top, per metre of leg spread: legs about 40 degrees from vertical. */
+    const val RING_RISE = 1.2
+    const val MIN_RING_RISE = 0.12
+
+    fun of(shape: StoneShape): Bridle {
+      val reach = minOf(shape.vertices.maxOf { it.x }, -shape.vertices.minOf { it.x }) * SPREAD
+      val left = Vec(-reach, topAt(shape, -reach))
+      val right = Vec(reach, topAt(shape, reach))
+      val ring = Vec(0.0, shape.vertices.maxOf { it.y } + maxOf(MIN_RING_RISE, RING_RISE * reach))
+      return Bridle(ring, left, right, depth = ring.y - shape.vertices.minOf { it.y })
+    }
+
+    /** The y of the stone's upper outline at [x]. */
+    private fun topAt(shape: StoneShape, x: Double): Double {
+      var top = -Double.MAX_VALUE
+      val v = shape.vertices
+      for (i in v.indices) {
+        val a = v[i]
+        val b = v[(i + 1) % v.size]
+        if ((x - a.x) * (x - b.x) > 0 || a.x == b.x) continue
+        top = maxOf(top, a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x))
+      }
+      return if (top == -Double.MAX_VALUE) v.maxOf { it.y } else top
     }
   }
 }

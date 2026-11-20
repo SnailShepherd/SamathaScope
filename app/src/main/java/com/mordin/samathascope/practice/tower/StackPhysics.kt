@@ -31,8 +31,8 @@ internal interface StackPhysics {
   /** Adds a static box (ground, plinth). */
   fun addStaticBox(centerX: Double, centerY: Double, width: Double, height: Double, friction: Double)
 
-  /** Adds a dynamic stone at rest orientation [angle] with an initial velocity; returns its id. */
-  fun spawn(shape: StoneShape, x: Double, y: Double, angle: Double, velocityX: Double, velocityY: Double): Int
+  /** Adds a dynamic stone at orientation [angle] with an initial velocity; returns its id. */
+  fun spawn(shape: StoneShape, x: Double, y: Double, angle: Double, velocityX: Double, velocityY: Double, angularVelocity: Double = 0.0): Int
 
   /** Advances the world by one fixed step of [dt] seconds. */
   fun step(dt: Double)

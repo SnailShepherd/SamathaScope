@@ -86,6 +86,7 @@ internal class KasinaScene : PracticeScene {
     shader.setFloatUniform("desaturation", desaturation)
     shader.setFloatUniform("background", background[0], background[1], background[2])
     shader.setFloatUniform("backgroundEdge", background[3], background[4], background[5])
+    shader.setFloatUniform("swayNoise", ShaderNoise.fbm(time * 0.55f, 4.7f))
     drawRect(brush = ShaderBrush(shader))
   }
 
@@ -114,6 +115,8 @@ uniform float flame;
 uniform float smoke;
 uniform float3 background;
 uniform float3 backgroundEdge;
+// fbm(time * 0.55, 4.7), the same for every pixel, so computed once per frame on the CPU.
+uniform float swayNoise;
 
 float hash(float2 p) {
   p = fract(p * 0.3183099 + float2(0.71, 0.113));
@@ -156,9 +159,14 @@ half4 main(float2 fragCoord) {
   float height = (0.24 + 0.09 * brightness) * mix(0.15, 1.0, lit) * (1.0 - 0.3 * smoke);
   float rise = max(uv.y, 0.0) / height;
 
-  // Noise rising through the flame bends it; the whole flame sways slowly.
-  float n = fbm(float2(uv.x * 7.0, uv.y * 5.0 - time * 2.4));
-  float sway = (fbm(float2(time * 0.55, 4.7)) - 0.5) * flicker * 2.2 * rise;
+  // Noise rising through the flame bends it; the whole flame sways slowly. The noise only matters
+  // in the band the flame can reach (below it the body is cut off, above it the tip), so it isn't
+  // evaluated elsewhere: most of the screen skips it, which roughly quarters the GPU work.
+  float n = 0.5;
+  if (uv.y > -0.3 * height && uv.y < (1.0 + flicker * 1.25) * height) {
+    n = fbm(float2(uv.x * 7.0, uv.y * 5.0 - time * 2.4));
+  }
+  float sway = (swayNoise - 0.5) * flicker * 2.2 * rise;
   float2 p = uv;
   p.x += sway + (n - 0.5) * flicker * 1.4 * rise;
 
@@ -186,16 +194,61 @@ half4 main(float2 fragCoord) {
   col += float3(1.0, 0.88, 0.62) * core;
   col += float3(1.0, 0.55, 0.20) * glow;
 
-  // Smoke: a soft grey plume rising and drifting above the flame tip.
-  float2 sp = float2(uv.x - (fbm(float2(uv.y * 3.0 - time * 0.6, 1.3)) - 0.5) * 0.12 * uv.y, uv.y);
-  float plume = smoothstep(height * 0.8, height * 1.3, sp.y) * (1.0 - smoothstep(0.55, 0.95, sp.y));
-  float width = 0.03 + 0.10 * max(sp.y - height, 0.0);
-  float wisps = fbm(float2(sp.x * 9.0, sp.y * 6.0 - time * 1.1));
-  float smokeMask = smoke * lit * plume * (1.0 - smoothstep(width * 0.4, width, abs(sp.x))) * smoothstep(0.35, 0.75, wisps);
-  col = mix(col, float3(0.42, 0.43, 0.45), smokeMask * 0.75);
+  // Smoke: a soft grey plume rising and drifting above the flame tip. Only evaluated while there
+  // is smoke, inside the plume's reach (its drift is at most 0.06 * uv.y sideways).
+  if (smoke * lit > 0.001 && uv.y > height * 0.8 && uv.y < 0.95 &&
+      abs(uv.x) < 0.03 + 0.10 * max(uv.y - height, 0.0) + 0.06 * uv.y) {
+    float2 sp = float2(uv.x - (fbm(float2(uv.y * 3.0 - time * 0.6, 1.3)) - 0.5) * 0.12 * uv.y, uv.y);
+    float plume = smoothstep(height * 0.8, height * 1.3, sp.y) * (1.0 - smoothstep(0.55, 0.95, sp.y));
+    float width = 0.03 + 0.10 * max(sp.y - height, 0.0);
+    float wisps = fbm(float2(sp.x * 9.0, sp.y * 6.0 - time * 1.1));
+    float smokeMask = smoke * lit * plume * (1.0 - smoothstep(width * 0.4, width, abs(sp.x))) * smoothstep(0.35, 0.75, wisps);
+    col = mix(col, float3(0.42, 0.43, 0.45), smokeMask * 0.75);
+  }
 
   float gray = dot(col, float3(0.299, 0.587, 0.114));
   col = mix(col, float3(gray), desaturation * 0.8) * mix(1.0, 0.6, desaturation);
   return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }
 """
+
+/** The shader's value noise, on the CPU, for values that are the same for every pixel. */
+internal object ShaderNoise {
+  private fun fract(x: Float) = x - kotlin.math.floor(x)
+
+  private fun hash(x: Float, y: Float): Float {
+    val px = fract(x * 0.3183099f + 0.71f) * 17f
+    val py = fract(y * 0.3183099f + 0.113f) * 17f
+    return fract(px * py * (px + py))
+  }
+
+  private fun noise(x: Float, y: Float): Float {
+    val ix = kotlin.math.floor(x)
+    val iy = kotlin.math.floor(y)
+    val fx = x - ix
+    val fy = y - iy
+    val ux = fx * fx * (3f - 2f * fx)
+    val uy = fy * fy * (3f - 2f * fy)
+    val a = hash(ix, iy)
+    val b = hash(ix + 1f, iy)
+    val c = hash(ix, iy + 1f)
+    val d = hash(ix + 1f, iy + 1f)
+    val top = a + (b - a) * ux
+    val bottom = c + (d - c) * ux
+    return top + (bottom - top) * uy
+  }
+
+  fun fbm(x: Float, y: Float): Float {
+    var v = 0f
+    var a = 0.5f
+    var px = x
+    var py = y
+    repeat(4) {
+      v += a * noise(px, py)
+      px *= 2.03f
+      py *= 2.03f
+      a *= 0.5f
+    }
+    return v
+  }
+}

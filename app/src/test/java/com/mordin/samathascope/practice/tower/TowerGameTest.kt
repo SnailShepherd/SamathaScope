@@ -88,10 +88,27 @@ class TowerGameTest {
       maxBodies = maxOf(maxBodies, game.bodyCount())
     }
     assertThat(game.droppedCount).isAtLeast(180)
-    assertThat(maxDynamic).isAtMost(TowerGame.MAX_DYNAMIC_STONES + 1)
+    // The live top, the hanging and the falling stone, and a few lost ones fading out.
+    assertThat(maxDynamic).isAtMost(TowerGame.LIVE_STONES + 6)
     // Ground, plinth, the stones in and just below view; far-below frozen stones are pruned.
     assertThat(maxBodies).isLessThan(90)
     assertThat(game.height.isFinite()).isTrue()
+  }
+
+  @Test
+  fun allButTheTopFourLandedStones_freeze_andNeverThaw() {
+    val game = TowerGame(seed = 3L, dropIntervalSec = 4.0)
+    val everFrozen = HashSet<Int>()
+    repeat(60) {
+      game.run(4.0, signal(0.7)) // Unsteady enough that the top sometimes collapses.
+      val stones = game.stones()
+      // Once frozen, always frozen (until pruned far below the view).
+      for (s in stones) if (s.id in everFrozen) assertThat(s.frozen).isTrue()
+      stones.filter { it.frozen }.forEach { everFrozen += it.id }
+      val liveLanded = stones.count { !it.lost && !it.frozen && it.settled }
+      assertThat(liveLanded).isAtMost(TowerGame.LIVE_STONES + 1) // +1: the newest may still be coming to rest.
+    }
+    assertThat(everFrozen.size).isAtLeast(5)
   }
 
   @Test

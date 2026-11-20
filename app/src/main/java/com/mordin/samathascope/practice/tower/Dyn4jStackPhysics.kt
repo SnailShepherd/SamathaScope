@@ -52,7 +52,7 @@ internal class Dyn4jStackPhysics(
     world.addBody(body)
   }
 
-  override fun spawn(shape: StoneShape, x: Double, y: Double, angle: Double, velocityX: Double, velocityY: Double): Int {
+  override fun spawn(shape: StoneShape, x: Double, y: Double, angle: Double, velocityX: Double, velocityY: Double, angularVelocity: Double): Int {
     val body = Body()
     val polygon = Polygon(*shape.vertices.map { Vector2(it.x, it.y) }.toTypedArray())
     body.addFixture(polygon).apply {
@@ -66,6 +66,7 @@ internal class Dyn4jStackPhysics(
     body.rotate(angle)
     body.translate(x, y)
     body.setLinearVelocity(velocityX, velocityY)
+    body.setAngularVelocity(angularVelocity)
     val id = nextId++
     bodies[id] = body
     world.addBody(body)
@@ -115,6 +116,7 @@ internal class Dyn4jStackPhysics(
     // Swinging stones must not fall asleep; air and the rope's own friction damp the swing slowly.
     stone.setAtRestDetectionEnabled(false)
     stone.setLinearDamping(HANGING_DAMPING)
+    stone.setAngularDamping(HANGING_ANGULAR_DAMPING)
     ropes[id] = Rope(top, joint, local)
   }
 
@@ -135,6 +137,7 @@ internal class Dyn4jStackPhysics(
     bodies[id]?.apply {
       setAtRestDetectionEnabled(true)
       setLinearDamping(0.0)
+      setAngularDamping(ANGULAR_DAMPING)
       setAtRest(false)
     }
   }
@@ -163,5 +166,7 @@ internal class Dyn4jStackPhysics(
     const val ANGULAR_DAMPING = 0.02
     /** Air drag and rope friction on a hanging stone: a swing halves in about 15 s. */
     const val HANGING_DAMPING = 0.045
+    /** Friction in the bridle's ring and legs: a rocking stone settles within a few rocks. */
+    const val HANGING_ANGULAR_DAMPING = 0.6
   }
 }

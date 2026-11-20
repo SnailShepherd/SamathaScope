@@ -30,6 +30,7 @@ import java.io.File
 import java.util.LinkedHashSet
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -1438,8 +1439,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
               eegStreamStatus = snapshot.status,
               eegStreamReady = snapshot.ready,
-              samplesPerSecond = snapshot.samplesPerSecond,
-              streamStallMs = snapshot.stallMs,
+              // Rounded as the Dashboard shows them: unrounded, they change on every tick and each
+              // change recomposes the whole screen four times a second.
+              samplesPerSecond = snapshot.samplesPerSecond.roundToInt().toFloat(),
+              streamStallMs = snapshot.stallMs / STALL_DISPLAY_STEP_MS * STALL_DISPLAY_STEP_MS,
             )
           }
         }
@@ -1660,6 +1663,8 @@ internal val METRIC_WINDOW_OPTIONS = listOf(60, 180, 300, 600, WHOLE_SESSION_WIN
 internal const val MAX_PLOT_POINTS = 1_200
 
 private const val RAW_PREVIEW_REFRESH_MS = 62L
+/** Stream stalls are shown in steps of this size; the jitter below it means nothing. */
+private const val STALL_DISPLAY_STEP_MS = 100L
 // Enough for a phone-width plot; min/max pairs keep spikes visible after decimation.
 private const val RAW_PREVIEW_MAX_POINTS = 800
 private const val DEBUG_RAW_LOOP_TICK_MS = 20L

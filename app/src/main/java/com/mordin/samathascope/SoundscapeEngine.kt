@@ -112,14 +112,23 @@ data class SoundscapeSettings(
   }
 }
 
-/** The feedback sound as a [FeedbackSynth]: [SoundscapeSynth] on the shared PCM streamer. */
-internal class SoundscapeEngine : PcmStreamEngine() {
+/**
+ * The feedback sound as a [FeedbackSynth]: [SoundscapeSynth] on the shared PCM streamer.
+ *
+ * Rendered at 24 kHz: everything above 2.8 kHz is filtered out except the bells' top overtones (under
+ * 4.5 kHz), so 48 kHz would only double the work. Android resamples to the speaker's rate natively.
+ */
+internal class SoundscapeEngine : PcmStreamEngine(sampleRate = SAMPLE_RATE, frameSize = SAMPLE_RATE / 100) {
   private val synth = SoundscapeSynth(sampleRate = sampleRate)
 
   override fun render(out: FloatArray, frames: Int, dt: Float) {
     val s = settings
     debugBaseDb = s.gMaxDb.toFloat()
     synth.render(out, frames, feedback = targetFeedback, levelDb = s.gMaxDb.toFloat(), tuning = s.soundscape)
+  }
+
+  companion object {
+    const val SAMPLE_RATE = 24_000
   }
 }
 
@@ -137,7 +146,10 @@ internal class SoundscapeEngine : PcmStreamEngine() {
  */
 internal class SoundscapeSynth(
   private val sampleRate: Int,
-  private val random: Random = Random.Default,
+  // A seeded Random is pure Kotlin. Not Random.Default: on Android it goes through
+  // ThreadLocalRandom, a native call per number, and drops and noise draw one per sample. That once
+  // cost 70% of the audio thread and broke the sound whenever another app needed the CPU.
+  private val random: Random = Random(System.nanoTime()),
 ) {
   private val dt = 1f / sampleRate
 
@@ -148,7 +160,8 @@ internal class SoundscapeSynth(
   private val bed = NoiseBed(sampleRate, random)
   private val drops = WaterDrops(sampleRate, random)
 
-  // Drone: phases per partial and channel, the frequencies for this block, and slow shimmer phases.
+  // Drone: phases (in cycles) per partial and channel, the frequencies for this block, and slow
+  // shimmer phases (radians; once per block).
   private val dronePhase = DoubleArray(DRONE_RATIOS.size * 2)
   private val droneFreq = DoubleArray(DRONE_RATIOS.size * 2)
   private val droneGains = FloatArray(DRONE_RATIOS.size)
@@ -214,15 +227,15 @@ internal class SoundscapeSynth(
         right += drops.right * dropGain
       }
 
-      droneLfo += 2 * PI * DRONE_LFO_HZ * dt
-      val breathe = (0.8 + 0.2 * sin(droneLfo)).toFloat()
+      droneLfo = wrap(droneLfo + DRONE_LFO_HZ * dt)
+      val breathe = 0.8f + 0.2f * SineTable.at(droneLfo)
       if (droneGain > 0f) {
         for (p in 0 until n) {
           val g = droneGains[p] * breathe
-          left += sin(dronePhase[p]).toFloat() * g
-          right += sin(dronePhase[p + n]).toFloat() * g
-          dronePhase[p] = (dronePhase[p] + 2 * PI * droneFreq[p] * dt) % (2 * PI)
-          dronePhase[p + n] = (dronePhase[p + n] + 2 * PI * droneFreq[p + n] * dt) % (2 * PI)
+          left += SineTable.at(dronePhase[p]) * g
+          right += SineTable.at(dronePhase[p + n]) * g
+          dronePhase[p] = wrap(dronePhase[p] + droneFreq[p] * dt)
+          dronePhase[p + n] = wrap(dronePhase[p + n] + droneFreq[p + n] * dt)
         }
       }
 
@@ -230,8 +243,8 @@ internal class SoundscapeSynth(
         if (!b.active) continue
         var v = 0f
         for (k in BELL_RATIOS.indices) {
-          v += sin(b.phases[k]).toFloat() * b.amps[k]
-          b.phases[k] = (b.phases[k] + b.steps[k]) % (2 * PI)
+          v += SineTable.at(b.phases[k]) * b.amps[k]
+          b.phases[k] = wrap(b.phases[k] + b.steps[k])
           b.amps[k] *= b.decays[k]
         }
         if (b.amps[0] < 1e-4f) b.active = false
@@ -251,7 +264,7 @@ internal class SoundscapeSynth(
     val fundamental = root * bellRatio
     for (k in BELL_RATIOS.indices) {
       bell.phases[k] = 0.0
-      bell.steps[k] = 2 * PI * fundamental * BELL_RATIOS[k] / sampleRate
+      bell.steps[k] = fundamental * BELL_RATIOS[k] / sampleRate
       bell.amps[k] = BELL_GAINS[k]
       // Higher partials die away faster, as in a struck bell.
       bell.decays[k] = exp(-dt * BELL_DECAY_PER_SEC * (1f + k * 0.9f))
@@ -275,7 +288,9 @@ internal class SoundscapeSynth(
     const val BELL_DECAY_PER_SEC = 0.7f
     // Inharmonic partials of a small bowl bell, relative to the fundamental.
     val BELL_RATIOS = floatArrayOf(1f, 2.71f, 5.18f, 8.47f)
-    val BELL_GAINS = floatArrayOf(0.16f, 0.07f, 0.035f, 0.015f)
+    // A tenth of the first version's amplitude (-20 dB): a bell is a quiet acknowledgement in the
+    // background, not an alarm. The bell level slider sits on top of this.
+    val BELL_GAINS = floatArrayOf(0.016f, 0.007f, 0.0035f, 0.0015f)
 
     /**
      * The sea or wind's level in dB below its restless level: 0 when restless, -[settledDropDb] when
@@ -330,6 +345,8 @@ internal class SoundscapeSynth(
  * Call [trigger] to start a drop and [tick] once per sample; [left] and [right] then hold the output.
  */
 internal class WaterDrops(private val sampleRate: Int, private val random: Random) {
+  // The same noise power per hertz at any sample rate, so the resonators ring equally loud.
+  private val noiseScale = ColoredNoise.whiteNoiseScale(sampleRate)
   private val voices = Array(MAX_VOICES) { Voice() }
   private val toneL = Svf().apply { set(OUTPUT_CUT_HZ, 0.6, sampleRate) }
   private val toneR = Svf().apply { set(OUTPUT_CUT_HZ, 0.6, sampleRate) }
@@ -405,7 +422,7 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
     var r = 0f
     for (v in voices) {
       if (!v.active) continue
-      val excitation = (random.nextFloat() * 2f - 1f) * v.burst
+      val excitation = (random.nextFloat() * 2f - 1f) * v.burst * noiseScale
       v.burst *= v.burstDecay
       var y = v.body.bandNormalized(excitation) * v.bodyGain + v.tap.low(excitation) * v.tapGain
       if (v.upperGain > 0f) y += v.upper.bandNormalized(excitation) * v.upperGain
@@ -466,8 +483,8 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
  * wind are heard as movement in colour rather than as the sound fading in and out.
  */
 internal class NoiseBed(private val sampleRate: Int, private val random: Random) {
-  private val colorL = ColoredNoise()
-  private val colorR = ColoredNoise()
+  private val colorL = ColoredNoise(sampleRate)
+  private val colorR = ColoredNoise(sampleRate)
   // Two cascaded low-passes per channel: a 24 dB/octave cut above HIGH_CUT_HZ for every colour.
   private val cutL1 = Svf()
   private val cutL2 = Svf()
@@ -686,8 +703,9 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
  * and two one-pole low-passes (12.2 kHz), normalised to unity at 1 kHz. Only used to measure loudness.
  */
 internal class AWeighting(sampleRate: Int) {
-  private val hp = doubleArrayOf(20.6, 20.6, 107.7, 737.9).map { OnePole(it, sampleRate, highPass = true) }
-  private val lp = doubleArrayOf(12_194.0, 12_194.0).map { OnePole(it, sampleRate, highPass = false) }
+  // Arrays, not lists: they run per sample, and a list's iterator is an allocation each time.
+  private val hp = arrayOf(20.6, 20.6, 107.7, 737.9).map { OnePole(it, sampleRate, highPass = true) }.toTypedArray()
+  private val lp = arrayOf(12_194.0, 12_194.0).map { OnePole(it, sampleRate, highPass = false) }.toTypedArray()
   private val norm: Float
 
   init {
@@ -699,7 +717,8 @@ internal class AWeighting(sampleRate: Int) {
       if (i >= n / 2) energy += y.toDouble() * y
     }
     norm = (1.0 / kotlin.math.sqrt(energy / (n / 2) * 2)).toFloat()
-    (hp + lp).forEach { it.reset() }
+    hp.forEach { it.reset() }
+    lp.forEach { it.reset() }
   }
 
   fun process(x: Float): Float = run(x) * norm
@@ -736,22 +755,28 @@ internal class AWeighting(sampleRate: Int) {
 }
 
 /** Brown, pink, white (or blue) noise, each normalised to roughly the same loudness. */
-internal class ColoredNoise {
+internal class ColoredNoise(sampleRate: Int = REFERENCE_RATE) {
   private var brown = 0f
   private val pink = FloatArray(7)
   private var lastWhite = 0f
 
+  // The filters below were designed at 48 kHz. At another rate, white noise keeps its power per hertz
+  // (not per sample) and each one-pole section keeps its corner frequency and gain, so every colour
+  // sounds the same at any rate.
+  private val ratio = REFERENCE_RATE.toFloat() / sampleRate
+  private val whiteScale = whiteNoiseScale(sampleRate)
+  private val pinkPoles = PINK_POLES.map { it.toDouble().pow(ratio.toDouble()).toFloat() }.toFloatArray()
+  private val pinkGains = FloatArray(PINK_GAINS.size) { PINK_GAINS[it] * ratio }
+  private val brownLeak = 0.998.pow(ratio.toDouble()).toFloat()
+  private val brownGain = 0.02f * ratio
+
   fun next(random: Random, color: NoiseColor): Float {
-    val white = random.nextFloat() * 2f - 1f
+    val white = (random.nextFloat() * 2f - 1f) * whiteScale
     return when (color) {
       NoiseColor.WHITE -> white * WHITE_GAIN
       NoiseColor.PINK -> {
         // Paul Kellet's refined pink filter.
-        pink[0] = 0.99886f * pink[0] + white * 0.0555179f
-        pink[1] = 0.99332f * pink[1] + white * 0.0750759f
-        pink[2] = 0.96900f * pink[2] + white * 0.1538520f
-        pink[3] = 0.86650f * pink[3] + white * 0.3104856f
-        pink[4] = 0.55000f * pink[4] + white * 0.5329522f
+        for (k in 0 until 5) pink[k] = pinkPoles[k] * pink[k] + white * pinkGains[k]
         pink[5] = -0.7616f * pink[5] - white * 0.0168980f
         val v = pink[0] + pink[1] + pink[2] + pink[3] + pink[4] + pink[5] + pink[6] + white * 0.5362f
         pink[6] = white * 0.115926f
@@ -759,7 +784,7 @@ internal class ColoredNoise {
       }
       NoiseColor.BROWN -> {
         // Leaky integrator: -6 dB/octave above ~15 Hz, without the drift of a pure random walk.
-        brown = brown * 0.998f + white * 0.02f
+        brown = brown * brownLeak + white * brownGain
         brown * BROWN_GAIN
       }
       NoiseColor.BLUE -> {
@@ -775,6 +800,12 @@ internal class ColoredNoise {
     const val WHITE_GAIN = 1.9f
     const val PINK_GAIN = 0.16f
     const val BROWN_GAIN = 1.3f
+    const val REFERENCE_RATE = 48_000
+    private val PINK_POLES = floatArrayOf(0.99886f, 0.99332f, 0.96900f, 0.86650f, 0.55000f)
+    private val PINK_GAINS = floatArrayOf(0.0555179f, 0.0750759f, 0.1538520f, 0.3104856f, 0.5329522f)
+
+    /** Scales white noise so its power per hertz is the same as at 48 kHz. */
+    fun whiteNoiseScale(sampleRate: Int): Float = kotlin.math.sqrt(sampleRate.toFloat() / REFERENCE_RATE)
   }
 }
 
@@ -875,5 +906,26 @@ internal class BellScheduler(
     if (random.nextFloat() >= perSecond * dtSec) return false
     sinceLastSec = 0f
     return true
+  }
+}
+
+/** Keeps an oscillator phase in cycles within 0..1. */
+internal fun wrap(cycles: Double): Double = if (cycles >= 1.0) cycles - cycles.toLong() else cycles
+
+/**
+ * sin(2 pi * cycles) by table lookup with linear interpolation (error under 1e-6). The drone and bells
+ * need a dozen sines per sample, and on Android Math.sin is a native call: in a debuggable build each
+ * one goes through a slow generic trampoline.
+ */
+internal object SineTable {
+  private const val SIZE = 4_096
+  private val table = FloatArray(SIZE + 1) { kotlin.math.sin(2 * PI * it / SIZE).toFloat() }
+
+  /** [cycles] in 0..1. */
+  fun at(cycles: Double): Float {
+    val x = cycles * SIZE
+    val i = x.toInt().coerceIn(0, SIZE - 1)
+    val a = table[i]
+    return a + (table[i + 1] - a) * (x - i).toFloat()
   }
 }

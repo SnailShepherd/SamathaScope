@@ -6,6 +6,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -32,6 +35,36 @@ internal class FernScene(seed: Long) : PracticeScene {
   private val fern = FractalFern(seed = FractalFern.mix(seed, 0x7EE))
   private val segments = ArrayList<FractalFern.Segment>(FractalFern.MAX_SEGMENTS)
   private val paths = HashMap<Int, Path>()
+  private val lineBatches = HashMap<Int, PointBatch>()
+  private val jointBatches = HashMap<Int, PointBatch>()
+  private val paint = android.graphics.Paint().apply {
+    isAntiAlias = true
+    style = android.graphics.Paint.Style.STROKE
+  }
+
+  /** The shared paint set up for a (width, alpha) batch key. */
+  private fun batchPaint(key: Int, ink: Color, cap: android.graphics.Paint.Cap): android.graphics.Paint {
+    paint.strokeWidth = (key / 16) / 2f
+    paint.strokeCap = cap
+    paint.color = ink.copy(alpha = (key % 16).toFloat() / ALPHA_STEPS).toArgb()
+    return paint
+  }
+
+  /** A growing array of x, y pairs, reused every frame. */
+  private class PointBatch {
+    var points = FloatArray(256)
+    var count = 0
+
+    fun clear() {
+      count = 0
+    }
+
+    fun add(x: Float, y: Float) {
+      if (count + 2 > points.size) points = points.copyOf(points.size * 2)
+      points[count++] = x
+      points[count++] = y
+    }
+  }
   private val flowers = FlowerMemory()
   private val events = ArrayList<SceneEvent>()
   private val blossom = BlossomMeter()
@@ -97,24 +130,66 @@ internal class FernScene(seed: Long) : PracticeScene {
     val share = blossomDensity(blossom.level.toDouble())
     val ink = greyed(p.ink, desat)
     val bloom = greyed(p.blossom, desat * 0.8f)
-    // Curves are batched into one path per (stroke width, alpha) bucket: a few dozen draw calls
-    // instead of thousands. Strokes are capped so big branches stay fine, like Mandelbrot filaments.
+    // How the strokes are drawn matters more than how many there are. A wide antialiased curve is
+    // rasterised on the CPU into a mask the size of its path's bounds, and a batched path spans the
+    // whole screen: a full-screen mask per batch per frame cost more than a whole core. So:
+    // - twigs thinner than HAIRLINE_PX are curves drawn as hairlines (the GPU draws those directly),
+    //   batched into one path per alpha step, with their thinness turned into transparency;
+    // - wider branches are drawn as a few straight pieces with round joints: plain lines and circles
+    //   also go straight to the GPU. Strokes are capped so big branches stay fine, like filaments.
     val maxStroke = (MAX_STROKE_DP * dp).toFloat()
     paths.values.forEach { it.reset() }
     for (s in segments) {
       val stroke = minOf(s.widthPx, maxStroke)
-      val inkAlpha = s.growth * (0.5f + 0.5f * minOf(1f, stroke / 3f))
-      val widthBucket = (stroke * 2f).toInt().coerceIn(1, 255)
+      if (stroke >= HAIRLINE_PX) continue
+      val inkAlpha = s.growth * (0.5f + 0.5f * minOf(1f, stroke / 3f)) * stroke.coerceAtLeast(0.35f)
       val alphaBucket = (inkAlpha * ALPHA_STEPS).toInt().coerceIn(1, ALPHA_STEPS)
-      val path = paths.getOrPut(widthBucket * 16 + alphaBucket) { Path() }
+      val path = paths.getOrPut(alphaBucket) { Path() }
       path.moveTo(s.x0, s.y0)
       path.quadraticTo(s.cx, s.cy, s.x1, s.y1)
     }
     for ((bucket, path) in paths) {
       if (path.isEmpty) continue
-      val width = (bucket / 16) / 2f
-      val alpha = (bucket % 16).toFloat() / ALPHA_STEPS
-      drawPath(path, color = ink.copy(alpha = alpha), style = Stroke(width = width, cap = StrokeCap.Round))
+      drawPath(path, color = ink.copy(alpha = bucket.toFloat() / ALPHA_STEPS), style = Stroke(width = 0f))
+    }
+    // The pieces and joints are batched per (width, alpha) step and drawn with one native call each:
+    // a Compose call per piece cost the main thread more than the drawing saved.
+    lineBatches.values.forEach { it.clear() }
+    jointBatches.values.forEach { it.clear() }
+    for (s in segments) {
+      val stroke = minOf(s.widthPx, maxStroke)
+      if (stroke < HAIRLINE_PX) continue
+      val inkAlpha = s.growth * (0.5f + 0.5f * minOf(1f, stroke / 3f))
+      val key = (stroke * 2f).toInt().coerceIn(1, 255) * 16 + (inkAlpha * ALPHA_STEPS).toInt().coerceIn(1, ALPHA_STEPS)
+      val lines = lineBatches.getOrPut(key) { PointBatch() }
+      val joints = if (stroke >= ROUND_JOINT_PX) jointBatches.getOrPut(key) { PointBatch() } else null
+      var px = s.x0
+      var py = s.y0
+      joints?.add(px, py)
+      // Enough pieces that no corner shows: one per PIECE_PX of length on screen.
+      val pieces = (s.lengthPx / PIECE_PX).toInt().coerceIn(2, MAX_PIECES)
+      for (k in 1..pieces) {
+        val t = k.toFloat() / pieces
+        val u = 1f - t
+        val x = u * u * s.x0 + 2f * u * t * s.cx + t * t * s.x1
+        val y = u * u * s.y0 + 2f * u * t * s.cy + t * t * s.y1
+        lines.add(px, py)
+        lines.add(x, y)
+        if (k < pieces) joints?.add(x, y)
+        px = x
+        py = y
+      }
+    }
+    drawIntoCanvas { canvas ->
+      val native = canvas.nativeCanvas
+      for ((key, batch) in lineBatches) {
+        if (batch.count == 0) continue
+        native.drawLines(batch.points, 0, batch.count, batchPaint(key, ink, android.graphics.Paint.Cap.BUTT))
+      }
+      for ((key, batch) in jointBatches) {
+        if (batch.count == 0) continue
+        native.drawPoints(batch.points, 0, batch.count, batchPaint(key, ink, android.graphics.Paint.Cap.ROUND))
+      }
     }
     // Flowers are decided once per branch, when it first appears as one of the newest twigs at the
     // centre, from the blossom level at that moment. They then stay on their branch, opening fully as
@@ -161,6 +236,12 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val DETAIL_DP = 2.5
     const val MAX_STROKE_DP = 3.5
     const val ALPHA_STEPS = 8
+    /** Strokes thinner than this many pixels are drawn as hairlines (see draw). */
+    const val HAIRLINE_PX = 1.5f
+    /** Wider strokes are drawn as straight pieces about this long, with round joints from this width on. */
+    const val PIECE_PX = 18f
+    const val MAX_PIECES = 16
+    const val ROUND_JOINT_PX = 2.5f
     /** A new flower is a bud this size; it opens fully once its branch is [FLOWER_OPEN_AT_DP] long. */
     const val FLOWER_BUD_DP = 0.8f
     const val FLOWER_FULL_DP = 2.6f

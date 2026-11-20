@@ -59,6 +59,7 @@ internal abstract class PcmStreamEngine(
   private var masterAudibility = 0f
   private var fadeOut = 1f
   private var lastUnderruns = 0
+  private val stats = AudioThreadStats()
 
   /**
    * Fills [out] with [frames] interleaved stereo samples in -1..1, before mute and fades. [dt] is the
@@ -133,6 +134,14 @@ internal abstract class PcmStreamEngine(
     this.settings = settings
   }
 
+  // Its own method, not inline in the endless loop below: the JIT compiles methods by call count, so
+  // per-sample work in a loop that never returns would stay interpreted.
+  private fun toPcm(samples: FloatArray, pcm: ShortArray, master: Float) {
+    for (i in samples.indices) {
+      pcm[i] = ((samples[i] * master).coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+    }
+  }
+
   private fun audioLoop(track: AudioTrack) {
     val samples = FloatArray(frameSize * 2)
     val pcm = ShortArray(frameSize * 2)
@@ -163,16 +172,18 @@ internal abstract class PcmStreamEngine(
       masterAudibility += (1f - exp(-dt / masterTau)) * (masterTarget - masterAudibility)
       val master = masterAudibility * (if (fading) fadeIn else 1f) * fadeOut
 
+      val renderStart = System.nanoTime()
       render(samples, frameSize, dt)
-      for (i in samples.indices) {
-        pcm[i] = ((samples[i] * master).coerceIn(-1f, 1f) * 32767f).toInt().toShort()
-      }
+      val renderNs = System.nanoTime() - renderStart
+      toPcm(samples, pcm, master)
       track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+      stats.block(renderNs, System.nanoTime(), dt)
       val underruns = track.underrunCount
       if (underruns > lastUnderruns) {
-        Log.w(TAG, "Audio underrun: track ran dry ${underruns - lastUnderruns} time(s), $underruns in total")
+        Log.w(TAG, "Audio underrun: track ran dry ${underruns - lastUnderruns} time(s), $underruns in total. ${stats.summary()}")
         lastUnderruns = underruns
       }
+      if (stats.due()) Log.i(TAG, stats.summaryAndReset())
     }
   }
 
@@ -180,5 +191,52 @@ internal abstract class PcmStreamEngine(
     const val FADE_OUT_SECONDS = 0.6f
     const val FADE_IN_SECONDS = 0.8f
     const val TAG = "FeedbackAudio"
+  }
+}
+
+/**
+ * Timing of the audio thread, logged every [PERIOD_SEC] and with each underrun: how long rendering a
+ * block took, and the longest gap between two blocks. A gap longer than the track's buffer is an
+ * underrun; long gaps with short renders mean the thread was kept off the CPU (or paused), not slow.
+ */
+internal class AudioThreadStats {
+  private var blocks = 0
+  private var renderSumNs = 0L
+  private var renderMaxNs = 0L
+  private var lastEndNs = 0L
+  private var gapMaxNs = 0L
+  private var audioSec = 0f
+
+  fun block(renderNs: Long, endNs: Long, dt: Float) {
+    blocks++
+    renderSumNs += renderNs
+    renderMaxNs = maxOf(renderMaxNs, renderNs)
+    if (lastEndNs != 0L) gapMaxNs = maxOf(gapMaxNs, endNs - lastEndNs)
+    lastEndNs = endNs
+    audioSec += dt
+  }
+
+  fun due(): Boolean = audioSec >= PERIOD_SEC
+
+  fun summary(): String {
+    val avg = if (blocks == 0) 0.0 else renderSumNs / 1e6 / blocks
+    val load = if (audioSec <= 0f) 0.0 else renderSumNs / 1e9 / audioSec * 100
+    return "Render avg %.2f ms, max %.1f ms (%.1f%% of real time); longest gap between blocks %.0f ms".format(
+      avg, renderMaxNs / 1e6, load, gapMaxNs / 1e6,
+    )
+  }
+
+  fun summaryAndReset(): String {
+    val text = "Audio thread, last ${PERIOD_SEC.toInt()} s: " + summary()
+    blocks = 0
+    renderSumNs = 0L
+    renderMaxNs = 0L
+    gapMaxNs = 0L
+    audioSec = 0f
+    return text
+  }
+
+  private companion object {
+    const val PERIOD_SEC = 30f
   }
 }
