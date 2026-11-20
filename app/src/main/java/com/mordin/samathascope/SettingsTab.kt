@@ -1,6 +1,7 @@
 package com.mordin.samathascope
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -119,11 +120,14 @@ internal fun SettingsTab(
         onCheckedChange = onRecordingChange,
       )
       Row(verticalAlignment = Alignment.CenterVertically) {
-        LabeledCheckbox(
-          checked = ui.notch50Enabled,
-          label = stringResource(R.string.notch_50_enabled),
-          onCheckedChange = onNotch50Change,
-        )
+        // The label may wrap; it must leave room for the ⓘ.
+        Box(Modifier.weight(1f, fill = false)) {
+          LabeledCheckbox(
+            checked = ui.notch50Enabled,
+            label = stringResource(R.string.notch_50_enabled),
+            onCheckedChange = onNotch50Change,
+          )
+        }
         InfoButton(stringResource(R.string.notch_50_enabled), stringResource(R.string.notch_50_helper))
       }
       ui.lastRecordingPath?.let {
@@ -197,7 +201,7 @@ private fun DebugReplayCapture(
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.debug_raw_replay_title), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.debug_raw_replay_title), fontWeight = FontWeight.SemiBold)
         InfoButton(
           stringResource(R.string.debug_raw_replay_title),
           stringResource(R.string.debug_raw_replay_helper) + "\n\n" + stringResource(R.string.debug_raw_replay_storage_hint),
