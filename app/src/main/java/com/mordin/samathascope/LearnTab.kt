@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -123,7 +124,34 @@ private fun MetricsView() {
 @Composable
 private fun FoundationsView() {
   LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
-  LearnCard(R.string.learn_samatha_title, R.string.learn_samatha_body)
+  LearnCard(
+    R.string.learn_samatha_title,
+    R.string.learn_samatha_body,
+    chips = listOf(LearnLink(R.string.link_samatha, wiki("Samatha"))),
+  )
+  LearnCard(
+    R.string.learn_bands_title,
+    R.string.learn_bands_body,
+    chips = listOf(
+      LearnLink(R.string.link_eeg, wiki("Electroencephalography")),
+      LearnLink(R.string.link_delta, wiki("Delta_wave")),
+      LearnLink(R.string.link_theta, wiki("Theta_wave")),
+      LearnLink(R.string.link_alpha, wiki("Alpha_wave")),
+      LearnLink(R.string.link_beta, wiki("Beta_wave")),
+      LearnLink(R.string.link_gamma, wiki("Gamma_wave")),
+    ),
+  )
+  LearnCard(
+    R.string.learn_terms_title,
+    R.string.learn_terms_body,
+    chips = listOf(
+      LearnLink(R.string.link_mind_wandering, wiki("Mind-wandering")),
+      LearnLink(R.string.link_default_mode_network, wiki("Default_mode_network")),
+      LearnLink(R.string.link_five_hindrances, wiki("Five_hindrances")),
+      LearnLink(R.string.link_emg, wiki("Electromyography")),
+      LearnLink(R.string.link_neurofeedback, wiki("Neurofeedback")),
+    ),
+  )
   LearnCard(
     R.string.learn_suttas_title,
     R.string.learn_suttas_body,
@@ -159,7 +187,14 @@ private fun FoundationsView() {
 }
 
 @Composable
-private fun LearnCard(title: Int, body: Int, highlighted: Boolean = false, links: List<LearnLink> = emptyList()) {
+private fun LearnCard(
+  title: Int,
+  body: Int,
+  highlighted: Boolean = false,
+  links: List<LearnLink> = emptyList(),
+  /** Short one-tap links (e.g. to Wikipedia), wrapped as small chips under the text. */
+  chips: List<LearnLink> = emptyList(),
+) {
   val uriHandler = LocalUriHandler.current
   LearnBox(highlighted) {
     Text(stringResource(title), fontWeight = FontWeight.SemiBold)
@@ -169,8 +204,21 @@ private fun LearnCard(title: Int, body: Int, highlighted: Boolean = false, links
         Text(stringResource(link.label), style = MaterialTheme.typography.bodySmall)
       }
     }
+    if (chips.isNotEmpty()) {
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        chips.forEach { link ->
+          AssistChip(
+            onClick = { uriHandler.openUri(link.url) },
+            label = { Text(stringResource(link.label), style = MaterialTheme.typography.labelSmall) },
+          )
+        }
+      }
+    }
   }
 }
+
+/** A Wikipedia article in English; opens in the browser when online. */
+private fun wiki(article: String) = "https://en.wikipedia.org/wiki/$article"
 
 /** A card nested inside the Learn focus panel, on the plain surface colour so it stands out. */
 @Composable

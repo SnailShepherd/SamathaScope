@@ -1,7 +1,6 @@
 package com.mordin.samathascope
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,7 +41,6 @@ internal fun SettingsTab(
   onGMaxDbChange: (Int) -> Unit,
   onToggleSoundPreview: () -> Unit,
   onSoundPreviewValueChange: (Float) -> Unit,
-  onMetricWindowChange: (Int) -> Unit,
   onRecordingChange: (Boolean) -> Unit,
   onShareLatestSession: () -> Unit,
   onThemeModeChange: (ThemeMode) -> Unit,
@@ -61,7 +59,7 @@ internal fun SettingsTab(
     // Sound is split by kind: what plays and a preview, how loud each part is, what it sounds like,
     // and how it follows you. Levels never sit next to thresholds.
     Panel {
-      PanelTitle(R.string.settings_audio_title, info = R.string.soundscape_helper)
+      PanelTitle(R.string.settings_audio_title, info = infoOf(null to R.string.soundscape_helper, R.string.preview_title to R.string.preview_helper))
       LabeledCheckbox(
         checked = ui.audioEnabled,
         label = stringResource(R.string.audio_enabled),
@@ -71,7 +69,7 @@ internal fun SettingsTab(
     }
 
     Panel {
-      PanelTitle(R.string.sound_levels_title, info = R.string.sound_levels_helper)
+      PanelTitle(R.string.sound_levels_title, info = infoOf(null to R.string.sound_levels_helper))
       SoundLevels(ui.soundscape, ui.gMaxDb, onGMaxDbChange, onSoundscapeChange)
     }
 
@@ -81,7 +79,7 @@ internal fun SettingsTab(
     }
 
     Panel {
-      PanelTitle(R.string.sound_response_title, info = R.string.sound_response_helper)
+      PanelTitle(R.string.sound_response_title, info = infoOf(null to R.string.sound_response_helper))
       SoundResponses(ui.soundscape, onSoundscapeChange)
       TextButton(onClick = { onSoundscapeChange(SoundscapeSettings()) }) {
         Text(stringResource(R.string.soundscape_reset))
@@ -89,8 +87,8 @@ internal fun SettingsTab(
     }
 
     Panel {
-      PanelTitle(R.string.settings_session_title)
-      SettingLabel(stringResource(R.string.section_feedback_source), info = stringResource(R.string.feedback_source_helper))
+      PanelTitle(R.string.settings_session_title, info = infoOf(R.string.section_feedback_source to R.string.feedback_source_helper))
+      SettingLabel(stringResource(R.string.section_feedback_source))
       FeedbackSourceDropdown(
         selected = ui.feedbackMetric,
         options = MetricGlossary.feedbackSourceMetrics(),
@@ -99,50 +97,32 @@ internal fun SettingsTab(
     }
 
     Panel {
-      PanelTitle(R.string.settings_practice_title)
+      PanelTitle(R.string.settings_practice_title, info = infoOf(R.string.practice_blossom_speed to R.string.practice_blossom_speed_helper))
       BlossomSpeedSelector(ui.blossomSpeed, onBlossomSpeedChange)
     }
 
     Panel {
-      PanelTitle(R.string.settings_plot_title, info = R.string.settings_plot_helper)
-      WindowSecondsSlider(
-        selectedSeconds = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds,
-        options = METRIC_WINDOW_OPTIONS,
-        onSelected = onMetricWindowChange,
-      )
-    }
-
-    Panel {
-      PanelTitle(R.string.settings_data_title)
+      PanelTitle(R.string.settings_data_title, info = infoOf(R.string.notch_50_enabled to R.string.notch_50_helper, R.string.share_last_session to R.string.share_last_session_helper))
       LabeledCheckbox(
         checked = ui.recordingEnabled,
         label = stringResource(R.string.record_local),
         onCheckedChange = onRecordingChange,
       )
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        // The label may wrap; it must leave room for the ⓘ.
-        Box(Modifier.weight(1f, fill = false)) {
-          LabeledCheckbox(
-            checked = ui.notch50Enabled,
-            label = stringResource(R.string.notch_50_enabled),
-            onCheckedChange = onNotch50Change,
-          )
-        }
-        InfoButton(stringResource(R.string.notch_50_enabled), stringResource(R.string.notch_50_helper))
-      }
+      LabeledCheckbox(
+        checked = ui.notch50Enabled,
+        label = stringResource(R.string.notch_50_enabled),
+        onCheckedChange = onNotch50Change,
+      )
       ui.lastRecordingPath?.let {
         Text(stringResource(R.string.saved_under, it), style = MaterialTheme.typography.bodySmall)
       }
       Spacer(Modifier.height(6.dp))
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(
-          onClick = onShareLatestSession,
-          enabled = ui.recordedSessionAvailable && !ui.recordingActive,
-          modifier = Modifier.testTag("settings_share_last_session"),
-        ) {
-          Text(stringResource(R.string.share_last_session))
-        }
-        InfoButton(stringResource(R.string.share_last_session), stringResource(R.string.share_last_session_helper))
+      OutlinedButton(
+        onClick = onShareLatestSession,
+        enabled = ui.recordedSessionAvailable && !ui.recordingActive,
+        modifier = Modifier.testTag("settings_share_last_session"),
+      ) {
+        Text(stringResource(R.string.share_last_session))
       }
       // Why sharing is unavailable is the current state, so it stays on screen.
       when {
@@ -161,7 +141,7 @@ internal fun SettingsTab(
     }
 
     Panel {
-      PanelTitle(R.string.developer_options_title, info = R.string.developer_options_helper)
+      PanelTitle(R.string.developer_options_title, info = infoOf(null to R.string.developer_options_helper))
       LabeledCheckbox(
         checked = ui.developerOptionsEnabled,
         label = stringResource(R.string.developer_options_enabled),
@@ -200,8 +180,8 @@ private fun DebugReplayCapture(
   onCancelDebugRawLoopCapture: () -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.debug_raw_replay_title), fontWeight = FontWeight.SemiBold)
+      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.debug_raw_replay_title), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         InfoButton(
           stringResource(R.string.debug_raw_replay_title),
           stringResource(R.string.debug_raw_replay_helper) + "\n\n" + stringResource(R.string.debug_raw_replay_storage_hint),
@@ -242,46 +222,24 @@ private fun DebugReplayCapture(
 }
 
 @Composable
-private fun WindowSecondsSlider(
-  selectedSeconds: Int,
-  options: List<Int>,
-  onSelected: (Int) -> Unit,
-) {
-  val selectedIndex = options.indexOf(selectedSeconds).coerceAtLeast(0)
-
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(stringResource(R.string.plot_window_label), style = MaterialTheme.typography.bodySmall)
-    Text(windowLabel(selectedSeconds), style = MaterialTheme.typography.labelMedium)
-    Slider(
-      value = selectedIndex.toFloat(),
-      onValueChange = { value ->
-        val nextIndex = value.roundToInt().coerceIn(0, options.lastIndex)
-        onSelected(options[nextIndex])
-      },
-      valueRange = 0f..options.lastIndex.toFloat(),
-      steps = (options.size - 2).coerceAtLeast(0),
-    )
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      options.forEach { seconds ->
-        Text(
-          text = windowLabel(seconds),
-          style = MaterialTheme.typography.labelSmall,
-        )
-      }
-    }
+private fun PanelTitle(text: Int, info: String? = null) {
+  Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp)) {
+    Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    info?.let { InfoButton(stringResource(text), it) }
   }
 }
 
-/** A panel's heading, with an ⓘ for its explanation when it has one. */
+/**
+ * The text of a box's ⓘ: each part's explanation under its setting's name (no name for the box's
+ * own introduction), separated by blank lines.
+ */
 @Composable
-private fun PanelTitle(text: Int, info: Int? = null) {
-  Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 36.dp)) {
-    Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-    info?.let { InfoButton(stringResource(text), stringResource(it)) }
+private fun infoOf(vararg parts: Pair<Int?, Int>): String {
+  val lines = ArrayList<String>(parts.size)
+  for ((name, text) in parts) {
+    lines += if (name == null) stringResource(text) else stringResource(name) + ": " + stringResource(text)
   }
+  return lines.joinToString("\n\n")
 }
 
 /** A short status line under a control (explanations go behind an ⓘ instead). */
@@ -297,7 +255,7 @@ private fun Helper(text: Int) {
 
 /** A setting's name on the left and its current value on the right, above its control. */
 @Composable
-private fun SettingLabel(name: String, value: String? = null, info: String? = null) {
+private fun SettingLabel(name: String, value: String? = null) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
@@ -306,7 +264,6 @@ private fun SettingLabel(name: String, value: String? = null, info: String? = nu
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    info?.let { InfoButton(name, it) }
     Spacer(Modifier.weight(1f))
     value?.let {
       Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -316,12 +273,12 @@ private fun SettingLabel(name: String, value: String? = null, info: String? = nu
 
 /** A group heading inside a panel, with a thin rule above it. */
 @Composable
-private fun GroupTitle(text: Int, info: Int? = null) {
+private fun GroupTitle(text: Int, info: String? = null) {
   Column(modifier = Modifier.padding(top = 12.dp)) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp).heightIn(min = 36.dp)) {
-      Text(stringResource(text), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-      info?.let { InfoButton(stringResource(text), stringResource(it)) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 36.dp)) {
+      Text(stringResource(text), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+      info?.let { InfoButton(stringResource(text), it) }
     }
   }
 }
@@ -329,7 +286,7 @@ private fun GroupTitle(text: Int, info: Int? = null) {
 /** Plays the sound with the current settings, at a chosen point between restless and settled. */
 @Composable
 private fun SoundPreview(ui: UiState, onToggle: () -> Unit, onValueChange: (Float) -> Unit) {
-  SettingLabel(stringResource(R.string.preview_title), info = stringResource(R.string.preview_helper))
+  SettingLabel(stringResource(R.string.preview_title))
   if (ui.sessionRunning) {
     Helper(R.string.preview_during_session)
     return
@@ -400,7 +357,7 @@ private fun SoundLevels(settings: SoundscapeSettings, volumeDb: Int, onVolumeCha
 /** What the sounds are: the sea or wind's movement and colour, and the drone's key. */
 @Composable
 private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
-  GroupTitle(R.string.soundscape_bed_title, info = R.string.soundscape_bed_helper)
+  GroupTitle(R.string.soundscape_bed_title, info = infoOf(null to R.string.soundscape_bed_helper, R.string.noise_color_label to R.string.noise_color_helper))
   SettingLabel(stringResource(R.string.soundscape_bed_movement))
   Choices(
     listOf(
@@ -410,7 +367,7 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
     ),
     settings.texture,
   ) { onChange(settings.copy(texture = it)) }
-  SettingLabel(stringResource(R.string.noise_color_label), info = stringResource(R.string.noise_color_helper))
+  SettingLabel(stringResource(R.string.noise_color_label))
   Choices(
     listOf(
       NoiseColor.BROWN to stringResource(R.string.noise_color_brown),
@@ -420,16 +377,16 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
     settings.noiseColor,
   ) { onChange(settings.copy(noiseColor = it)) }
 
-  GroupTitle(R.string.soundscape_drops_title, info = R.string.soundscape_drops_helper)
-  SettingLabel(
-    stringResource(R.string.drop_kind_title),
-    info = stringResource(
+  GroupTitle(
+    R.string.soundscape_drops_title,
+    info = stringResource(R.string.soundscape_drops_helper) + "\n\n" + stringResource(
       R.string.drop_kinds_info,
       stringResource(R.string.drop_kind_water_helper),
       stringResource(R.string.drop_kind_leaves_helper),
       stringResource(R.string.drop_kind_tuned_helper),
     ),
   )
+  SettingLabel(stringResource(R.string.drop_kind_title))
   Choices(
     listOf(
       DropKind.WATER to stringResource(R.string.drop_kind_water),
@@ -439,11 +396,11 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
     settings.dropKind,
   ) { onChange(settings.copy(dropKind = it)) }
 
-  GroupTitle(R.string.soundscape_drone_title, info = R.string.soundscape_drone_helper)
+  GroupTitle(R.string.soundscape_drone_title, info = infoOf(null to R.string.soundscape_drone_helper))
   SettingLabel(stringResource(R.string.soundscape_drone_pitch))
   Choices(DroneRoot.entries.map { it to it.noteName }, settings.droneRoot) { onChange(settings.copy(droneRoot = it)) }
 
-  GroupTitle(R.string.soundscape_bells_title, info = R.string.soundscape_bells_helper)
+  GroupTitle(R.string.soundscape_bells_title, info = infoOf(null to R.string.soundscape_bells_helper))
   SettingLabel(stringResource(R.string.bell_pitch_title))
   Choices(
     listOf(
@@ -457,18 +414,20 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
 /** How the sound follows you: when the sea quiets and how far, when bells ring, how fast it all moves. */
 @Composable
 private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
-  GroupTitle(R.string.soundscape_bed_title)
+  GroupTitle(
+    R.string.soundscape_bed_title,
+    info = infoOf(R.string.bed_drop_title to R.string.bed_drop_helper, R.string.bed_curve_title to R.string.bed_curve_helper),
+  )
   SettingLabel(
     stringResource(R.string.bed_drop_title),
     stringResource(R.string.db_value, -settings.bedSettledDropDb.roundToInt()),
-    info = stringResource(R.string.bed_drop_helper),
   )
   Slider(
     value = settings.bedSettledDropDb,
     onValueChange = { onChange(settings.copy(bedSettledDropDb = it.roundToInt().toFloat())) },
     valueRange = SoundscapeSettings.BED_DROP_RANGE,
   )
-  SettingLabel(stringResource(R.string.bed_curve_title), info = stringResource(R.string.bed_curve_helper))
+  SettingLabel(stringResource(R.string.bed_curve_title))
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(stringResource(R.string.bed_curve_late), style = MaterialTheme.typography.labelMedium)
     Slider(
@@ -491,7 +450,7 @@ private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSe
     nearest(settings.bellThreshold, SoundscapeSettings.BELLS_LIGHT, SoundscapeSettings.BELLS_STEADY, SoundscapeSettings.BELLS_DEEP),
   ) { onChange(settings.copy(bellThreshold = it)) }
 
-  GroupTitle(R.string.soundscape_response_title, info = R.string.soundscape_response_helper)
+  GroupTitle(R.string.soundscape_response_title, info = infoOf(null to R.string.soundscape_response_helper))
   Choices(
     listOf(
       SoundscapeSettings.RESPONSE_QUICK to stringResource(R.string.response_quick),
@@ -504,7 +463,3 @@ private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSe
 
 /** The option closest to [value], so values saved from the old sliders still select a button. */
 private fun nearest(value: Float, vararg options: Float): Float = options.minBy { kotlin.math.abs(it - value) }
-
-@Composable
-private fun windowLabel(seconds: Int): String =
-  if (seconds == WHOLE_SESSION_WINDOW) stringResource(R.string.plot_window_whole) else stringResource(R.string.seconds_value, seconds)

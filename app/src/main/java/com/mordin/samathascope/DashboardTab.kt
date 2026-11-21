@@ -72,6 +72,7 @@ internal fun DashboardTab(
   onPanRawPlot: (Int) -> Unit,
   onResetRawPlot: () -> Unit,
   onPanMetricPlot: (Int) -> Unit,
+  onMetricWindowChange: (Int) -> Unit,
   onResetMetricPlot: () -> Unit,
   onStartArtefactCalibration: () -> Unit,
   onLaterArtefactCalibration: () -> Unit,
@@ -119,6 +120,7 @@ internal fun DashboardTab(
             onToggleMetric = onToggleMetric,
             onFocusMetricInfo = onFocusMetricInfo,
             onPanPlot = onPanMetricPlot,
+            onWindowChange = onMetricWindowChange,
             onResetToLatest = onResetMetricPlot,
           )
         }
@@ -159,6 +161,7 @@ internal fun DashboardTab(
           onToggleMetric = onToggleMetric,
           onFocusMetricInfo = onFocusMetricInfo,
           onPanPlot = onPanMetricPlot,
+          onWindowChange = onMetricWindowChange,
           onResetToLatest = onResetMetricPlot,
         )
         DiagnosticsSection(ui)
@@ -427,7 +430,6 @@ private fun SessionSection(
         modifier = Modifier.fillMaxWidth()
       )
       Text(ui.calibrationInstruction, style = MaterialTheme.typography.bodySmall)
-      Text(stringResource(R.string.calibration_skip_helper), style = MaterialTheme.typography.bodySmall)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
           onClick = onSkipCalibration,
@@ -471,6 +473,7 @@ private fun RawEegSection(
       yMax = settings.yMax,
       heightDp = 120.dp,
       pannable = !ui.sessionRunning || ui.sessionPaused,
+      windowSeconds = settings.windowSeconds,
       onPan = onPan,
     )
     if (ui.rawPlotOffsetSeconds > 0) {
@@ -492,6 +495,7 @@ private fun MetricExplorerSection(
   onToggleMetric: (PlotType) -> Unit,
   onFocusMetricInfo: (PlotType) -> Unit,
   onPanPlot: (Int) -> Unit,
+  onWindowChange: (Int) -> Unit,
   onResetToLatest: () -> Unit,
 ) {
   val infoEntry = MetricGlossary.entryFor(ui.selectedMetricInfo)
@@ -506,8 +510,22 @@ private fun MetricExplorerSection(
     MultiMetricPlot(
       series = ui.metricPlotSeries,
       pannable = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds != WHOLE_SESSION_WINDOW,
+      windowSeconds = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds,
       onPan = onPanPlot,
     )
+    Spacer(Modifier.height(6.dp))
+    // How much of the session the plot shows, right where it matters.
+    val window = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+      METRIC_WINDOW_OPTIONS.forEach { seconds ->
+        ChoiceButton(
+          label = plotWindowLabel(seconds),
+          selected = seconds == window,
+          onClick = { onWindowChange(seconds) },
+          modifier = Modifier.weight(1f).testTag("dashboard_plot_window_$seconds"),
+        )
+      }
+    }
     Spacer(Modifier.height(8.dp))
     MetricChipRow(
       options = MetricGlossary.dashboardMetrics(),
@@ -552,15 +570,15 @@ private fun DiagnosticsSection(ui: UiState) {
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SETTLEDNESS).plainName), value = ui.settledness)
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.CONTROL).plainName), value = ui.control)
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.ALERTNESS).plainName), value = ui.alertness)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.DROWSY_SCORE).plainName), value = ui.drowsyScore)
+    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SINKING_SCORE).plainName), value = ui.sinkingScore)
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.QUALITY_CONFIDENCE).plainName), value = ui.qualityConfidence)
 
     Spacer(Modifier.height(8.dp))
-    Text(stringResource(R.string.drowsy_contributors_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-    SignedValueRow(label = stringResource(R.string.drowsy_term_tar), value = ui.drowsyTarContribution)
-    SignedValueRow(label = stringResource(R.string.drowsy_term_tbr), value = ui.drowsyTbrContribution)
-    SignedValueRow(label = stringResource(R.string.drowsy_term_entropy), value = ui.drowsyEntropyContribution)
-    SignedValueRow(label = stringResource(R.string.drowsy_term_abr), value = ui.drowsyAbrContribution)
+    Text(stringResource(R.string.sinking_contributors_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+    SignedValueRow(label = stringResource(R.string.sinking_term_tar), value = ui.sinkingTarContribution)
+    SignedValueRow(label = stringResource(R.string.sinking_term_tbr), value = ui.sinkingTbrContribution)
+    SignedValueRow(label = stringResource(R.string.sinking_term_entropy), value = ui.sinkingEntropyContribution)
+    SignedValueRow(label = stringResource(R.string.sinking_term_abr), value = ui.sinkingAbrContribution)
 
     Spacer(Modifier.height(8.dp))
     MetricBar(stringResource(R.string.diagnostic_contact), ui.artefactContact)
@@ -836,7 +854,7 @@ private fun DevicePicker(
 private fun stateLabelLabel(state: StateLabel): String {
   return when (state) {
     StateLabel.SIGNAL_CONTAMINATED -> stringResource(R.string.state_signal_contaminated)
-    StateLabel.DROWSY -> stringResource(R.string.state_drowsy)
+    StateLabel.SINKING -> stringResource(R.string.state_sinking)
     StateLabel.SETTLED -> stringResource(R.string.state_settled)
     StateLabel.EFFORTFUL_FOCUS -> stringResource(R.string.state_effortful_focus)
     StateLabel.MIND_WANDERING -> stringResource(R.string.state_mind_wandering)
@@ -867,3 +885,8 @@ private fun headsetStatusHelperText(status: EegStreamStatus): Int {
     EegStreamStatus.WRONG_RATE -> R.string.headset_status_helper_wrong_rate
   }
 }
+
+/** A plot window choice as shown on its button: seconds, or "Whole" for the whole session. */
+@Composable
+internal fun plotWindowLabel(seconds: Int): String =
+  if (seconds == WHOLE_SESSION_WINDOW) stringResource(R.string.plot_window_whole) else stringResource(R.string.seconds_value, seconds)

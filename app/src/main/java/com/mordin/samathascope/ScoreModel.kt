@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 enum class StateLabel {
   SIGNAL_CONTAMINATED,
-  DROWSY,
+  SINKING,
   SETTLED,
   EFFORTFUL_FOCUS,
   MIND_WANDERING,
@@ -62,7 +62,7 @@ data class FeatureZScores(
 
 data class StateProbabilities(
   val contaminated: Float,
-  val drowsy: Float,
+  val sinking: Float,
   val settled: Float,
   val effortfulFocus: Float,
   val mindWandering: Float,
@@ -71,7 +71,7 @@ data class StateProbabilities(
   fun valueFor(label: StateLabel): Float {
     return when (label) {
       StateLabel.SIGNAL_CONTAMINATED -> contaminated
-      StateLabel.DROWSY -> drowsy
+      StateLabel.SINKING -> sinking
       StateLabel.SETTLED -> settled
       StateLabel.EFFORTFUL_FOCUS -> effortfulFocus
       StateLabel.MIND_WANDERING -> mindWandering
@@ -85,8 +85,8 @@ data class ClassifierOutput(
   val quality: QualityMetrics,
   val zScores: FeatureZScores,
   val probabilities: StateProbabilities,
-  val drowsinessEvidence: DrowsinessEvidence,
-  val drowsyScore: Float,
+  val sinkingEvidence: SinkingEvidence,
+  val sinkingScore: Float,
   val settledScore: Float,
   val effortfulFocusScore: Float,
   val mindWanderingScore: Float,
@@ -97,7 +97,7 @@ data class ClassifierOutput(
   val meditationProxy: Float,
 )
 
-data class DrowsinessEvidence(
+data class SinkingEvidence(
   val tarContribution: Float,
   val tbrContribution: Float,
   val entropyContribution: Float,
@@ -185,15 +185,15 @@ class ScoreModel {
     val tbrContribution = 0.9f * z.tbr
     val entropyContribution = -0.7f * z.entropy
     val abrContribution = -0.4f * z.abr
-    val drowsyLogit = tarContribution + tbrContribution + entropyContribution + abrContribution
-    val d = sigmoid(drowsyLogit)
+    val sinkingLogit = tarContribution + tbrContribution + entropyContribution + abrContribution
+    val d = sigmoid(sinkingLogit)
     val m = sigmoid((1.0f * z.abr) - (0.6f * z.tar) + (0.4f * z.entropy) - (0.3f * z.emg))
     val f = sigmoid((-0.9f * z.abr) - (0.7f * z.tbr) + (0.4f * z.logBeta) - (0.2f * z.entropy))
     val w = sigmoid((0.9f * z.tbr) - (0.4f * z.abr) - (0.2f * z.entropy))
 
     val cleanProbabilities = StateProbabilities(
       contaminated = if (quality.isContaminated) 1f else quality.artefactScore,
-      drowsy = if (quality.isContaminated) 0f else d,
+      sinking = if (quality.isContaminated) 0f else d,
       settled = if (quality.isContaminated || d > 0.65f) 0f else m,
       effortfulFocus = if (quality.isContaminated || d > 0.65f) 0f else f,
       mindWandering = if (quality.isContaminated || d > 0.65f) 0f else w,
@@ -202,7 +202,7 @@ class ScoreModel {
 
     val rawStateLabel = when {
       quality.isContaminated -> StateLabel.SIGNAL_CONTAMINATED
-      d > 0.65f -> StateLabel.DROWSY
+      d > 0.65f -> StateLabel.SINKING
       m >= f && m >= w && m > 0.55f -> StateLabel.SETTLED
       f >= m && f >= w && f > 0.55f -> StateLabel.EFFORTFUL_FOCUS
       w > 0.55f -> StateLabel.MIND_WANDERING
@@ -211,7 +211,7 @@ class ScoreModel {
 
     val alertness = clamp01(1f - d)
     val control = sigmoid(-z.tbr)
-    // Settledness aims for relaxed-but-awake balance rather than theta-heavy drowsiness.
+    // Settledness aims for relaxed-but-awake balance rather than theta-heavy sinking.
     val settledness = sigmoid(z.abr - (0.5f * z.tar))
     // Geometric mean, so a neutral baseline (both factors at 0.5) reads 50% before quality weighting,
     // and a high reading needs both settledness and alertness high together.
@@ -222,14 +222,14 @@ class ScoreModel {
       quality = quality,
       zScores = z,
       probabilities = cleanProbabilities,
-      drowsinessEvidence = DrowsinessEvidence(
+      sinkingEvidence = SinkingEvidence(
         tarContribution = tarContribution,
         tbrContribution = tbrContribution,
         entropyContribution = entropyContribution,
         abrContribution = abrContribution,
-        logit = drowsyLogit,
+        logit = sinkingLogit,
       ),
-      drowsyScore = d,
+      sinkingScore = d,
       settledScore = m,
       effortfulFocusScore = f,
       mindWanderingScore = w,

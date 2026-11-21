@@ -34,11 +34,11 @@ class ScoreModelTest {
   }
 
   @Test
-  fun classify_separatesDrowsyFromSettled() {
+  fun classify_separatesSinkingFromSettled() {
     val scorer = ScoreModel()
     scorer.setCalibration(calibration())
 
-    val drowsy = scorer.classify(
+    val sinking = scorer.classify(
       poorSignal = 10,
       features = feature(
         tbr = 0.8f,
@@ -59,10 +59,10 @@ class ScoreModelTest {
       ),
     )
 
-    assertThat(drowsy.rawStateLabel).isEqualTo(StateLabel.DROWSY)
-    assertThat(drowsy.drowsyScore).isGreaterThan(0.65f)
+    assertThat(sinking.rawStateLabel).isEqualTo(StateLabel.SINKING)
+    assertThat(sinking.sinkingScore).isGreaterThan(0.65f)
     assertThat(settled.rawStateLabel).isEqualTo(StateLabel.SETTLED)
-    assertThat(settled.meditationProxy).isGreaterThan(drowsy.meditationProxy)
+    assertThat(settled.meditationProxy).isGreaterThan(sinking.meditationProxy)
   }
 
   @Test

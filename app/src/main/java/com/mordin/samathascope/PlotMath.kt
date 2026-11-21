@@ -9,6 +9,11 @@ data class PlotPoint(
  * Turns horizontal drag distance into whole pan steps (seconds), keeping the sub-step remainder so
  * slow drags still pan and fast drags pan proportionally.
  */
+/**
+ * Turns a horizontal drag into whole seconds of scrolling. [pixelsPerStep] is how far the finger
+ * moves per second of data; the plots set it so the trace follows the finger (a drag across the
+ * whole plot moves one whole window).
+ */
 class DragPanAccumulator(private val pixelsPerStep: Float = 18f) {
   private var carry = 0f
 

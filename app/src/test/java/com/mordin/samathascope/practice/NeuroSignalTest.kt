@@ -8,7 +8,7 @@ import org.junit.Test
 class NeuroSignalAdapterTest {
 
   private fun NeuroSignalAdapter.feed(raw: Float, atMs: Long, contaminated: Boolean = false) =
-    update(rawMetric = raw, contaminated = contaminated, state = StateLabel.SETTLED, drowsy = 0f, atMs = atMs)
+    update(rawMetric = raw, contaminated = contaminated, state = StateLabel.SETTLED, sinking = 0f, atMs = atMs)
 
   @Test
   fun afterWarmup_typicalValueMapsNearMiddleEvenWhenRawIsLow() {

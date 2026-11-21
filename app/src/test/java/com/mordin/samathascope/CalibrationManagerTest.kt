@@ -127,6 +127,21 @@ class CalibrationManagerTest {
   }
 
   @Test
+  fun startsWithTheChosenEyesState() {
+    val clock = longArrayOf(0L)
+    val manager = CalibrationManager(calibrationSeconds = 60, nowMs = { clock[0] })
+    manager.reset(SessionMode.EYES_CLOSED)
+    clock[0] = 10_000L
+    assertThat(manager.currentPhase()).isEqualTo(SessionMode.EYES_CLOSED)
+    clock[0] = 31_000L
+    assertThat(manager.currentPhase()).isEqualTo(SessionMode.EYES_OPEN)
+    // Default (and automatic eyes mode): eyes open first.
+    manager.reset()
+    clock[0] = 41_000L
+    assertThat(manager.currentPhase()).isEqualTo(SessionMode.EYES_OPEN)
+  }
+
+  @Test
   fun windowsContainingAPause_areNotPure() {
     val clock = longArrayOf(0L)
     val manager = CalibrationManager(calibrationSeconds = 60, nowMs = { clock[0] })

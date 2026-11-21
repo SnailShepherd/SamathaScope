@@ -28,7 +28,7 @@ internal fun metricColorFor(type: PlotType): Color {
     PlotType.SETTLEDNESS -> Color(0xFF4E9F3D)
     PlotType.CONTROL -> Color(0xFFB56A00)
     PlotType.ALERTNESS -> Color(0xFFE08A1E)
-    PlotType.DROWSY_SCORE -> Color(0xFF6E6A8A)
+    PlotType.SINKING_SCORE -> Color(0xFF6E6A8A)
     PlotType.ARTEFACT_SCORE -> Color(0xFFC15F7A)
     PlotType.QUALITY_CONFIDENCE -> Color(0xFF568CA7)
     PlotType.EFFORTFUL_FOCUS_SCORE -> Color(0xFF7A6FF0)
@@ -46,6 +46,8 @@ internal fun WaveformPlot(
   yMax: Float,
   heightDp: androidx.compose.ui.unit.Dp = 180.dp,
   pannable: Boolean = false,
+  /** Seconds of data across the plot, so a drag scrolls as far as the finger moves. */
+  windowSeconds: Int = 10,
   onPan: (Int) -> Unit = {},
 ) {
   if (samples.size < 8) return
@@ -59,9 +61,10 @@ internal fun WaveformPlot(
       .height(heightDp)
       .background(colorScheme.surface)
       .border(1.dp, colorScheme.outline, RoundedCornerShape(4.dp))
-      .pointerInput(pannable) {
+      .pointerInput(pannable, windowSeconds) {
         if (!pannable) return@pointerInput
-        val accumulator = DragPanAccumulator()
+        // The trace follows the finger: the plot's width is one window of data.
+        val accumulator = DragPanAccumulator((size.width.toFloat() / windowSeconds.coerceAtLeast(1)).coerceAtLeast(1f))
         detectHorizontalDragGestures { _, dragAmount ->
           val seconds = accumulator.add(dragAmount)
           if (seconds != 0) onPan(seconds)
@@ -96,6 +99,8 @@ internal fun WaveformPlot(
 internal fun MultiMetricPlot(
   series: Map<PlotType, List<Float>>,
   pannable: Boolean = false,
+  /** Seconds of data across the plot, so a drag scrolls as far as the finger moves. */
+  windowSeconds: Int = 60,
   onPan: (Int) -> Unit = {},
 ) {
   if (series.isEmpty()) return
@@ -107,9 +112,10 @@ internal fun MultiMetricPlot(
       .height(220.dp)
       .background(colorScheme.surface)
       .border(1.dp, colorScheme.outline, RoundedCornerShape(4.dp))
-      .pointerInput(pannable) {
+      .pointerInput(pannable, windowSeconds) {
         if (!pannable) return@pointerInput
-        val accumulator = DragPanAccumulator()
+        // The trace follows the finger: the plot's width is one window of data.
+        val accumulator = DragPanAccumulator((size.width.toFloat() / windowSeconds.coerceAtLeast(1)).coerceAtLeast(1f))
         detectHorizontalDragGestures { _, dragAmount ->
           val seconds = accumulator.add(dragAmount)
           if (seconds != 0) onPan(seconds)

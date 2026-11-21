@@ -16,6 +16,9 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.Log
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import androidx.core.graphics.withClip
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -293,7 +296,7 @@ internal class InkTowerPainter(private val seed: Long) {
       val fade = 0.125f + 0.03f * i
       val bandH = l[1] * 1.15f + fade
       val bh = max(8, (h * bandH * BACKDROP_RES).toInt())
-      val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+      val bmp = createBitmap(bw, bh)
       paintRidge(bmp, InkRidges.heights(seed * 31 + i, l[2].toInt(), 160), l[1] / bandH, fade / bandH, p.ridges[i], seed * 37 + i)
       ridges += Band(bmp, l[0], bandH, l[3], 0.0)
       // A fog band at each ridge's foot.
@@ -342,16 +345,13 @@ internal class InkTowerPainter(private val seed: Long) {
     paint.strokeWidth = 3f
     paint.color = withAlpha(mix(color, rgb(0, 0, 0), 0.15f), 70)
     paint.maskFilter = BlurMaskFilter(2.5f, BlurMaskFilter.Blur.NORMAL)
-    c.save()
-    c.clipPath(path)
-    c.drawPath(line, paint)
-    c.restore()
+    c.withClip(path) { drawPath(line, paint) }
     multiplyAlpha(c, noise(bmp.width, bmp.height, 22, 8, noiseSeed, 150, 255))
   }
 
   /** A soft horizontal band of fog, twice the screen wide so it can drift, broken up into wisps. */
   private fun fogBand(w: Int, h: Int, color: Int, noiseSeed: Long): Bitmap {
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(w, h)
     val c = Canvas(bmp)
     paint.reset()
     paint.shader = LinearGradient(
@@ -368,7 +368,7 @@ internal class InkTowerPainter(private val seed: Long) {
     val pxPerM = height / TowerGame.VIEW_HEIGHT.toFloat() * BACKDROP_RES
     val bw = (CRAG_WIDTH * pxPerM).toInt().coerceAtLeast(8)
     val bh = (CRAG_DEPTH * pxPerM).toInt().coerceAtLeast(8)
-    val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(bw, bh)
     val c = Canvas(bmp)
     val rnd = Random(seed * 53)
     val cx = bw / 2f
@@ -421,7 +421,7 @@ internal class InkTowerPainter(private val seed: Long) {
       val lw = max(2, w / (cell * stretchX) + 2)
       val lh = max(2, h / cell + 2)
       val px = IntArray(lw * lh) { argb(lo + rnd.nextInt(hi - lo + 1), 0, 0, 0) }
-      return Bitmap.createScaledBitmap(Bitmap.createBitmap(px, lw, lh, Bitmap.Config.ARGB_8888), w, h, true)
+      return Bitmap.createBitmap(px, lw, lh, Bitmap.Config.ARGB_8888).scale(w, h)
     }
     val out = lattice(coarse).copy(Bitmap.Config.ARGB_8888, true)
     val c = Canvas(out)
@@ -614,7 +614,7 @@ internal class InkTowerPainter(private val seed: Long) {
     val outline = Path()
     v.forEachIndexed { i, q -> if (i == 0) outline.moveTo(px(q.x), py(q.y)) else outline.lineTo(px(q.x), py(q.y)) }
     outline.close()
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(w, h)
     val c = Canvas(bmp)
     val top = margin
     val bottom = h - margin
@@ -648,7 +648,7 @@ internal class InkTowerPainter(private val seed: Long) {
 
   /** Lays [color] onto the stone through [mask] (ramped by [ramp]), only where the stone is, weighted low or high. */
   private fun wash(c: Canvas, w: Int, h: Int, color: Int, alpha: Int, mask: Bitmap, ramp: ColorMatrix, low: Boolean) {
-    val layer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val layer = createBitmap(w, h)
     val lc = Canvas(layer)
     lc.drawColor(color)
     multiplyAlpha(lc, mask, ColorMatrixColorFilter(ramp))
@@ -777,7 +777,7 @@ internal class InkTowerPainter(private val seed: Long) {
     val scale = job.scale
     val w = (2 * FROZEN_HALF_WIDTH * scale).toInt().coerceAtLeast(8)
     val h = ((job.top - job.bottom) * scale).toInt().coerceAtLeast(8)
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(w, h)
     val c = Canvas(bmp)
     fun lx(x: Double) = ((x + FROZEN_HALF_WIDTH) * scale).toFloat()
     fun ly(y: Double) = ((job.top - y) * scale).toFloat()
@@ -800,15 +800,14 @@ internal class InkTowerPainter(private val seed: Long) {
     t.paint.maskFilter = BlurMaskFilter(max(1f, 0.02f * scale), BlurMaskFilter.Blur.NORMAL)
     t.paint.color = withAlpha(p.shadow, 130)
     for (i in 0 until job.stones.size - 1) {
-      c.save()
-      c.clipPath(outlines[i])
-      c.translate(0f, (0.05 * scale).toFloat())
-      c.drawPath(outlines[i + 1], t.paint)
-      c.restore()
+      c.withClip(outlines[i]) {
+        translate(0f, (0.05 * scale).toFloat())
+        drawPath(outlines[i + 1], t.paint)
+      }
     }
     // Vines, drawn apart and then laid only over stone (SRC_ATOP keeps the layer's own coverage),
     // which is much cheaper than clipping every stroke to the stones' outlines.
-    val vineLayer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val vineLayer = createBitmap(w, h)
     drawVines(Canvas(vineLayer), job, t, ::lx, ::ly)
     t.paint.reset()
     t.paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)

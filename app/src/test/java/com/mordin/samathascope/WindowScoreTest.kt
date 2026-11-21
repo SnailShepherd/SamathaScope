@@ -58,7 +58,7 @@ class WindowScoreTest {
       artefactScore = 0.1f,
       qualityConfidence = 0.9f,
       meditationProxy = meditationProxy,
-      displayedDrowsyScore = 0.2f,
+      displayedSinkingScore = 0.2f,
       displayedState = StateLabel.SETTLED,
     )
 }

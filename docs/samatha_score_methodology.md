@@ -9,7 +9,7 @@ The app does not try to infer whole-brain meditation depth from one dry frontal 
 Design goals:
 
 - reward relaxed alertness rather than mere quietness
-- separate drowsiness from settled practice
+- separate sinking from settled practice
 - suppress reward when the signal is contaminated or incomplete
 - keep formulas transparent and deterministic
 
@@ -26,7 +26,7 @@ Design goals:
 ## App workflow
 
 - `Dashboard`: headset connection, session control (eyes mode, feedback source), raw EEG, metric explorer, diagnostics
-- `Settings`: audio, plot window, recording and sharing, mains notch, developer options (debug replay), appearance
+- `Settings`: audio, recording and sharing, mains notch, developer options (debug replay), appearance (the plot window sits under the metric plot on the Dashboard)
 - `Learn`: glossary, formulas, caveats
 
 The audio feedback source is chosen in the `Session` card from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
@@ -56,7 +56,7 @@ Each lost sample is replaced by the last value held, so analysis windows keep re
 3. Detrend each window by removing its mean.
 4. Estimate the power spectrum with Welch's method: `2 s` Hann segments, `50%` overlap, so `4` segments per window and `0.5 Hz` resolution.
 5. Analyse `1-35 Hz` for the classifier; use `20-40 Hz` for EMG diagnostics.
-6. Extract features, normalise them against the calibration baseline, then run the quality gate and the drowsiness-first classifier.
+6. Extract features, normalise them against the calibration baseline, then run the quality gate and the sinking-first classifier.
 7. Smooth the outputs and drive audio feedback, plots and recording.
 
 **Mains.** The app compares raw power at `50 Hz` and `60 Hz` (each `±0.75 Hz`) and switches the detected mains frequency only when one is more than twice the other. The optional notch is an IIR biquad (`Q = 10`) at that frequency. Both notches run continuously, so toggling needs no warm-up. The notched signal feeds blink detection and both spectral branches. Line noise and clipping are always measured on the raw signal.
@@ -90,10 +90,12 @@ Derived features:
 
 ### 1. Clean baseline
 
-The clean baseline lasts `60 s`:
+The clean baseline lasts `60 s`, in two halves that start with the session's eyes state (eyes open when it switches automatically):
 
-- `0-30 s`: sit still with eyes open
-- `30-60 s`: relax the face and close the eyes
+- `0-30 s`: that state (eyes open: sit still; eyes closed: relax the face and close the eyes)
+- `30-60 s`: the other state, announced by the calibration chime (the eyes may be closed, so no countdown is shown for opening them)
+
+Skipping after the first half leaves the baseline the session needs.
 
 Each half produces its own baseline from the windows lying fully inside it, so no window straddles the switch or a pause. That gives about 25 windows per half. A session is scored against the half matching its **eyes setting** (`Eyes closed` by default, or `Eyes open`); the other half is never substituted. The calibration timer stops while the session is paused.
 
@@ -114,7 +116,7 @@ Rules:
 
 ### 2. Optional artefact calibration
 
-After the clean baseline, the app offers a `42 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking about once a second, squeezing the eyes shut, jaw clench, frown, and relaxing. The calibration chime (the same single tone that marks the clean baseline's switch and end) announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink task sets the person's blink height (the median height of the blinks detected in its windows), which the blink detector then uses (above). The muscle limit is `max(0.45, 0.6 * max(jaw, frown, eye-squeeze peak hfRatio))`; it is both the contamination gate and the top of the EMG component's scale. These windows never enter the clean baseline.
+After the clean baseline, the app offers a `42 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking about once a second, squeezing the eyes shut, jaw clench, frown, and relaxing. The calibration chime (the same single tone that marks the clean baseline's switch and end) announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink task sets the person's blink height (the median height of the blinks detected in its windows), which the blink detector then uses (above). The muscle limit is `max(0.45, 0.6 * max(jaw, frown, eye-squeeze peak hfRatio))`; it is both the contamination gate and the top of the EMG component's scale. These windows never enter the clean baseline. Each task's sounds are rendered into one buffer so they keep exact time: the chime at its start, then (an octave lower, through a 900 Hz low-pass) ticks at `1, 2, 3, 4 s` for the look and blink tasks, or a tone held from `1` to `4.5 s` for the squeeze, clench and frown tasks.
 
 ## Stage 1: quality gate (`ScoreModel.kt`)
 
@@ -154,10 +156,10 @@ A window is contaminated if any of these holds:
 
 A contaminated window is labelled `SIGNAL_CONTAMINATED` and the reward path is suppressed. Only windows that pass stricter thresholds (e.g. `signalGapMs < 100`, `blinkFraction < 0.3`, `hfRatio < 0.7 × personalizedEmgUpper`) count as clean for calibration and adaptation. When fewer than `20` clean windows exist (for example after a skipped calibration), the least contaminated of the last `2 min` of usable windows fill in, so a baseline forms within about `20-30 s` of usable signal.
 
-## Stage 2: drowsiness-first classification
+## Stage 2: sinking-first classification
 
 ```text
-D = sigmoid(1.3*z(TAR) + 0.9*z(TBR) - 0.7*z(Entropy) - 0.4*z(ABR))
+Sk = sigmoid(1.3*z(TAR) + 0.9*z(TBR) - 0.7*z(Entropy) - 0.4*z(ABR))
 M = sigmoid(1.0*z(ABR) - 0.6*z(TAR) + 0.4*z(Entropy) - 0.3*z(EMG))
 F = sigmoid(-0.9*z(ABR) - 0.7*z(TBR) + 0.4*z(logBeta) - 0.2*z(Entropy))
 W = sigmoid(0.9*z(TBR) - 0.4*z(ABR) - 0.2*z(Entropy))
@@ -166,14 +168,14 @@ W = sigmoid(0.9*z(TBR) - 0.4*z(ABR) - 0.2*z(Entropy))
 Decision rule:
 
 - contaminated → `SIGNAL_CONTAMINATED`
-- else `D > 0.65` → `DROWSY`
+- else `Sk > 0.65` → `SINKING`
 - else the largest of `M` (`SETTLED`), `F` (`EFFORTFUL_FOCUS`), `W` (`MIND_WANDERING`) if it is `> 0.55`
 - otherwise → `UNCERTAIN`
 
 ## Continuous output metrics
 
 ```text
-Alertness       = 1 - D
+Alertness       = 1 - Sk
 Control         = sigmoid(-z(TBR))
 Settledness     = sigmoid(z(ABR) - 0.5*z(TAR))
 MeditationProxy = sqrt(Settledness * Alertness) * QualityConfidence
@@ -185,7 +187,7 @@ The geometric mean means MP reads about `50% × QualityConfidence` at baseline, 
 
 All outputs update once per second. They are smoothed with an exponential moving average, `smoothed = 0.3*new + 0.7*old` (time constant about 3 s). That covers state probabilities, alertness, control, settledness, artefact score, quality confidence and MP.
 
-Displayed drowsiness:
+Displayed sinking:
 
 - uses a slower smoother (`alpha = 0.15`)
 - is capped at `0.45` in clean, strongly settled windows whose entropy is not suppressed, to reduce false sleepy-looking spikes
@@ -193,7 +195,7 @@ Displayed drowsiness:
 Displayed state:
 
 - a new label must win 3 windows in a row, unless its smoothed probability is at least `0.70`
-- `DROWSY` is stricter still: 5 consecutive drowsy windows, or one with `D > 0.80`
+- `SINKING` is stricter still: 5 consecutive sinking windows, or one with `Sk > 0.80`
 
 **Lag.** From a change in the signal to the displayed value, expect about 2.5 s from the window (half its length), plus about 3 s of smoothing, plus up to 3 s of state hold for labels.
 
@@ -203,7 +205,7 @@ Plots:
 
 - the raw EEG plot shows the live signal, thinned to 800 points with min/max pairs so spikes survive
 - the metric explorer uses a `0-100` scale with stable per-metric colours
-- paused or stopped plots can be dragged back through history
+- paused or stopped plots can be dragged back through history; the trace follows the finger (a drag across the whole plot moves one whole window)
 
 Audio (`FeedbackAudio.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `SoundscapeEngine.kt`):
 
@@ -248,7 +250,7 @@ Sessions keep running with the screen off through a foreground service with an o
 Recording (`SessionRecorder.kt`, `SessionExport.kt`):
 
 - `raw.raw16le`: every sample, lost ones as the held value
-- `features.csv`: per window, the eyes state (`eyes_mode`), wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, drowsiness terms, raw and smoothed probabilities, raw and displayed labels, feedback source and value
+- `features.csv`: per window, the eyes state (`eyes_mode`), wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, sinking terms, raw and smoothed probabilities, raw and displayed labels, feedback source and value
 - `practice_events.csv`: Practice scene events (`timestamp_ms,scene,event,value`), only when a scene ran
 - `meta.txt`: app version, start time, window length, eyes mode (and an `eyes_mode_switch` line for each switch), notch, feedback source; the baseline (median and MAD per feature, or `none_provisional`) when calibration ends; end time and duration
 - *Share last session* zips the newest session folder for Android's share sheet

@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import com.mordin.samathascope.InfoButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -311,10 +310,7 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
 @Composable
 internal fun BlossomSpeedSelector(value: BlossomSpeed, onChange: (BlossomSpeed) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(stringResource(R.string.practice_blossom_speed), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-      InfoButton(stringResource(R.string.practice_blossom_speed), stringResource(R.string.practice_blossom_speed_helper))
-    }
+    Text(stringResource(R.string.practice_blossom_speed), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       BlossomSpeed.entries.forEach { option ->
         ChoiceButton(

@@ -25,7 +25,7 @@ data class NeuroInput(
   val trend: Float,
   val quality: SignalQuality,
   val state: StateLabel,
-  val drowsy: Float,
+  val sinking: Float,
   val atMs: Long,
 ) {
   companion object {
@@ -35,7 +35,7 @@ data class NeuroInput(
       trend = 0f,
       quality = SignalQuality.LOST,
       state = StateLabel.UNCERTAIN,
-      drowsy = 0f,
+      sinking = 0f,
       atMs = 0L,
     )
   }
@@ -73,11 +73,11 @@ class NeuroSignalAdapter(
     heldSinceMs = NOT_HELD
   }
 
-  fun update(rawMetric: Float, contaminated: Boolean, state: StateLabel, drowsy: Float, atMs: Long): NeuroInput {
+  fun update(rawMetric: Float, contaminated: Boolean, state: StateLabel, sinking: Float, atMs: Long): NeuroInput {
     if (contaminated) {
       if (heldSinceMs == NOT_HELD) heldSinceMs = atMs
       val quality = if (!hasValue || atMs - heldSinceMs >= lostAfterMs) SignalQuality.LOST else SignalQuality.HELD
-      return NeuroInput(lastValue, trend(), quality, state, drowsy.coerceIn(0f, 1f), atMs)
+      return NeuroInput(lastValue, trend(), quality, state, sinking.coerceIn(0f, 1f), atMs)
     }
     heldSinceMs = NOT_HELD
 
@@ -94,7 +94,7 @@ class NeuroSignalAdapter(
 
     if (recentValues.size >= trendWindow) recentValues.removeFirst()
     recentValues.addLast(lastValue)
-    return NeuroInput(lastValue, trend(), SignalQuality.CLEAN, state, drowsy.coerceIn(0f, 1f), atMs)
+    return NeuroInput(lastValue, trend(), SignalQuality.CLEAN, state, sinking.coerceIn(0f, 1f), atMs)
   }
 
   /** Mid-rank percentile of [value] in the history (ties count half), so a constant signal maps to 0.5. */
@@ -129,15 +129,15 @@ class NeuroSignalAdapter(
 }
 
 /**
- * How grey a scene should turn for a drowsiness score: nothing below [DROWSY_GREY_ONSET], fully grey
- * at [DROWSY_GREY_FULL]. Deliberately strict: an awake, eyes-open sitter often reads 40-60%, and the
- * Drowsy state label alone flickers too much to drive a visible change.
+ * How grey a scene should turn for a sinking score: nothing below [SINKING_GREY_ONSET], fully grey
+ * at [SINKING_GREY_FULL]. Deliberately strict: an awake, eyes-open sitter often reads 40-60%, and the
+ * Sinking state label alone flickers too much to drive a visible change.
  */
-fun drowsyGrey(drowsy: Float): Float =
-  ((drowsy - DROWSY_GREY_ONSET) / (DROWSY_GREY_FULL - DROWSY_GREY_ONSET)).coerceIn(0f, 1f)
+fun sinkingGrey(sinking: Float): Float =
+  ((sinking - SINKING_GREY_ONSET) / (SINKING_GREY_FULL - SINKING_GREY_ONSET)).coerceIn(0f, 1f)
 
-const val DROWSY_GREY_ONSET = 0.55f
-const val DROWSY_GREY_FULL = 0.85f
+const val SINKING_GREY_ONSET = 0.55f
+const val SINKING_GREY_FULL = 0.85f
 
 /**
  * Ramps between successive window values over [rampMs] so scenes animate smoothly at 60 fps instead
@@ -160,7 +160,7 @@ class NeuroInterpolator(private val rampMs: Long = 1_000L) {
     return to.copy(
       value = lerp(from.value, to.value, t),
       trend = lerp(from.trend, to.trend, t),
-      drowsy = lerp(from.drowsy, to.drowsy, t),
+      sinking = lerp(from.sinking, to.sinking, t),
     )
   }
 

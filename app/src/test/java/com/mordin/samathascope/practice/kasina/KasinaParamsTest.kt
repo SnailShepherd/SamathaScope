@@ -8,8 +8,8 @@ import org.junit.Test
 
 class KasinaParamsTest {
 
-  private fun input(value: Float, trend: Float = 0f, drowsy: Float = 0f, state: StateLabel = StateLabel.SETTLED) =
-    NeuroInput(value, trend, SignalQuality.CLEAN, state, drowsy, 0L)
+  private fun input(value: Float, trend: Float = 0f, sinking: Float = 0f, state: StateLabel = StateLabel.SETTLED) =
+    NeuroInput(value, trend, SignalQuality.CLEAN, state, sinking, 0L)
 
   @Test
   fun calmerSignal_burnsSteadierAndBrighter() {
@@ -26,12 +26,12 @@ class KasinaParamsTest {
   }
 
   @Test
-  fun onlyClearDrowsiness_desaturates() {
+  fun onlyClearSinking_desaturates() {
     // Live testing: 40-60% is common while awake with eyes open; it must not grey the flame.
-    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.5f)).desaturation).isEqualTo(0f)
-    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.5f, state = StateLabel.DROWSY)).desaturation).isEqualTo(0f)
-    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.7f)).desaturation).isWithin(1e-4f).of(0.5f)
-    assertThat(KasinaParams.from(input(0.5f, drowsy = 0.9f)).desaturation).isEqualTo(1f)
+    assertThat(KasinaParams.from(input(0.5f, sinking = 0.5f)).desaturation).isEqualTo(0f)
+    assertThat(KasinaParams.from(input(0.5f, sinking = 0.5f, state = StateLabel.SINKING)).desaturation).isEqualTo(0f)
+    assertThat(KasinaParams.from(input(0.5f, sinking = 0.7f)).desaturation).isWithin(1e-4f).of(0.5f)
+    assertThat(KasinaParams.from(input(0.5f, sinking = 0.9f)).desaturation).isEqualTo(1f)
   }
 
   @Test

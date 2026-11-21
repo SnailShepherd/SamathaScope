@@ -186,7 +186,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private var calibrationRawCount = 0
   private var calibrationRawMean = 0.0
   private var calibrationRawM2 = 0.0
-  private var eyesClosedCuePlayed = false
+  private var secondHalfCuePlayed = false
   private var artefactPromptIndex = 0
   private var artefactPromptStartMs = 0L
   private var artefactCalibrationProfile = ArtefactCalibrationProfile()
@@ -515,7 +515,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
       eegProcessor.reset()
       eegProcessor.setNotchEnabled(_ui.value.notch50Enabled)
-      calibration.reset()
+      // Calibrate the eyes state the session will use first, so a skip after that half is enough.
+      val firstHalf = if (_ui.value.autoEyesMode) SessionMode.EYES_OPEN else _ui.value.sessionMode
+      calibration.reset(firstHalf)
+      val firstPhase = calibrationPhaseOf(firstHalf)
       scorer.reset()
       artefactCalibrationProfile = ArtefactCalibrationProfile()
       scorer.setArtefactCalibrationProfile(artefactCalibrationProfile)
@@ -531,7 +534,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
       sessionStats.reset()
       lastAdaptiveCalibrationUpdateMs = 0L
-      eyesClosedCuePlayed = false
+      secondHalfCuePlayed = false
       artefactPromptIndex = 0
       artefactPromptStartMs = 0L
 
@@ -566,8 +569,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           sessionRunning = true,
           sessionPaused = false,
           calibrating = true,
-          calibrationPhase = CalibrationPhase.EYES_OPEN,
-          calibrationInstruction = calibrationInstructionFor(CalibrationPhase.EYES_OPEN, calibration.calibrationSeconds),
+          calibrationPhase = firstPhase,
+          calibrationInstruction = calibrationInstructionFor(firstPhase, calibration.calibrationSeconds),
           calibrationRemainingSec = calibration.calibrationSeconds,
           artefactCalibrationState = ArtefactCalibrationUiState(),
           baselineProvisional = false,
@@ -576,16 +579,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           settledness = 0f,
           control = 0f,
           alertness = 0f,
-          drowsyScore = 0f,
+          sinkingScore = 0f,
           artefactScore = 0f,
           qualityConfidence = 0f,
           effortfulFocusScore = 0f,
           mindWanderingScore = 0f,
           displayedStateLabel = StateLabel.UNCERTAIN,
-          drowsyTarContribution = 0f,
-          drowsyTbrContribution = 0f,
-          drowsyEntropyContribution = 0f,
-          drowsyAbrContribution = 0f,
+          sinkingTarContribution = 0f,
+          sinkingTbrContribution = 0f,
+          sinkingEntropyContribution = 0f,
+          sinkingAbrContribution = 0f,
           avgMeditationProxy = 0f,
           timeMeditationProxyOver80Seconds = 0,
           audioRunning = feedbackAudio.isActive && it.audioEnabled,
@@ -622,12 +625,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     if (_ui.value.calibrating) {
       val rem = calibration.remainingSeconds()
-      val phase = when (calibration.currentPhase()) {
-        SessionMode.EYES_OPEN -> CalibrationPhase.EYES_OPEN
-        SessionMode.EYES_CLOSED -> CalibrationPhase.EYES_CLOSED
-      }
-      if (phase == CalibrationPhase.EYES_CLOSED && !eyesClosedCuePlayed) {
-        eyesClosedCuePlayed = true
+      val phase = calibrationPhaseOf(calibration.currentPhase())
+      // A chime marks the switch to the second half, whichever way round: the eyes may be closed.
+      if (calibration.currentPhase() != calibration.firstHalf && !secondHalfCuePlayed) {
+        secondHalfCuePlayed = true
         playCalibrationCue()
       }
       _ui.update {
@@ -672,7 +673,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     autoEyesJob?.cancel()
     autoEyesJob = null
     calibration.resetArtefactCapture()
-    eyesClosedCuePlayed = false
+    secondHalfCuePlayed = false
     artefactPromptIndex = 0
     artefactPromptStartMs = 0L
 
@@ -1260,7 +1261,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       rawMetric = feedback,
       contaminated = output.quality.isContaminated,
       state = smoothed.displayedState,
-      drowsy = smoothed.displayedDrowsyScore,
+      sinking = smoothed.displayedSinkingScore,
       atMs = now,
     )
     val audible = shouldNoiseAudioBeAudible()
@@ -1401,7 +1402,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   /** The calibration chime at each artefact task change: the eyes may be busy, so the cue is a sound. */
-  private fun playArtefactCue() = playCalibrationCue()
+  /**
+   * The current artefact task's sounds: its chime, then a soft tick per movement (looks, blinks) or a
+   * held tone showing how long to hold a squeeze, clench or frown. The eyes can stay on the task.
+   */
+  private fun playArtefactCue() {
+    if (!_ui.value.audioEnabled) return
+    val prompt = artefactPromptOrder.getOrNull(artefactPromptIndex) ?: return
+    BellSoundPlayer.playTask(_ui.value.soundscape.chimeLevel, artefactMarks(prompt))
+  }
 
   /** The one chime for every step of both calibrations and their end. */
   private fun playCalibrationCue() {
@@ -1591,10 +1600,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     refreshRawPreview()
   }
 
+  private fun calibrationPhaseOf(mode: SessionMode): CalibrationPhase = when (mode) {
+    SessionMode.EYES_OPEN -> CalibrationPhase.EYES_OPEN
+    SessionMode.EYES_CLOSED -> CalibrationPhase.EYES_CLOSED
+  }
+
   private fun calibrationInstructionFor(phase: CalibrationPhase, remainingSeconds: Int = 0): String {
+    val openFirst = calibration.firstHalf == SessionMode.EYES_OPEN
     return when (phase) {
       CalibrationPhase.EYES_OPEN -> {
-        val countdown = calibrationEyesClosedCountdownValue(remainingSeconds)
+        // The countdown to closing the eyes only makes sense while they are still open and readable.
+        val countdown = if (openFirst) calibrationEyesClosedCountdownValue(remainingSeconds) else null
         if (countdown != null) {
           ctx.getString(R.string.calibration_phase_eyes_open_countdown, countdown)
         } else {
@@ -1603,7 +1619,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       }
 
       CalibrationPhase.EYES_CLOSED -> {
-        if (remainingSeconds == CALIBRATION_SECONDS / 2) {
+        if (openFirst && remainingSeconds == CALIBRATION_SECONDS / 2) {
           ctx.getString(R.string.calibration_phase_eyes_closed_now)
         } else {
           ctx.getString(R.string.calibration_phase_eyes_closed)
@@ -1681,3 +1697,12 @@ private const val AUTO_EYES_DELAY_MS = 5_000L
 private const val EARLY_DROP_WINDOW_MS = 20_000L
 private const val EARLY_DROP_RETRIES = 2
 private const val EARLY_DROP_RECONNECT_DELAY_MS = 1_000L
+
+/** Movement cues within an artefact task (seconds from its start): four movements, or one held tension. */
+internal fun artefactMarks(prompt: ArtefactPrompt): List<BellSoundPlayer.Mark> = when (prompt) {
+  ArtefactPrompt.LOOK_LEFT_RIGHT, ArtefactPrompt.LOOK_UP_DOWN, ArtefactPrompt.BLINK ->
+    listOf(1.0, 2.0, 3.0, 4.0).map { BellSoundPlayer.Mark.Tick(it) }
+  ArtefactPrompt.EYE_SQUEEZE, ArtefactPrompt.JAW_CLENCH, ArtefactPrompt.FROWN ->
+    listOf(BellSoundPlayer.Mark.Hold(1.0, 4.5))
+  ArtefactPrompt.RELAX -> emptyList()
+}

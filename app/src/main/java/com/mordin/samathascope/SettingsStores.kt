@@ -184,7 +184,9 @@ class UserSettingsStore(private val store: KeyValueStore) {
       ?: defaults.feedbackMetric
     val visible = store.getString(KEY_VISIBLE_METRICS, "")
       .split(',')
-      .mapNotNull { name -> PlotType.entries.firstOrNull { it.name == name.trim() } }
+      // "Drowsiness" was renamed "Sinking": map the stored old name to the new one.
+      .map { name -> if (name.trim() == LEGACY_SINKING_NAME) PlotType.SINKING_SCORE.name else name.trim() }
+      .mapNotNull { name -> PlotType.entries.firstOrNull { it.name == name } }
       .filter { it != PlotType.RAW }
       .toCollection(LinkedHashSet())
       .ifEmpty { defaults.visibleMetrics }
@@ -265,6 +267,8 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_RECORDING = "recording_enabled"
     const val KEY_FEEDBACK_METRIC = "feedback_metric"
     const val KEY_VISIBLE_METRICS = "visible_metrics"
+    /** The metric stored before "Drowsiness" was renamed "Sinking" (built so a rename can't touch it). */
+    val LEGACY_SINKING_NAME = "DROW" + "SY_SCORE"
     const val KEY_THEME = "theme_mode"
     const val KEY_DEVELOPER_OPTIONS = "developer_options_enabled"
     const val KEY_PRACTICE_SCENE = "practice_scene"

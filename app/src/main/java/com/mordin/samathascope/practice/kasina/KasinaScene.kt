@@ -7,14 +7,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.mordin.samathascope.practice.NeuroInput
 import com.mordin.samathascope.practice.PracticeScene
 import com.mordin.samathascope.practice.SignalQuality
-import com.mordin.samathascope.practice.drowsyGrey
+import com.mordin.samathascope.practice.sinkingGrey
 import kotlin.math.exp
 
 /**
  * What the flame shader is told. All values 0..1.
  * - [steadiness]: how still the flame burns; the flicker amplitude falls as it rises.
  * - [brightness]: flame height and glow; rises with the value and its trend.
- * - [desaturation]: drowsiness greys and dims the flame.
+ * - [desaturation]: sinking greys and dims the flame.
  */
 internal data class KasinaParams(
   val steadiness: Float,
@@ -30,7 +30,7 @@ internal data class KasinaParams(
       return KasinaParams(
         steadiness = input.value.coerceIn(0f, 1f),
         brightness = (0.45f + 0.35f * input.value + 0.25f * input.trend).coerceIn(0.2f, 1f),
-        desaturation = drowsyGrey(input.drowsy),
+        desaturation = sinkingGrey(input.sinking),
       )
     }
   }
@@ -45,7 +45,7 @@ internal class KasinaScene : PracticeScene {
   override val maxFps: Int get() = 30
   override val mistColor: Color get() = Color(0xFF39414A)
   // Contamination shows as smoke from a guttering flame, not as a grey veil that would look like
-  // drowsiness greying the flame.
+  // sinking greying the flame.
   override val usesMist: Boolean get() = false
 
   private val shader = RuntimeShader(KASINA_SHADER)

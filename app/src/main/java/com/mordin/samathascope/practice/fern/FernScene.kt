@@ -18,7 +18,7 @@ import com.mordin.samathascope.practice.PracticeScene
 import com.mordin.samathascope.practice.PracticeTuning
 import com.mordin.samathascope.practice.SceneEvent
 import com.mordin.samathascope.practice.SignalQuality
-import com.mordin.samathascope.practice.drowsyGrey
+import com.mordin.samathascope.practice.sinkingGrey
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
@@ -26,7 +26,7 @@ import kotlin.math.sin
 /**
  * A fern the view drifts into forever, like a Mandelbrot zoom: the same slow, steady zoom towards
  * the centre, and the fern's shape never changes. The signal only moves what lives on the fern:
- * restlessness stirs the small twigs, sustained calm builds blossom, drowsiness greys the colours.
+ * restlessness stirs the small twigs, sustained calm builds blossom, sinking greys the colours.
  */
 internal class FernScene(seed: Long) : PracticeScene {
   override val maxFps: Int get() = 30
@@ -85,7 +85,7 @@ internal class FernScene(seed: Long) : PracticeScene {
     // Restlessness raises the wind in the twigs; the amplitude eases like a settling spring.
     val targetSway = MIN_SWAY + (MAX_SWAY - MIN_SWAY) * (1.0 - calm)
     swayAmplitude += (targetSway - swayAmplitude) * (1.0 - exp(-dt / SWAY_EASE_SEC))
-    val targetDesat = if (input.quality == SignalQuality.LOST) 0.0 else drowsyGrey(input.drowsy).toDouble()
+    val targetDesat = if (input.quality == SignalQuality.LOST) 0.0 else sinkingGrey(input.sinking).toDouble()
     desaturation += (targetDesat - desaturation) * (1.0 - exp(-dt / CALM_EASE_SEC))
     blossom.update(dt, input)
 

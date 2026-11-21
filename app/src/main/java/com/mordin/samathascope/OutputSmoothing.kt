@@ -11,18 +11,18 @@ internal data class SmoothedOutput(
   val artefactScore: Float,
   val qualityConfidence: Float,
   val meditationProxy: Float,
-  val displayedDrowsyScore: Float,
+  val displayedSinkingScore: Float,
   val displayedState: StateLabel,
 )
 
 /**
  * Smooths the per-window classifier output (one update per second) and decides the displayed state.
- * Drowsiness is shown more cautiously than the raw classifier: it is capped during clean, settled
- * windows and the DROWSY label needs either a strong reading or several drowsy windows in a row.
+ * Sinking is shown more cautiously than the raw classifier: it is capped during clean, settled
+ * windows and the SINKING label needs either a strong reading or several sinking windows in a row.
  */
 internal class OutputSmoother {
   private val contaminated = ExponentialSmoother(alpha = BASE_ALPHA)
-  private val drowsy = ExponentialSmoother(alpha = BASE_ALPHA)
+  private val sinking = ExponentialSmoother(alpha = BASE_ALPHA)
   private val settled = ExponentialSmoother(alpha = BASE_ALPHA)
   private val effortfulFocus = ExponentialSmoother(alpha = BASE_ALPHA)
   private val mindWandering = ExponentialSmoother(alpha = BASE_ALPHA)
@@ -33,23 +33,23 @@ internal class OutputSmoother {
   private val artefact = ExponentialSmoother(alpha = BASE_ALPHA)
   private val qualityConfidence = ExponentialSmoother(alpha = BASE_ALPHA)
   private val meditationProxy = ExponentialSmoother(alpha = BASE_ALPHA)
-  private val displayedDrowsy = ExponentialSmoother(alpha = DISPLAYED_DROWSY_ALPHA)
+  private val displayedSinking = ExponentialSmoother(alpha = DISPLAYED_SINKING_ALPHA)
   private val stateHold = StateHoldSmoother()
-  private var drowsyWins = 0
+  private var sinkingWins = 0
 
   fun reset() {
     listOf(
-      contaminated, drowsy, settled, effortfulFocus, mindWandering, uncertain,
-      alertness, control, settledness, artefact, qualityConfidence, meditationProxy, displayedDrowsy,
+      contaminated, sinking, settled, effortfulFocus, mindWandering, uncertain,
+      alertness, control, settledness, artefact, qualityConfidence, meditationProxy, displayedSinking,
     ).forEach { it.reset() }
     stateHold.reset()
-    drowsyWins = 0
+    sinkingWins = 0
   }
 
   fun update(output: ClassifierOutput): SmoothedOutput {
     val probabilities = StateProbabilities(
       contaminated = contaminated.add(output.probabilities.contaminated),
-      drowsy = drowsy.add(output.probabilities.drowsy),
+      sinking = sinking.add(output.probabilities.sinking),
       settled = settled.add(output.probabilities.settled),
       effortfulFocus = effortfulFocus.add(output.probabilities.effortfulFocus),
       mindWandering = mindWandering.add(output.probabilities.mindWandering),
@@ -64,32 +64,32 @@ internal class OutputSmoother {
       artefactScore = artefact.add(output.quality.artefactScore),
       qualityConfidence = qualityConfidence.add(output.qualityConfidence),
       meditationProxy = meditationProxy.add(output.meditationProxy),
-      displayedDrowsyScore = displayedDrowsy.add(cappedDisplayedDrowsy(output)),
+      displayedSinkingScore = displayedSinking.add(cappedDisplayedSinking(output)),
       displayedState = stateHold.update(candidate = gatedState, confidence = probabilities.valueFor(gatedState)),
     )
   }
 
-  private fun cappedDisplayedDrowsy(output: ClassifierOutput): Float {
+  private fun cappedDisplayedSinking(output: ClassifierOutput): Float {
     val entropyNotSuppressed = output.zScores.entropy > -0.30f
     val calmSettledWindow = !output.quality.isContaminated &&
       output.settledness > 0.60f &&
       output.qualityConfidence > 0.70f &&
       entropyNotSuppressed
-    return if (calmSettledWindow) min(output.drowsyScore, CALM_DROWSY_CAP) else output.drowsyScore
+    return if (calmSettledWindow) min(output.sinkingScore, CALM_SINKING_CAP) else output.sinkingScore
   }
 
   private fun gatedDisplayState(output: ClassifierOutput): StateLabel {
-    if (output.rawStateLabel != StateLabel.DROWSY) {
-      drowsyWins = 0
+    if (output.rawStateLabel != StateLabel.SINKING) {
+      sinkingWins = 0
       return output.rawStateLabel
     }
     if (output.quality.isContaminated) {
-      drowsyWins = 0
+      sinkingWins = 0
       return StateLabel.SIGNAL_CONTAMINATED
     }
-    drowsyWins++
-    return if (output.drowsyScore > STRONG_DROWSY || drowsyWins >= DROWSY_WINS_REQUIRED) {
-      StateLabel.DROWSY
+    sinkingWins++
+    return if (output.sinkingScore > STRONG_SINKING || sinkingWins >= SINKING_WINS_REQUIRED) {
+      StateLabel.SINKING
     } else {
       StateLabel.UNCERTAIN
     }
@@ -97,9 +97,9 @@ internal class OutputSmoother {
 
   private companion object {
     const val BASE_ALPHA = 0.3f
-    const val DISPLAYED_DROWSY_ALPHA = 0.15f
-    const val CALM_DROWSY_CAP = 0.45f
-    const val STRONG_DROWSY = 0.80f
-    const val DROWSY_WINS_REQUIRED = 5
+    const val DISPLAYED_SINKING_ALPHA = 0.15f
+    const val CALM_SINKING_CAP = 0.45f
+    const val STRONG_SINKING = 0.80f
+    const val SINKING_WINS_REQUIRED = 5
   }
 }

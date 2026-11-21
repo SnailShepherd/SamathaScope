@@ -93,8 +93,8 @@ data class ArtefactCalibrationSample(
 )
 
 /**
- * Clean-baseline calibration: [calibrationSeconds] split into an eyes-open half then an eyes-closed
- * half. Each half yields its own baseline and a session is scored against the half matching its
+ * Clean-baseline calibration: [calibrationSeconds] split into two halves, one with the eyes open and
+ * one with them closed, starting with [firstHalf]. Each half yields its own baseline and a session is scored against the half matching its
  * [SessionMode]. During the session the baseline adapts slowly (see [buildAdaptiveCalibration]).
  *
  * [nowMs] must be the same monotonic clock that stamps [EegFeatures.windowStartMs], so windows that
@@ -111,7 +111,7 @@ class CalibrationManager(
   private var pausedAtMs: Long = UNSET
   private var pausedAccumMs = 0L
   private var lastResumeMs: Long = UNSET
-  private var eyesClosedStartMs: Long = UNSET
+  private var secondHalfStartMs: Long = UNSET
   private var finished = false
   private val samples = ArrayList<CalibrationFeatureSample>(calibrationSeconds * pointsPerSecond)
 
@@ -126,12 +126,17 @@ class CalibrationManager(
 
   private val halfMs get() = calibrationSeconds * 1000L / 2
 
-  fun reset() {
+  /** The half calibration starts with: the session's eyes state (eyes open when it switches automatically). */
+  var firstHalf: SessionMode = SessionMode.EYES_OPEN
+    private set
+
+  fun reset(first: SessionMode = SessionMode.EYES_OPEN) {
+    firstHalf = first
     startedAtMs = nowMs()
     pausedAtMs = UNSET
     pausedAccumMs = 0L
     lastResumeMs = startedAtMs
-    eyesClosedStartMs = UNSET
+    secondHalfStartMs = UNSET
     finished = false
     samples.clear()
     adaptivePools.values.forEach { it.clear() }
@@ -159,22 +164,25 @@ class CalibrationManager(
     return (reference - startedAtMs - pausedAccumMs).coerceAtLeast(0L)
   }
 
-  /** The half of calibration currently running. Eyes open first. */
+  /**
+   * The half of calibration currently running: [firstHalf], then the other one. Starting with the
+   * session's own eyes state means a skip after the first half still leaves the baseline it needs.
+   */
   fun currentPhase(): SessionMode {
     val active = activeElapsedMs()
-    if (active < halfMs) return SessionMode.EYES_OPEN
-    if (eyesClosedStartMs == UNSET) {
+    if (active < halfMs) return firstHalf
+    if (secondHalfStartMs == UNSET) {
       val reference = if (pausedAtMs != UNSET) pausedAtMs else nowMs()
-      eyesClosedStartMs = reference - (active - halfMs)
+      secondHalfStartMs = reference - (active - halfMs)
     }
-    return SessionMode.EYES_CLOSED
+    return if (firstHalf == SessionMode.EYES_OPEN) SessionMode.EYES_CLOSED else SessionMode.EYES_OPEN
   }
 
   fun addSample(features: EegFeatures, quality: QualityMetrics) {
     if (startedAtMs == UNSET) reset()
     if (finished || isDone()) return
     val phase = currentPhase()
-    val phaseStartMs = if (phase == SessionMode.EYES_OPEN) startedAtMs else eyesClosedStartMs
+    val phaseStartMs = if (phase == firstHalf) startedAtMs else secondHalfStartMs
     val pure = features.windowStartMs >= maxOf(phaseStartMs, lastResumeMs)
     samples += CalibrationFeatureSample(features = features, quality = quality, phase = phase, pure = pure)
   }
