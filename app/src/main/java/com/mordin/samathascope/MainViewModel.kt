@@ -73,7 +73,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       practiceScene = initialSettings.practiceScene,
       autoEyesMode = initialSettings.autoEyesMode,
       soundscape = initialSettings.soundscape,
-      blossomSpeed = initialSettings.blossomSpeed,
     )
   )
   val ui: StateFlow<UiState> = _ui
@@ -128,7 +127,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         practiceScene = state.practiceScene,
         autoEyesMode = state.autoEyesMode,
         soundscape = state.soundscape,
-        blossomSpeed = state.blossomSpeed,
       )
     )
   }
@@ -801,11 +799,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     _ui.update { it.copy(soundscape = value) }
     persistUserSettings()
     refreshSoundPreview()
-  }
-
-  fun setBlossomSpeed(value: com.mordin.samathascope.practice.BlossomSpeed) {
-    _ui.update { it.copy(blossomSpeed = value) }
-    persistUserSettings()
   }
 
   fun setGMaxDb(value: Int) {

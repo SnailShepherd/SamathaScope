@@ -141,12 +141,10 @@
   <string name="artifact_prompt_frown">Frown and tense your forehead while the tone lasts</string>
   <string name="artifact_prompt_relax">Relax and return to neutral</string>
 
-  <string name="learn_samatha_title">Samatha and relaxed alertness</string>
-  <string name="learn_samatha_body">Samatha can be translated as tranquility of awareness. This app tries to reward relaxed alertness rather than sinking into dullness, so the feedback signal becomes less pleasant when the EEG pattern is associated with sinking or contaminated by artefacts.</string>
   <string name="learn_bands_title">Brain rhythms</string>
-  <string name="learn_bands_body">EEG splits the signal into frequency bands. Roughly:\n• Delta (0.5–4 Hz): deep sleep; at the forehead, eye movements too.\n• Theta (4–8 Hz): sleepiness, but also inward attention, memory and meditative absorption.\n• Alpha (8–13 Hz): relaxed wakefulness, strongest with the eyes closed.\n• Beta (13–30 Hz): active thinking, focus and effort; at the forehead also muscle tension.\n• Gamma (above 30 Hz): fast processing; at the forehead mostly muscle noise, so the app leaves it out.\nThe app reads bands as ratios (θ/α, θ/β, α/β) compared with your own baseline, not as absolute power.</string>
-  <string name="learn_terms_title">Words used here</string>
-  <string name="learn_terms_body">• Mind wandering: attention drifting from the meditation object to unrelated thoughts; associated with the brain\'s default mode network.\n• Sinking: the dull, heavy side of losing the object, toward sleepiness (laxity, one of the five hindrances).\n• Artefacts: signals that are not from the brain, such as blinks, eye movements and muscle activity (EMG) near the electrode.\n• Neurofeedback: training with real-time feedback from your own brain signal.</string>
+  <string name="learn_bands_body">The app splits the signal into frequency bands with a Fourier transform, which takes a wave apart into the steady sine waves that add up to it, and measures how strong each one is. Roughly:\n• Delta (0.5–4 Hz): deep sleep; at the forehead, eye movements too.\n• Theta (4–8 Hz): sleepiness, but also inward attention, memory and meditative absorption.\n• Alpha (8–13 Hz): relaxed wakefulness, strongest with the eyes closed.\n• Beta (13–30 Hz): active thinking, focus and effort; at the forehead also muscle tension.\n• Gamma (above 30 Hz): fast processing; at the forehead mostly muscle noise, so the app leaves it out.\nThe app reads bands as ratios (θ/α, θ/β, α/β) compared with your own baseline, not as absolute power.</string>
+  <string name="learn_terms_title">Key terms</string>
+  <string name="learn_terms_body">• Samatha: calm, or tranquillity of mind, the steady and bright stillness that a meditation object such as the breath or a candle flame leads toward. Here it means relaxed alertness: at ease and awake at once. The sound and the games reward that blend, and turn less pleasant when the signal is associated with sinking or spoiled by artefacts.\n• Mind wandering: the moment attention slips off the object into a plan, a memory or an imagined conversation. It happens to everyone, many times a sitting. It is associated with the default mode network, a set of brain areas that grows busy whenever we are not focused on a task.\n• Sinking: the heavy, foggy way of losing the object, a slow slide toward sleep. The early texts count it among the five hindrances, as sloth and torpor.\n• Artefacts: everything in the signal that does not come from the brain: blinks, glances, a clenched jaw or a frown. At the forehead, muscle activity (EMG) can easily drown out the much fainter brain waves.\n• Neurofeedback: learning from a live mirror of your own brain signal, here as sound and pictures.</string>
   <string name="link_eeg">EEG</string>
   <string name="link_delta">Delta</string>
   <string name="link_theta">Theta</string>
@@ -159,6 +157,7 @@
   <string name="link_emg">Electromyography</string>
   <string name="link_neurofeedback">Neurofeedback</string>
   <string name="link_samatha">Samatha</string>
+  <string name="link_fourier">Fourier analysis</string>
   <string name="learn_calibration_title">How the calibration works</string>
   <string name="learn_calibration_body">The clean baseline calibration lasts 60 seconds: one half with your eyes open, the other with your face relaxed and eyes closed. It starts with the eyes state chosen for the session (open when it switches automatically), so you can skip the second half if you don\'t need it. Each half sets its own personal median and MAD baselines, and a session is scored against the half that matches its eyes state.\nDuring the session, the baseline adapts over a 30-minute window, so it follows the electrode drift without erasing a sustained good state.</string>
   <string name="learn_practice_title">How the Practice games respond</string>
@@ -326,12 +325,6 @@
   <string name="practice_calibrating_hint">Calibrating your baseline. Follow the prompt on the screen.</string>
   <string name="practice_artefact_offer">Optional: a short artefact capture learns your blinks and muscle tension. A chime announces each task; softer, lower ticks mark each movement.</string>
   <string name="practice_artefact_running">Artefact calibration: %1$s (%2$d s)</string>
-  <string name="practice_blossom_speed">Fern: how fast blossom builds</string>
-  <string name="practice_blossom_slow">Slow</string>
-  <string name="practice_blossom_normal">Normal</string>
-  <string name="practice_blossom_fast">Fast</string>
-  <string name="practice_blossom_speed_helper">Blossom builds while you stay above your usual level and fades half as fast while you drift. With your value well above usual, full blossom takes about 3 minutes (Slow), 1.5 minutes (Normal) or 40 seconds (Fast).</string>
-  <string name="settings_practice_title">Practice games</string>
 
   <string name="practice_guide_common_title">How the games listen</string>
   <string name="practice_guide_common_body">Each game follows your feedback source, measured against your own last few minutes, and eases to each new value every second. Start a session here to bring a game to life.</string>
@@ -402,12 +395,6 @@
   <string name="soundscape_drops_helper">Many and clearer when restless, a few soft ones when settled.</string>
   <string name="soundscape_drone_title">Drone</string>
   <string name="soundscape_drone_helper">A low chord. It beats and wavers when restless; as you settle it becomes a pure, still fifth and its upper harmonics slowly open.</string>
-  <string name="soundscape_bells_title">Bells</string>
-  <string name="soundscape_bells_helper">One soft bell, always the same note above the drone, after you stay settled for at least 8 seconds.</string>
-  <string name="soundscape_bells_when">Ring when you stay</string>
-  <string name="bells_light">Lightly settled</string>
-  <string name="bells_steady">Settled</string>
-  <string name="bells_deep">Deeply settled</string>
   <string name="soundscape_response_title">How closely it follows you</string>
   <string name="soundscape_response_helper">Quickly: every change in your value is heard within a second or two. Slowly: the soundscape drifts, smoothing over brief changes.</string>
   <string name="response_quick">Quickly</string>
@@ -437,9 +424,6 @@
   <string name="drop_kind_water_helper">A short plip of a drop on still water.</string>
   <string name="drop_kind_leaves_helper">Soft, dry ticks with almost no ring, like light rain on leaves.</string>
   <string name="drop_kind_tuned_helper">Drops that ring softly on notes of the drone\'s chord, like a kalimba, so they are always in tune with it.</string>
-  <string name="bell_pitch_title">Pitch</string>
-  <string name="bell_pitch_one">Octave above drone</string>
-  <string name="bell_pitch_two">Two octaves above</string>
   <string name="signal_dot_high">Signal good. Opens the Dashboard.</string>
   <string name="signal_dot_medium">Signal fair. Opens the Dashboard.</string>
   <string name="signal_dot_low">Signal poor. Opens the Dashboard.</string>

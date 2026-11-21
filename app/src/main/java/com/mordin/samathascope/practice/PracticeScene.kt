@@ -18,23 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlin.coroutines.coroutineContext
 
-/**
- * How quickly the fern's blossom builds while you stay above your typical level. [growSec] is the
- * time from bare to full blossom with the value held well above typical; it fades half as fast.
- */
-enum class BlossomSpeed(val storageValue: String, val growSec: Float) {
-  SLOW("slow", 180f),
-  NORMAL("normal", 90f),
-  FAST("fast", 40f);
-
-  companion object {
-    fun fromStorage(value: String?): BlossomSpeed = entries.firstOrNull { it.storageValue == value } ?: NORMAL
-  }
-}
-
-/** User-adjustable scene settings (Settings → Practice scenes). */
-data class PracticeTuning(val blossomSpeed: BlossomSpeed = BlossomSpeed.NORMAL)
-
 /** Something a scene reports for the session recording, e.g. a stone dropped or lost. */
 data class SceneEvent(val name: String, val value: Float = 0f)
 
@@ -63,9 +46,6 @@ interface PracticeScene {
    * is false outside a session: the scene shows its still, resting form (the candle is unlit).
    */
   fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean)
-
-  /** The user's scene settings; called whenever they change, on the main thread. */
-  fun applyTuning(tuning: PracticeTuning) {}
 
   /** The app's light or dark theme; called before every draw, on the main thread. */
   fun applyTheme(dark: Boolean) {}

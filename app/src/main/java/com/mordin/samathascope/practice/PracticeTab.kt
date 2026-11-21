@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -105,9 +104,6 @@ internal fun PracticeTab(
 
     if (kind.isScene) {
       val scene = remember(kind, generationValue, resetCount) { scenes.get(kind, generationValue) }
-      LaunchedEffect(scene, ui.blossomSpeed) {
-        scene.applyTuning(PracticeTuning(blossomSpeed = ui.blossomSpeed))
-      }
       Box(
         modifier = Modifier
           .weight(1f)

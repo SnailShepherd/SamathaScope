@@ -177,7 +177,6 @@ private fun MainScreen(vm: MainViewModel) {
             ui = ui,
             onAudioEnabledChange = vm::setAudioEnabled,
             onSoundscapeChange = vm::setSoundscape,
-            onBlossomSpeedChange = vm::setBlossomSpeed,
             onSetFeedbackMetric = vm::setFeedbackMetric,
             onGMaxDbChange = vm::setGMaxDb,
             onToggleSoundPreview = vm::toggleSoundPreview,

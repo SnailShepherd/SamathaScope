@@ -8,7 +8,7 @@ import kotlin.math.sin
 import kotlin.math.tan
 import kotlin.random.Random
 
-/** The drone's root note. The bell rings an octave above it. */
+/** The drone's root note. */
 enum class DroneRoot(val storageValue: String, val noteName: String, val hz: Double) {
   E2("e2", "E", 82.41),
   G2("g2", "G", 98.00),
@@ -37,16 +37,6 @@ enum class DropKind(val storageValue: String) {
   }
 }
 
-/** Where the bell sits above the drone's root. */
-enum class BellPitch(val storageValue: String, val ratio: Double) {
-  ONE_OCTAVE("octave", 2.0),
-  TWO_OCTAVES("two_octaves", 4.0);
-
-  companion object {
-    fun fromStorage(value: String?): BellPitch = entries.firstOrNull { it.storageValue == value } ?: ONE_OCTAVE
-  }
-}
-
 /** How the soundscape's noise bed moves. */
 enum class NoiseTexture(val storageValue: String) {
   /** An even, softly filtered hush. */
@@ -66,11 +56,10 @@ enum class NoiseTexture(val storageValue: String) {
 /**
  * The feedback sound's settings, in two kinds:
  *
- * - Levels (how loud each sound is): [noiseLevel], [dropsLevel], [droneLevel], [bellLevel] and the
- *   calibration [chimeLevel] are multipliers (1 = default, 0 = off), shown in dB.
+ * - Levels (how loud each sound is): [noiseLevel], [dropsLevel], [droneLevel] and the calibration
+ *   [chimeLevel] are multipliers (1 = default, 0 = off), shown in dB.
  * - Responses (how the sound follows you): [bedSettledDropDb] and [bedCurve] say how far and when the
- *   sea or wind quiets as you settle, [bellThreshold] is the eased value bells need to stay above, and
- *   [responseSec] is how quickly the soundscape follows the value.
+ *   sea or wind quiets as you settle, and [responseSec] is how quickly the soundscape follows the value.
  */
 data class SoundscapeSettings(
   val noiseLevel: Float = 1f,
@@ -78,12 +67,9 @@ data class SoundscapeSettings(
   val texture: NoiseTexture = NoiseTexture.WAVES,
   val dropsLevel: Float = 0.3f,
   val dropKind: DropKind = DropKind.WATER,
-  val bellPitch: BellPitch = BellPitch.ONE_OCTAVE,
   val droneLevel: Float = 1f,
-  val bellLevel: Float = 1f,
   val chimeLevel: Float = 1f,
   val droneRoot: DroneRoot = DroneRoot.A2,
-  val bellThreshold: Float = BELLS_STEADY,
   val responseSec: Float = RESPONSE_GENTLE,
   val bedSettledDropDb: Float = 22f,
   val bedCurve: Float = 1.3f,
@@ -96,13 +82,9 @@ data class SoundscapeSettings(
     val BED_DROP_RANGE = 0f..40f
     /** Curve exponents: below 1 the sea quiets late (only when clearly settled), above 1 early. */
     val CURVE_RANGE = 0.6f..3f
-    val BELL_THRESHOLD_RANGE = 0.4f..0.9f
     val RESPONSE_RANGE = 1f..10f
 
-    /** Named choices the Settings screen offers for [bellThreshold] and [responseSec]. */
-    const val BELLS_LIGHT = 0.55f
-    const val BELLS_STEADY = 0.65f
-    const val BELLS_DEEP = 0.75f
+    /** Named choices the Settings screen offers for [responseSec]. */
     const val RESPONSE_QUICK = 1.5f
     const val RESPONSE_GENTLE = 3f
     const val RESPONSE_SLOW = 6f
@@ -115,8 +97,8 @@ data class SoundscapeSettings(
 /**
  * The feedback sound as a [FeedbackSynth]: [SoundscapeSynth] on the shared PCM streamer.
  *
- * Rendered at 24 kHz: everything above 2.8 kHz is filtered out except the bells' top overtones (under
- * 4.5 kHz), so 48 kHz would only double the work. Android resamples to the speaker's rate natively.
+ * Rendered at 24 kHz: everything above 2.8 kHz is filtered out, so 48 kHz would only double the
+ * work. Android resamples to the speaker's rate natively.
  */
 internal class SoundscapeEngine : PcmStreamEngine(sampleRate = SAMPLE_RATE, frameSize = SAMPLE_RATE / 100) {
   private val synth = SoundscapeSynth(sampleRate = sampleRate)
@@ -140,7 +122,6 @@ internal class SoundscapeEngine : PcmStreamEngine(sampleRate = SAMPLE_RATE, fram
  *   Restless → louder and busier; settled → soft and slow.
  * - Drops: water drops on a still surface ([WaterDrops]). Restless → many; settled → a few.
  * - Drone: a root, fifth and octave. Restless → detuned, slowly beating; settled → a pure fifth.
- * - Bells: rare, soft temple-like bells that only ring after the value has stayed high for a while.
  *
  * Pure and single-threaded (the audio thread), so it is tested on the JVM.
  */
@@ -171,26 +152,16 @@ internal class SoundscapeSynth(
   private var bloom = 0f
 
   private var root = DroneRoot.A2.hz
-  private var bellGain = 1f
-  private var bellRatio = BellPitch.ONE_OCTAVE.ratio
-
-  // Bells.
-  private val bells = Array(MAX_BELLS) { Bell() }
-  private val bellScheduler = BellScheduler(random)
 
   /**
    * Fills [out] with [frames] interleaved stereo samples. [levelDb] is the overall volume; [tuning]
-   * sets the layers, drone pitch, bell threshold and response speed.
+   * sets the layers, drone pitch and response speed.
    */
   fun render(out: FloatArray, frames: Int, feedback: Float, levelDb: Float, tuning: SoundscapeSettings = SoundscapeSettings()) {
     val blockSec = frames * dt
     calm += (feedback.coerceIn(0f, 1f) - calm) * (1f - exp(-blockSec / tuning.responseSec.coerceAtLeast(0.1f)))
     level += (dbToAmp(levelDb) - level) * (1f - exp(-blockSec / 0.2f))
     root = tuning.droneRoot.hz
-    bellGain = tuning.bellLevel
-    bellRatio = tuning.bellPitch.ratio
-
-    if (tuning.bellLevel > 0f && bellScheduler.tick(blockSec, calm, tuning.bellThreshold)) strikeBell()
 
     bed.prepare(blockSec, calm, tuning.noiseColor, tuning.texture)
     val bedDb = bedLevelDb(calm, tuning.bedCurve, tuning.bedSettledDropDb)
@@ -239,58 +210,13 @@ internal class SoundscapeSynth(
         }
       }
 
-      for (b in bells) {
-        if (!b.active) continue
-        var v = 0f
-        for (k in BELL_RATIOS.indices) {
-          v += SineTable.at(b.phases[k]) * b.amps[k]
-          b.phases[k] = wrap(b.phases[k] + b.steps[k])
-          b.amps[k] *= b.decays[k]
-        }
-        if (b.amps[0] < 1e-4f) b.active = false
-        left += v * (1f - b.pan) * bellGain
-        right += v * b.pan * bellGain
-      }
-
       out[cursor++] = softClip(left * level)
       out[cursor++] = softClip(right * level)
     }
   }
 
-  private fun strikeBell() {
-    val bell = bells.firstOrNull { !it.active } ?: return
-    // Always the same note above the drone's root: a bell has one meaning (you stayed settled), so it
-    // has one voice.
-    val fundamental = root * bellRatio
-    for (k in BELL_RATIOS.indices) {
-      bell.phases[k] = 0.0
-      bell.steps[k] = fundamental * BELL_RATIOS[k] / sampleRate
-      bell.amps[k] = BELL_GAINS[k]
-      // Higher partials die away faster, as in a struck bell.
-      bell.decays[k] = exp(-dt * BELL_DECAY_PER_SEC * (1f + k * 0.9f))
-    }
-    bell.pan = 0.3f + random.nextFloat() * 0.4f
-    bell.active = true
-  }
-
-  private class Bell {
-    var active = false
-    var pan = 0.5f
-    val phases = DoubleArray(BELL_RATIOS.size)
-    val steps = DoubleArray(BELL_RATIOS.size)
-    val amps = FloatArray(BELL_RATIOS.size)
-    val decays = FloatArray(BELL_RATIOS.size)
-  }
-
   internal companion object {
-    const val MAX_BELLS = 3
     const val DRONE_LFO_HZ = 0.07
-    const val BELL_DECAY_PER_SEC = 0.7f
-    // Inharmonic partials of a small bowl bell, relative to the fundamental.
-    val BELL_RATIOS = floatArrayOf(1f, 2.71f, 5.18f, 8.47f)
-    // A tenth of the first version's amplitude (-20 dB): a bell is a quiet acknowledgement in the
-    // background, not an alarm. The bell level slider sits on top of this.
-    val BELL_GAINS = floatArrayOf(0.016f, 0.007f, 0.0035f, 0.0015f)
 
     /**
      * The sea or wind's level in dB below its restless level: 0 when restless, -[settledDropDb] when
@@ -306,7 +232,7 @@ internal class SoundscapeSynth(
     }
 
     // The drone: root, fifth and octave always; the twelfth, double octave and the fifth above it
-    // (all fifths and octaves, so always consonant with the bell) open up as you settle.
+    // (all fifths and octaves, so always consonant) open up as you settle.
     val DRONE_RATIOS = doubleArrayOf(1.0, 1.5, 2.0, 3.0, 4.0, 6.0)
     val DRONE_BASE = floatArrayOf(1f, 0.55f, 0.25f, 0.04f, 0f, 0f)
     val DRONE_BLOOM = floatArrayOf(0f, 0.05f, 0.12f, 0.20f, 0.13f, 0.07f)
@@ -460,7 +386,7 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
     const val DROP_MAX_HZ = 1_600.0
     const val UPPER_MAX_HZ = 2_600.0
     const val OUTPUT_CUT_HZ = 2_800.0
-    /** Tuned drops: fifths and octaves of the drone root, consonant with the drone and the bell. */
+    /** Tuned drops: fifths and octaves of the drone root, consonant with the drone. */
     val TUNED_RATIOS = doubleArrayOf(3.0, 4.0, 6.0, 8.0)
     // Per-kind loudness so switching kind keeps the drops about equally loud (see SoundscapeSynthTest).
     const val WATER_GAIN = 1.1f
@@ -884,37 +810,12 @@ internal class SmoothRandom(private val random: Random, private val minSec: Floa
   private fun pick() = minSec + random.nextFloat() * (maxSec - minSec)
 }
 
-/**
- * Decides when a bell rings: only after the value has stayed above [threshold] for [sustainSec], at
- * most once per [minGapSec], with a chance per second that grows the calmer it gets.
- */
-internal class BellScheduler(
-  private val random: Random,
-  private val threshold: Float = 0.65f,
-  private val sustainSec: Float = 8f,
-  private val minGapSec: Float = 12f,
-) {
-  private var aboveSec = 0f
-  private var sinceLastSec = Float.MAX_VALUE / 2
-
-  /** Advances by [dtSec]; returns true when a bell should ring now. */
-  fun tick(dtSec: Float, calm: Float, threshold: Float = this.threshold): Boolean {
-    sinceLastSec += dtSec
-    aboveSec = if (calm >= threshold) aboveSec + dtSec else 0f
-    if (aboveSec < sustainSec || sinceLastSec < minGapSec) return false
-    val perSecond = 0.04f + 0.12f * ((calm - threshold) / (1f - threshold)).coerceIn(0f, 1f)
-    if (random.nextFloat() >= perSecond * dtSec) return false
-    sinceLastSec = 0f
-    return true
-  }
-}
-
 /** Keeps an oscillator phase in cycles within 0..1. */
 internal fun wrap(cycles: Double): Double = if (cycles >= 1.0) cycles - cycles.toLong() else cycles
 
 /**
- * sin(2 pi * cycles) by table lookup with linear interpolation (error under 1e-6). The drone and bells
- * need a dozen sines per sample, and on Android Math.sin is a native call: in a debuggable build each
+ * sin(2 pi * cycles) by table lookup with linear interpolation (error under 1e-6). The drone needs
+ * a dozen sines per sample, and on Android Math.sin is a native call: in a debuggable build each
  * one goes through a slow generic trampoline.
  */
 internal object SineTable {

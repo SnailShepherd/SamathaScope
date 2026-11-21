@@ -1,6 +1,5 @@
 package com.mordin.samathascope
 
-import com.mordin.samathascope.practice.BlossomSpeed
 import android.content.Context
 import android.content.SharedPreferences
 
@@ -163,7 +162,6 @@ data class UserSettings(
   val developerOptionsEnabled: Boolean = false,
   val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
   val soundscape: SoundscapeSettings = SoundscapeSettings(),
-  val blossomSpeed: BlossomSpeed = BlossomSpeed.NORMAL,
   val autoEyesMode: Boolean = true,
 )
 
@@ -207,12 +205,9 @@ class UserSettingsStore(private val store: KeyValueStore) {
         texture = if (fromNoise) NoiseTexture.STEADY else NoiseTexture.fromStorage(store.getString(KEY_SC_TEXTURE, sc.texture.storageValue)),
         dropsLevel = if (fromNoise) 0f else store.getFloat(KEY_SC_DROPS, sc.dropsLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
         droneLevel = if (fromNoise) 0f else store.getFloat(KEY_SC_DRONE, sc.droneLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
-        bellLevel = if (fromNoise) 0f else store.getFloat(KEY_SC_BELLS, sc.bellLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
         chimeLevel = store.getFloat(KEY_SC_CHIME, sc.chimeLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
         dropKind = DropKind.fromStorage(store.getString(KEY_SC_DROP_KIND, sc.dropKind.storageValue)),
-        bellPitch = BellPitch.fromStorage(store.getString(KEY_SC_BELL_PITCH, sc.bellPitch.storageValue)),
         droneRoot = DroneRoot.fromStorage(store.getString(KEY_SC_ROOT, defaults.soundscape.droneRoot.storageValue)),
-        bellThreshold = store.getFloat(KEY_SC_BELL_THRESHOLD, defaults.soundscape.bellThreshold).coerceIn(SoundscapeSettings.BELL_THRESHOLD_RANGE),
         responseSec = store.getFloat(KEY_SC_RESPONSE, defaults.soundscape.responseSec).coerceIn(SoundscapeSettings.RESPONSE_RANGE),
         bedSettledDropDb = (if (fromNoise) oldRange else store.getFloat(KEY_SC_BED_DROP, sc.bedSettledDropDb))
           .coerceIn(SoundscapeSettings.BED_DROP_RANGE),
@@ -220,7 +215,6 @@ class UserSettingsStore(private val store: KeyValueStore) {
           .coerceIn(SoundscapeSettings.CURVE_RANGE),
       ),
       autoEyesMode = store.getBoolean(KEY_AUTO_EYES, defaults.autoEyesMode),
-      blossomSpeed = BlossomSpeed.fromStorage(store.getString(KEY_BLOSSOM_SPEED, defaults.blossomSpeed.storageValue)),
     )
   }
 
@@ -240,17 +234,13 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putString(KEY_SC_TEXTURE, settings.soundscape.texture.storageValue)
     store.putFloat(KEY_SC_DROPS, settings.soundscape.dropsLevel)
     store.putFloat(KEY_SC_DRONE, settings.soundscape.droneLevel)
-    store.putFloat(KEY_SC_BELLS, settings.soundscape.bellLevel)
     store.putString(KEY_SC_ROOT, settings.soundscape.droneRoot.storageValue)
-    store.putFloat(KEY_SC_BELL_THRESHOLD, settings.soundscape.bellThreshold)
     store.putFloat(KEY_SC_RESPONSE, settings.soundscape.responseSec)
     store.putFloat(KEY_SC_CHIME, settings.soundscape.chimeLevel)
     store.putString(KEY_SC_DROP_KIND, settings.soundscape.dropKind.storageValue)
-    store.putString(KEY_SC_BELL_PITCH, settings.soundscape.bellPitch.storageValue)
     store.putFloat(KEY_SC_BED_DROP, settings.soundscape.bedSettledDropDb)
     store.putFloat(KEY_SC_BED_CURVE, settings.soundscape.bedCurve)
     store.putBoolean(KEY_AUTO_EYES, settings.autoEyesMode)
-    store.putString(KEY_BLOSSOM_SPEED, settings.blossomSpeed.storageValue)
     store.apply()
   }
 
@@ -273,23 +263,21 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_DEVELOPER_OPTIONS = "developer_options_enabled"
     const val KEY_PRACTICE_SCENE = "practice_scene"
     const val KEY_FEEDBACK_SOUND = "audio_feedback_sound"
-    // The old "soundscape_rain" level is ignored: the bed it set has been replaced.
+    // Ignored old keys: "soundscape_rain" (its bed was replaced), the settled bells
+    // ("soundscape_bells", "soundscape_bell_threshold", "soundscape_bell_pitch") and the fern's
+    // "practice_blossom_speed", all removed.
     const val KEY_SC_NOISE = "soundscape_noise"
     const val KEY_SC_NOISE_COLOR = "soundscape_noise_color"
     const val KEY_SC_TEXTURE = "soundscape_texture"
     const val KEY_SC_DROPS = "soundscape_drops"
     const val KEY_SC_DRONE = "soundscape_drone"
-    const val KEY_SC_BELLS = "soundscape_bells"
     const val KEY_SC_ROOT = "soundscape_root"
-    const val KEY_SC_BELL_THRESHOLD = "soundscape_bell_threshold"
     const val KEY_SC_RESPONSE = "soundscape_response"
     const val KEY_SC_CHIME = "soundscape_chime"
     const val KEY_SC_DROP_KIND = "soundscape_drop_kind"
-    const val KEY_SC_BELL_PITCH = "soundscape_bell_pitch"
     const val KEY_SC_BED_DROP = "soundscape_bed_settled_drop_db"
     const val KEY_SC_BED_CURVE = "soundscape_bed_curve"
     const val KEY_AUTO_EYES = "session_auto_eyes_mode"
-    const val KEY_BLOSSOM_SPEED = "practice_blossom_speed"
   }
 }
 

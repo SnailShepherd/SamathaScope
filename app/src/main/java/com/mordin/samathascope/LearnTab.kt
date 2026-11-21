@@ -116,15 +116,11 @@ private fun MetricsView() {
 private fun FoundationsView() {
   LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
   LearnCard(
-    R.string.learn_samatha_title,
-    R.string.learn_samatha_body,
-    chips = listOf(LearnLink(R.string.link_samatha, wiki("Samatha"))),
-  )
-  LearnCard(
     R.string.learn_bands_title,
     R.string.learn_bands_body,
     chips = listOf(
       LearnLink(R.string.link_eeg, wiki("Electroencephalography")),
+      LearnLink(R.string.link_fourier, wiki("Fourier_analysis")),
       LearnLink(R.string.link_delta, wiki("Delta_wave")),
       LearnLink(R.string.link_theta, wiki("Theta_wave")),
       LearnLink(R.string.link_alpha, wiki("Alpha_wave")),
@@ -136,6 +132,7 @@ private fun FoundationsView() {
     R.string.learn_terms_title,
     R.string.learn_terms_body,
     chips = listOf(
+      LearnLink(R.string.link_samatha, wiki("Samatha")),
       LearnLink(R.string.link_mind_wandering, wiki("Mind-wandering")),
       LearnLink(R.string.link_default_mode_network, wiki("Default_mode_network")),
       LearnLink(R.string.link_five_hindrances, wiki("Five_hindrances")),

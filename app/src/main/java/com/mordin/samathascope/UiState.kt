@@ -215,8 +215,6 @@ data class UiState(
   /** Settings preview of the feedback sound: playing, and the value it plays at (0 restless, 1 settled). */
   val soundPreviewPlaying: Boolean = false,
   val soundPreviewValue: Float = 0.3f,
-  /** How quickly the fern's blossom builds (see BlossomMeter). */
-  val blossomSpeed: com.mordin.samathascope.practice.BlossomSpeed = com.mordin.samathascope.practice.BlossomSpeed.NORMAL,
   /** Shows the debug raw replay controls. */
   val developerOptionsEnabled: Boolean = false,
 )

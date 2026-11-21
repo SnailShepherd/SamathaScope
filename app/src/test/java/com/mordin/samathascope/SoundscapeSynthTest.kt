@@ -47,7 +47,7 @@ class SoundscapeSynthTest {
   @Test
   fun restlessSoundscape_hasMoreSeaAndDrops() {
     // The drone gets fuller as you settle, so compare the noise bed and drops on their own.
-    val tuning = SoundscapeSettings(droneLevel = 0f, bellLevel = 0f)
+    val tuning = SoundscapeSettings(droneLevel = 0f)
     fun rms(feedback: Float): Double {
       val synth = SoundscapeSynth(rate, Random(7))
       val block = FloatArray(960)
@@ -269,39 +269,6 @@ class NoiseBedTest {
   }
 }
 
-class BellSchedulerTest {
-
-  @Test
-  fun neverRings_belowThreshold() {
-    val scheduler = BellScheduler(Random(1))
-    repeat(60_000) { assertThat(scheduler.tick(0.01f, calm = 0.6f)).isFalse() }
-  }
-
-  @Test
-  fun ringsOnlyAfterSustainedCalm_andRespectsTheGap() {
-    val scheduler = BellScheduler(Random(2), sustainSec = 8f, minGapSec = 12f)
-    val ringTimes = ArrayList<Float>()
-    var t = 0f
-    repeat(100 * 600) { // 10 minutes at 100 ticks per second, fully calm.
-      t += 0.01f
-      if (scheduler.tick(0.01f, calm = 1f)) ringTimes += t
-    }
-    assertThat(ringTimes).isNotEmpty()
-    assertThat(ringTimes.first()).isAtLeast(8f)
-    ringTimes.zipWithNext().forEach { (a, b) -> assertThat(b - a).isAtLeast(12f) }
-    // At ~0.16 per second after the gap, a bell every ~18 s on average: tens in ten minutes.
-    assertThat(ringTimes.size).isIn(com.google.common.collect.Range.closed(15, 50))
-  }
-
-  @Test
-  fun dippingBelowThreshold_restartsTheSustainTimer() {
-    val scheduler = BellScheduler(Random(3), sustainSec = 8f, minGapSec = 0f)
-    repeat(700) { assertThat(scheduler.tick(0.01f, calm = 1f)).isFalse() } // 7 s.
-    scheduler.tick(0.01f, calm = 0.2f)
-    repeat(700) { assertThat(scheduler.tick(0.01f, calm = 1f)).isFalse() }
-  }
-}
-
 class SoundscapeTuningTest {
 
   private val rate = 48_000
@@ -319,7 +286,7 @@ class SoundscapeTuningTest {
 
   @Test
   fun everyLayerAtZero_isSilent() {
-    assertThat(peak(SoundscapeSettings(noiseLevel = 0f, dropsLevel = 0f, droneLevel = 0f, bellLevel = 0f))).isLessThan(1e-4f)
+    assertThat(peak(SoundscapeSettings(noiseLevel = 0f, dropsLevel = 0f, droneLevel = 0f))).isLessThan(1e-4f)
   }
 
   @Test
@@ -336,22 +303,13 @@ class SoundscapeTuningTest {
     for (texture in NoiseTexture.entries) for (color in SoundscapeSettings.BED_COLORS) {
       val tuning = SoundscapeSettings(
         noiseLevel = 1.5f, noiseColor = color, texture = texture, dropsLevel = 1.5f,
-        droneLevel = 1.5f, bellLevel = 1.5f, bellThreshold = 0.4f, responseSec = 1f,
+        droneLevel = 1.5f, responseSec = 1f,
       )
       repeat(rate * 30 / 480) {
         synth.render(block, 480, feedback = if (it < 1500) 0f else 1f, levelDb = 0f, tuning = tuning)
         assertThat(block.maxOf { abs(it) }).isAtMost(1f)
       }
     }
-  }
-
-  @Test
-  fun bellThreshold_isRespected() {
-    val scheduler = BellScheduler(Random(9), sustainSec = 1f, minGapSec = 0f)
-    repeat(100 * 60) { assertThat(scheduler.tick(0.01f, calm = 0.75f, threshold = 0.8f)).isFalse() }
-    var rang = false
-    repeat(100 * 120) { if (scheduler.tick(0.01f, calm = 0.75f, threshold = 0.5f)) rang = true }
-    assertThat(rang).isTrue()
   }
 
   @Test

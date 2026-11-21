@@ -12,10 +12,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import com.mordin.samathascope.practice.BlossomSpeed
 import com.mordin.samathascope.practice.NeuroInput
 import com.mordin.samathascope.practice.PracticeScene
-import com.mordin.samathascope.practice.PracticeTuning
 import com.mordin.samathascope.practice.SceneEvent
 import com.mordin.samathascope.practice.SignalQuality
 import com.mordin.samathascope.practice.sinkingGrey
@@ -94,10 +92,6 @@ internal class FernScene(seed: Long) : PracticeScene {
       lastCycles = fern.cycles
       events += SceneEvent("fern_cycle", blossom.level)
     }
-  }
-
-  override fun applyTuning(tuning: PracticeTuning) {
-    blossom.speed = tuning.blossomSpeed
   }
 
   override fun applyTheme(dark: Boolean) {
@@ -286,21 +280,23 @@ internal class FernScene(seed: Long) : PracticeScene {
 /**
  * Blossom as a reward for staying with it: it builds while the value is above your typical level
  * (0.5), fades half as fast while below, and holds still while the signal is held or lost. The full
- * build takes [BlossomSpeed.growSec] with the value well above typical.
+ * build takes [GROW_SEC] with the value well above typical.
  */
-internal class BlossomMeter(var speed: BlossomSpeed = BlossomSpeed.NORMAL) {
+internal class BlossomMeter {
   var level = 0f
     private set
 
   fun update(dtSec: Float, input: NeuroInput) {
     if (input.quality != SignalQuality.CLEAN) return
     val drive = ((input.value - TYPICAL) / DRIVE_SPAN).coerceIn(-1f, 1f)
-    val rate = if (drive >= 0f) drive / speed.growSec else drive / (speed.growSec * FADE_SLOWER)
+    val rate = if (drive >= 0f) drive / GROW_SEC else drive / (GROW_SEC * FADE_SLOWER)
     level = (level + rate * dtSec).coerceIn(0f, 1f)
   }
 
   companion object {
     const val TYPICAL = 0.5f
+    /** Bare to full blossom with the value held well above typical: a minute and a half. */
+    const val GROW_SEC = 90f
     /** How far above typical counts as "well above": full build speed from 0.7 up. */
     const val DRIVE_SPAN = 0.2f
     const val FADE_SLOWER = 2f

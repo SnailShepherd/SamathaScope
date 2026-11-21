@@ -18,8 +18,7 @@ class UserSettingsStoreTest {
       themeMode = ThemeMode.DARK,
       developerOptionsEnabled = true,
       practiceScene = PracticeSceneKind.TOWER,
-      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, bellLevel = 0f, droneRoot = DroneRoot.D3, bellThreshold = 0.8f, responseSec = 6f, chimeLevel = 0.25f, bedSettledDropDb = 30f, bedCurve = 2f),
-      blossomSpeed = com.mordin.samathascope.practice.BlossomSpeed.FAST,
+      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, droneRoot = DroneRoot.D3, responseSec = 6f, chimeLevel = 0.25f, bedSettledDropDb = 30f, bedCurve = 2f),
       autoEyesMode = false,
     )
 
@@ -66,7 +65,6 @@ class UserSettingsStoreTest {
     val loaded = UserSettingsStore(memory).load().soundscape
     assertThat(loaded.texture).isEqualTo(NoiseTexture.STEADY)
     assertThat(loaded.droneLevel).isEqualTo(0f)
-    assertThat(loaded.bellLevel).isEqualTo(0f)
     assertThat(loaded.dropsLevel).isEqualTo(0f)
     assertThat(loaded.bedSettledDropDb).isEqualTo(30f)
     assertThat(loaded.bedCurve).isEqualTo(2f)

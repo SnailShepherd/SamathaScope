@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
-import com.mordin.samathascope.practice.BlossomSpeed
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,14 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 
-// Settings tab: session and games, sound, data and sharing, appearance, developer options.
+// Settings tab: session, sound, data and sharing, appearance, developer options.
 
 @Composable
 internal fun SettingsTab(
   ui: UiState,
   onAudioEnabledChange: (Boolean) -> Unit,
   onSoundscapeChange: (SoundscapeSettings) -> Unit,
-  onBlossomSpeedChange: (BlossomSpeed) -> Unit,
   onSetFeedbackMetric: (PlotType) -> Unit,
   onGMaxDbChange: (Int) -> Unit,
   onToggleSoundPreview: () -> Unit,
@@ -70,17 +68,6 @@ internal fun SettingsTab(
         selected = ui.feedbackMetric,
         options = MetricGlossary.feedbackSourceMetrics(),
         onSelect = onSetFeedbackMetric,
-      )
-      GroupTitle(R.string.settings_practice_title, info = infoOf(R.string.practice_blossom_speed to R.string.practice_blossom_speed_helper))
-      SettingLabel(stringResource(R.string.practice_blossom_speed))
-      Choices(
-        listOf(
-          BlossomSpeed.SLOW to stringResource(R.string.practice_blossom_slow),
-          BlossomSpeed.NORMAL to stringResource(R.string.practice_blossom_normal),
-          BlossomSpeed.FAST to stringResource(R.string.practice_blossom_fast),
-        ),
-        ui.blossomSpeed,
-        onBlossomSpeedChange,
       )
     }
 
@@ -391,11 +378,10 @@ private fun SoundLevels(settings: SoundscapeSettings, volumeDb: Int, onVolumeCha
   level(R.string.soundscape_bed_title, settings.noiseLevel) { settings.copy(noiseLevel = it) }
   level(R.string.soundscape_drops_title, settings.dropsLevel) { settings.copy(dropsLevel = it) }
   level(R.string.soundscape_drone_title, settings.droneLevel) { settings.copy(droneLevel = it) }
-  level(R.string.soundscape_bells_title, settings.bellLevel) { settings.copy(bellLevel = it) }
   level(R.string.calibration_chime_title, settings.chimeLevel) { settings.copy(chimeLevel = it) }
 }
 
-/** What the sounds are: the sea or wind's movement and colour, and the drone's key. */
+/** What the sounds are: the sea or wind's movement and colour, the drops, and the drone's key. */
 @Composable
 private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
   GroupTitle(R.string.soundscape_bed_title, info = infoOf(null to R.string.soundscape_bed_helper, R.string.noise_color_label to R.string.noise_color_helper))
@@ -440,19 +426,9 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
   GroupTitle(R.string.soundscape_drone_title, info = infoOf(null to R.string.soundscape_drone_helper))
   SettingLabel(stringResource(R.string.soundscape_drone_pitch))
   Choices(DroneRoot.entries.map { it to it.noteName }, settings.droneRoot) { onChange(settings.copy(droneRoot = it)) }
-
-  GroupTitle(R.string.soundscape_bells_title, info = infoOf(null to R.string.soundscape_bells_helper))
-  SettingLabel(stringResource(R.string.bell_pitch_title))
-  Choices(
-    listOf(
-      BellPitch.ONE_OCTAVE to stringResource(R.string.bell_pitch_one),
-      BellPitch.TWO_OCTAVES to stringResource(R.string.bell_pitch_two),
-    ),
-    settings.bellPitch,
-  ) { onChange(settings.copy(bellPitch = it)) }
 }
 
-/** How the sound follows you: when the sea quiets and how far, when bells ring, how fast it all moves. */
+/** How the sound follows you: when the sea quiets and how far, and how fast it all moves. */
 @Composable
 private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
   GroupTitle(
@@ -479,17 +455,6 @@ private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSe
     )
     Text(stringResource(R.string.bed_curve_early), style = MaterialTheme.typography.labelMedium)
   }
-
-  GroupTitle(R.string.soundscape_bells_title)
-  SettingLabel(stringResource(R.string.soundscape_bells_when))
-  Choices(
-    listOf(
-      SoundscapeSettings.BELLS_LIGHT to stringResource(R.string.bells_light),
-      SoundscapeSettings.BELLS_STEADY to stringResource(R.string.bells_steady),
-      SoundscapeSettings.BELLS_DEEP to stringResource(R.string.bells_deep),
-    ),
-    nearest(settings.bellThreshold, SoundscapeSettings.BELLS_LIGHT, SoundscapeSettings.BELLS_STEADY, SoundscapeSettings.BELLS_DEEP),
-  ) { onChange(settings.copy(bellThreshold = it)) }
 
   GroupTitle(R.string.soundscape_response_title, info = infoOf(null to R.string.soundscape_response_helper))
   Choices(

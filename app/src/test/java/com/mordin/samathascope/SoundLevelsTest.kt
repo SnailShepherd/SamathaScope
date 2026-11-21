@@ -27,7 +27,7 @@ class SoundLevelsTest {
     // The settled drone carries more energy in its upper harmonics.
     fun upperShare(feedback: Float): Double {
       val synth = SoundscapeSynth(48_000, Random(1))
-      val tuning = SoundscapeSettings(noiseLevel = 0f, dropsLevel = 0f, bellLevel = 0f)
+      val tuning = SoundscapeSettings(noiseLevel = 0f, dropsLevel = 0f)
       val block = FloatArray(960)
       var diff = 0.0
       var energy = 0.0
@@ -58,7 +58,7 @@ class SoundLevelsTest {
       }
       return 10 * log10(sum / n)
     }
-    val silent = SoundscapeSettings(noiseLevel = 0f, dropsLevel = 0f, droneLevel = 0f, bellLevel = 0f)
+    val silent = SoundscapeSettings(noiseLevel = 0f, dropsLevel = 0f, droneLevel = 0f)
     val layers = mutableMapOf(
       "drops" to silent.copy(dropsLevel = 1f),
       "drone" to silent.copy(droneLevel = 1f),

@@ -2,7 +2,6 @@ package com.mordin.samathascope.practice.fern
 
 import com.google.common.truth.Truth.assertThat
 import com.mordin.samathascope.StateLabel
-import com.mordin.samathascope.practice.BlossomSpeed
 import com.mordin.samathascope.practice.NeuroInput
 import com.mordin.samathascope.practice.SignalQuality
 import org.junit.Test
@@ -18,18 +17,18 @@ class BlossomTest {
 
   @Test
   fun buildsToFullInGrowSec_whenWellAboveTypical() {
-    val meter = BlossomMeter(BlossomSpeed.NORMAL)
-    meter.run(BlossomSpeed.NORMAL.growSec / 2, 0.8f)
+    val meter = BlossomMeter()
+    meter.run(BlossomMeter.GROW_SEC / 2, 0.8f)
     assertThat(meter.level).isWithin(0.01f).of(0.5f)
-    meter.run(BlossomSpeed.NORMAL.growSec, 0.8f)
+    meter.run(BlossomMeter.GROW_SEC, 0.8f)
     assertThat(meter.level).isEqualTo(1f)
   }
 
   @Test
   fun fadesHalfAsFast_andHoldsWhileTheSignalIsHeld() {
-    val meter = BlossomMeter(BlossomSpeed.FAST)
-    meter.run(BlossomSpeed.FAST.growSec, 0.9f)
-    meter.run(BlossomSpeed.FAST.growSec / 2, 0.1f)
+    val meter = BlossomMeter()
+    meter.run(BlossomMeter.GROW_SEC, 0.9f)
+    meter.run(BlossomMeter.GROW_SEC / 2, 0.1f)
     assertThat(meter.level).isWithin(0.01f).of(0.75f)
     meter.run(60f, 0.0f, SignalQuality.HELD)
     meter.run(60f, 0.0f, SignalQuality.LOST)
@@ -39,7 +38,7 @@ class BlossomTest {
   @Test
   fun aTypicalSession_alternatingAboveAndBelow_stillBlossoms() {
     // Equal time above and below typical: the slower fade means returning keeps winning.
-    val meter = BlossomMeter(BlossomSpeed.NORMAL)
+    val meter = BlossomMeter()
     repeat(20) {
       meter.run(15f, 0.75f)
       meter.run(15f, 0.25f)
