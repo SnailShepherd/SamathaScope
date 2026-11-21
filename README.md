@@ -46,13 +46,13 @@ Resetting all sound settings, or resetting a Practice scene, can be undone from 
 ### Practice tab
 Visual scenes for eyes-open practice. Sessions started here use the eyes-open baseline, and the screen stays on while one runs. Each scene receives your feedback metric rescaled to your own recent range, so "typical for you today" sits in the middle. While the signal is contaminated the scene keeps the last clean value and a veil of mist drifts over it; nothing is punished for a blink.
 
-Scenes stay still until a session starts (the candle is unlit). The first page, **Guide**, says in a line what each visual cue means; **Learn** has the details. During a session the baseline can be skipped and the artefact calibration run from below the scene.
+Scenes stay still until a session starts (the candle is unlit). The first page, **Guide**, says in a line what each visual cue means; **Learn** has the details. During a session the baseline can be skipped and the artefact calibration run from below the scene. The buttons under the scene are only the ones that work now: **Start session** (and **Reset** on a scene) before a session; **Pause**, **Stop** and **Reset** during one.
 
 Flame and Fern sit on a teal background: deep in the dark theme, muted in the light theme. In the dark theme the flame's light and the fern's ink are softened, so the contrast doesn't tire the eyes on long sits.
 
 - **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha. Calm makes it burn still and bright, restlessness makes it flicker, clear sinking (above 55%) greys it, and a contaminated signal makes it gutter and smoke.
 - **Fern:** a double fern spiral the view zooms into forever, like a Mandelbrot zoom video. The fern is exactly self-similar, so the zoom loops seamlessly at a steady pace and the shape never changes. Restlessness stirs the small twigs. **Blossom builds** while you stay above your typical level and fades half as fast while you drift, so every return adds to it. New flowers open only on the newest twigs at the centre and stay as the spiral grows outward. Blossom speed (Slow, Normal, Fast) is set in Settings.
-- **Tower:** a hands-free stone tower with real rigid-body physics, painted as a teal ink wash: misty peaks under a red sun in the light theme, a teal night under the moon in the dark theme. Restlessness rolls mist in over the hills and the tower; calm lifts it. Frozen stones gather moss in their seams and vines that climb from the platform. A rope comes down from above the top edge of the screen; each stone hangs in a two-legged sling, so it swings without turning over. The engine simulates rope and stone together as a real pendulum while rope is paid out, and the stone is released every 10 seconds. Stones are all about half a metre wide (within about 18 %) and differ in height and shape, so each one has room to land on the last. Calm hooks each stone with a gentler swing and chooses flatter stones; after that the signal never touches it. Once a newer stone has landed on it, a stone is frozen into the tower for good and grows moss and vines, so a collapse can only take the top stone. The platform is 0.6 m wide, just wider than a stone, so an off-centre stone falls off instead of landing beside the tower. The view shows 3.6 m of height with the tower's top about half way up. Stones that fall off are counted, and **Reset** (next to Start, Pause and Stop) starts the scene afresh without stopping the session.
+- **Tower:** a hands-free stone tower with real rigid-body physics, painted as a teal ink wash: misty peaks under a red sun in the light theme, a teal night under the moon in the dark theme. Restlessness rolls mist in over the hills and the tower; calm lifts it. Frozen stones gather moss in their seams and vines that climb from the platform. A rope comes down from above the top edge of the screen; each stone hangs in a two-legged sling, so it swings without turning over. The engine simulates rope and stone together as a real pendulum while rope is paid out, and the stone is released every 10 seconds. Stones are all about half a metre wide (within about 18 %) and differ in height and shape, so each one has room to land on the last. Calm hooks each stone with a gentler swing and chooses flatter stones; after that the signal never touches it. Once a newer stone has landed on it, a stone is frozen into the tower for good and grows moss and vines, so a collapse can only take the top stone. The platform is 0.6 m wide, just wider than a stone, so an off-centre stone falls off instead of landing beside the tower. The view shows 3.6 m of height with the tower's top about half way up. Stones that fall off are counted, and **Reset** starts the scene afresh without stopping the session (Undo brings the old tower back).
 
 ### Signal dot
 A coloured dot at the left of the tab row shows the signal from every tab: green good, amber fair, red poor, grey no live signal. During a scored session it follows the reliability shown on the Dashboard; before that, the headset's own signal value. Tapping it opens the Dashboard. The feedback source (the metric that drives the sound and the scenes) is chosen in Settings → Session.
@@ -68,7 +68,7 @@ The feedback is one fully synthesised, never-repeating soundscape for eyes open 
 - **Drone:** a low chord that beats when restless and resolves to a pure fifth; as you settle its upper harmonics (twelfth, double octave and the fifth above) slowly open. Its key is selectable.
 - **Bell:** one quiet bell, always the same note one or two octaves above the drone (your choice), after staying lightly, plainly or deeply settled for 8 seconds.
 
-Settings keep three kinds apart: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drop sound, drone key, bell pitch) and **How the sound follows you** (how far and when the sea fades, when the bell rings, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider. Each setting's explanation sits behind an ⓘ next to its name.
+Settings keep three kinds apart, after the **Audio** switch and **Preview**: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drop sound, drone key, bell pitch) and **How the sound follows you** (how far and when the sea fades, when the bell rings, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider. Each box's explanation sits behind the ⓘ at the right of its heading. **Reset all sound settings**, under the last sound box, puts all of them back (with Undo).
 
 - If another app takes the audio (a call, a video), the session pauses; tap Resume when ready. Notification sounds only duck it briefly.
 - Stopping a session fades the sound out instead of cutting it.
@@ -77,19 +77,23 @@ Settings keep three kinds apart: **Sound levels** (overall volume and each part,
 
 All settings are saved and restored on the next launch.
 
-- **Audio:** the feedback options above.
+In this order, from what the feedback follows to the developer tools:
+
+- **Session:** the feedback source (the metric that drives the sound and the scenes) and, under **Practice games**, the fern's blossom speed.
+- **Audio** and the three sound boxes: the feedback options above.
 - **Data and filters**
-  - Local session recording, starting with the next session.
-  - **Share last session:** zips the most recent recording and opens Android's share sheet.
+  - Local session recording, starting with the next session, when the last one was made, and **Share last session**, which zips the most recent recording and opens Android's share sheet.
   - Optional mains notch filter; 50 or 60 Hz is detected from the signal.
-- **Developer options:** off by default. Turning them on shows debug raw replay:
+- **Appearance:** System, Light or Dark theme.
+- **Developer:** off by default. Turning it on shows debug raw replay in the same box:
   - Capture 60 seconds of live raw EEG once.
   - Loop it as the signal source to test the whole app without wearing the headset.
   - A sample loop ships with the app, so replay works on a fresh install.
-- **Appearance:** System, Light or Dark theme.
 
 ### Learn
-- **How metrics work:** a deep dive into each metric (choose one, see its formula and interpretation), then the assumptions behind single-channel frontal EEG.
+Two buttons at the top switch between the views; each is a single column of cards.
+
+- **How metrics work:** choose a metric by its full name in one card; the next card explains it (formula and interpretation), and a last one gives the assumptions behind single-channel frontal EEG.
 - **Foundations** opens with *reward the return, don't punish the wandering*, then samatha and relaxed alertness, the brain rhythms (delta to gamma) and the words the app uses (mind wandering, sinking, artefacts, neurofeedback), each with one-tap Wikipedia links, the early texts (MN 20, MN 19, MN 118) and research on the mind-wandering cycle (with links), the frontal-state feedback proxy, why "settled" is not "sinking", how calibration works, and interpretation limits.
 
 ## Quick start

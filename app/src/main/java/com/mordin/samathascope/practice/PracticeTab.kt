@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,7 +46,6 @@ import com.mordin.samathascope.Panel
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.R
 import com.mordin.samathascope.UiState
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -89,7 +88,7 @@ internal fun PracticeTab(
     modifier = Modifier
       .fillMaxSize()
       .padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
       PracticeSceneKind.entries.forEach { option ->
@@ -151,32 +150,36 @@ internal fun PracticeTab(
     )
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-      CompactActionButton(
-        label = stringResource(R.string.start_session),
-        enabled = ui.eegStreamReady && !ui.sessionRunning,
-        filled = true,
-        onClick = onStartSession,
-        modifier = Modifier
-          .weight(1f)
-          .testTag("practice_start_session"),
-      )
-      CompactActionButton(
-        label = stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session),
-        enabled = ui.sessionRunning,
-        filled = false,
-        onClick = onTogglePause,
-        modifier = Modifier.weight(1f),
-      )
-      CompactActionButton(
-        label = stringResource(R.string.stop_session),
-        enabled = ui.sessionRunning,
-        filled = false,
-        onClick = onStopSession,
-        modifier = Modifier.weight(1f),
-      )
-      CompactActionButton(
+      if (!ui.sessionRunning) {
+        CompactActionButton(
+          label = stringResource(R.string.start_session),
+          enabled = ui.eegStreamReady,
+          filled = true,
+          onClick = onStartSession,
+          modifier = Modifier
+            .weight(2f)
+            .height(48.dp)
+            .testTag("practice_start_session"),
+        )
+      } else {
+        CompactActionButton(
+          label = stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session),
+          enabled = true,
+          filled = false,
+          onClick = onTogglePause,
+          modifier = Modifier.weight(1f).height(48.dp),
+        )
+        CompactActionButton(
+          label = stringResource(R.string.stop_session),
+          enabled = true,
+          filled = false,
+          onClick = onStopSession,
+          modifier = Modifier.weight(1f).height(48.dp),
+        )
+      }
+      if (kind.isScene) CompactActionButton(
         label = stringResource(R.string.practice_reset_scene),
-        enabled = kind.isScene,
+        enabled = true,
         filled = false,
         onClick = {
           val previous = scenes.reset(kind)
@@ -194,6 +197,7 @@ internal fun PracticeTab(
         },
         modifier = Modifier
           .weight(1f)
+          .height(48.dp)
           .testTag("practice_reset_scene"),
       )
     }
@@ -235,17 +239,19 @@ private fun CalibrationControls(
         modifier = Modifier.fillMaxWidth(),
       )
     }
-    artefact.available && !artefact.skipped && !artefact.completed -> Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        stringResource(R.string.practice_artefact_offer),
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.weight(1f),
-      )
-      OutlinedButton(onClick = onStartArtefactCalibration, modifier = Modifier.testTag("practice_run_artefact_calibration")) {
-        Text(stringResource(R.string.artifact_calibration_run))
-      }
-      TextButton(onClick = onSkipArtefactCalibration) {
-        Text(stringResource(R.string.artifact_calibration_skip))
+    artefact.available && !artefact.skipped && !artefact.completed -> Column {
+      Text(stringResource(R.string.practice_artefact_offer), style = MaterialTheme.typography.bodySmall)
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        TextButton(onClick = onSkipArtefactCalibration) {
+          Text(stringResource(R.string.artifact_calibration_skip))
+        }
+        OutlinedButton(onClick = onStartArtefactCalibration, modifier = Modifier.testTag("practice_run_artefact_calibration")) {
+          Text(stringResource(R.string.artifact_calibration_run))
+        }
       }
     }
     else -> Unit
@@ -261,14 +267,14 @@ private fun PracticeGuide(
     modifier = modifier
       .fillMaxWidth()
       .verticalScroll(rememberScrollState()),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Panel {
-      Text(stringResource(R.string.practice_guide_common_title), fontWeight = FontWeight.SemiBold)
+      GuideTitle(R.string.practice_guide_common_title)
       Text(stringResource(R.string.practice_guide_common_body), style = MaterialTheme.typography.bodySmall)
     }
     Panel {
-      Text(stringResource(R.string.insight_return_title), fontWeight = FontWeight.SemiBold)
+      GuideTitle(R.string.insight_return_title)
       Text(stringResource(R.string.insight_return_short), style = MaterialTheme.typography.bodySmall)
     }
     GuideScene(
@@ -308,9 +314,10 @@ private fun PracticeGuide(
 @Composable
 private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composable () -> Unit = {}) {
   Panel {
-    Text(stringResource(title), fontWeight = FontWeight.SemiBold)
+    GuideTitle(title)
     rows.forEach { (what, why) ->
-      Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+      // Each sign and its meaning is one unit: a little air between pairs, none inside them.
+      Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
         Text(
           stringResource(what),
           style = MaterialTheme.typography.bodySmall,
@@ -324,30 +331,14 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
   }
 }
 
-/** How quickly the fern's blossom builds; also shown in Settings. */
 @Composable
-internal fun BlossomSpeedSelector(value: BlossomSpeed, onChange: (BlossomSpeed) -> Unit) {
-  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(stringResource(R.string.practice_blossom_speed), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-      BlossomSpeed.entries.forEach { option ->
-        ChoiceButton(
-          label = stringResource(
-            when (option) {
-              BlossomSpeed.SLOW -> R.string.practice_blossom_slow
-              BlossomSpeed.NORMAL -> R.string.practice_blossom_normal
-              BlossomSpeed.FAST -> R.string.practice_blossom_fast
-            }
-          ),
-          selected = option == value,
-          onClick = { onChange(option) },
-          modifier = Modifier
-            .weight(1f)
-            .testTag("practice_blossom_${option.storageValue}"),
-        )
-      }
-    }
-  }
+private fun GuideTitle(text: Int) {
+  Text(
+    stringResource(text),
+    style = MaterialTheme.typography.titleMedium,
+    fontWeight = FontWeight.SemiBold,
+    modifier = Modifier.padding(bottom = 2.dp),
+  )
 }
 
 @Composable

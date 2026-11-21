@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-// Learn tab: one "Learn focus" panel whose two views (metrics, foundations) sit inside it.
+// Learn tab: a two-way switch (metrics, foundations) above a single column of cards.
 
 private enum class LearnViewMode {
   METRICS,
@@ -44,36 +42,31 @@ private data class LearnLink(val label: Int, val url: String)
 internal fun LearnTab() {
   var viewMode by rememberSaveable { mutableStateOf(LearnViewMode.METRICS) }
 
+  // No wrapping panel: the cards sit straight on the page, as on Settings and the Practice guide.
   Column(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
       .padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Panel {
-      Text(stringResource(R.string.learn_mode_title), fontWeight = FontWeight.SemiBold)
-      Spacer(Modifier.height(4.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CompactActionButton(
-          label = stringResource(R.string.learn_mode_metrics),
-          enabled = true,
-          filled = viewMode == LearnViewMode.METRICS,
-          onClick = { viewMode = LearnViewMode.METRICS },
-        )
-        CompactActionButton(
-          label = stringResource(R.string.learn_mode_foundations),
-          enabled = true,
-          filled = viewMode == LearnViewMode.FOUNDATIONS,
-          onClick = { viewMode = LearnViewMode.FOUNDATIONS },
-        )
-      }
-      Spacer(Modifier.height(8.dp))
-      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        when (viewMode) {
-          LearnViewMode.METRICS -> MetricsView()
-          LearnViewMode.FOUNDATIONS -> FoundationsView()
-        }
-      }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+      ChoiceButton(
+        label = stringResource(R.string.learn_mode_metrics),
+        selected = viewMode == LearnViewMode.METRICS,
+        onClick = { viewMode = LearnViewMode.METRICS },
+        modifier = Modifier.weight(1f),
+      )
+      ChoiceButton(
+        label = stringResource(R.string.learn_mode_foundations),
+        selected = viewMode == LearnViewMode.FOUNDATIONS,
+        onClick = { viewMode = LearnViewMode.FOUNDATIONS },
+        modifier = Modifier.weight(1f),
+      )
+    }
+    when (viewMode) {
+      LearnViewMode.METRICS -> MetricsView()
+      LearnViewMode.FOUNDATIONS -> FoundationsView()
     }
   }
 }
@@ -85,7 +78,7 @@ private fun MetricsView() {
   val entry = MetricGlossary.entryFor(selectedMetric)
 
   LearnBox {
-    Text(stringResource(R.string.learn_deep_dive_title), fontWeight = FontWeight.SemiBold)
+    CardTitle(R.string.learn_deep_dive_title)
     Text(stringResource(R.string.learn_how_metrics_body), style = MaterialTheme.typography.bodySmall)
     FlowRow(
       modifier = Modifier.fillMaxWidth(),
@@ -101,7 +94,9 @@ private fun MetricsView() {
         )
       }
     }
-    Spacer(Modifier.height(4.dp))
+  }
+
+  LearnBox {
     MetricExplainer(entry)
     Text(stringResource(entry.longMeaning), style = MaterialTheme.typography.bodySmall)
     entry.interpretiveNote?.let { note ->
@@ -193,7 +188,7 @@ private fun LearnCard(
 ) {
   val uriHandler = LocalUriHandler.current
   LearnBox(highlighted) {
-    Text(stringResource(title), fontWeight = FontWeight.SemiBold)
+    CardTitle(title)
     Text(stringResource(body), style = MaterialTheme.typography.bodySmall)
     links.forEach { link ->
       TextButton(onClick = { uriHandler.openUri(link.url) }) {
@@ -216,15 +211,20 @@ private fun LearnCard(
 /** A Wikipedia article in English; opens in the browser when online. */
 private fun wiki(article: String) = "https://en.wikipedia.org/wiki/$article"
 
-/** A card nested inside the Learn focus panel, on the plain surface colour so it stands out. */
+@Composable
+private fun CardTitle(text: Int) {
+  Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+}
+
+/** A Learn card: the app's panel, or tinted with a full border for the one card to read first. */
 @Composable
 private fun LearnBox(highlighted: Boolean = false, content: @Composable () -> Unit) {
   val colors = MaterialTheme.colorScheme
   Card(
     modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surface),
+    colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surfaceVariant),
     shape = RoundedCornerShape(4.dp),
-    border = BorderStroke(if (highlighted) 2.dp else 1.dp, if (highlighted) colors.primary else colors.outline.copy(alpha = 0.6f)),
+    border = BorderStroke(if (highlighted) 2.dp else 1.dp, if (highlighted) colors.primary else colors.outline),
   ) {
     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       content()

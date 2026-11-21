@@ -171,7 +171,6 @@
   <string name="learn_metric_difference_body">Sinking is estimated first, so the app does not confuse sleepy, theta-heavy slowing with useful meditation feedback. Its evidence combines TAR, TBR, entropy and ABR.</string>
   <string name="learn_caveat_title">Interpretation limits</string>
   <string name="learn_caveat_body">This is a non-medical training aid built around one dry frontal electrode at FP1 with an ear reference. It cannot infer whole-brain state, connectivity, source localisation, or meditative attainment.</string>
-  <string name="learn_mode_title">Learn focus</string>
   <string name="learn_mode_metrics">How metrics work</string>
   <string name="learn_mode_foundations">Foundations</string>
   <string name="learn_how_metrics_body">Choose any metric to see the formula and practical interpretation used by the live model for educational transparency. These metrics cannot be used for any medical diagnosis.</string>

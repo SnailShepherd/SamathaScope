@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import com.mordin.samathascope.practice.BlossomSpeed
-import com.mordin.samathascope.practice.BlossomSpeedSelector
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,10 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 
-// Settings tab: audio, plots, data and sharing, developer options, appearance.
+// Settings tab: session and games, sound, data and sharing, appearance, developer options.
 
 @Composable
 internal fun SettingsTab(
@@ -60,6 +62,28 @@ internal fun SettingsTab(
       .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp)
   ) {
+    // What every sound and game follows comes first.
+    Panel {
+      PanelTitle(R.string.settings_session_title, info = infoOf(R.string.section_feedback_source to R.string.feedback_source_helper))
+      SettingLabel(stringResource(R.string.section_feedback_source))
+      FeedbackSourceDropdown(
+        selected = ui.feedbackMetric,
+        options = MetricGlossary.feedbackSourceMetrics(),
+        onSelect = onSetFeedbackMetric,
+      )
+      GroupTitle(R.string.settings_practice_title, info = infoOf(R.string.practice_blossom_speed to R.string.practice_blossom_speed_helper))
+      SettingLabel(stringResource(R.string.practice_blossom_speed))
+      Choices(
+        listOf(
+          BlossomSpeed.SLOW to stringResource(R.string.practice_blossom_slow),
+          BlossomSpeed.NORMAL to stringResource(R.string.practice_blossom_normal),
+          BlossomSpeed.FAST to stringResource(R.string.practice_blossom_fast),
+        ),
+        ui.blossomSpeed,
+        onBlossomSpeedChange,
+      )
+    }
+
     // Sound is split by kind: what plays and a preview, how loud each part is, what it sounds like,
     // and how it follows you. Levels never sit next to thresholds.
     Panel {
@@ -82,62 +106,33 @@ internal fun SettingsTab(
       SoundCharacter(ui.soundscape, onSoundscapeChange)
     }
 
-    Panel {
-      PanelTitle(R.string.sound_response_title, info = infoOf(null to R.string.sound_response_helper))
-      SoundResponses(ui.soundscape, onSoundscapeChange)
-      val snackbar = LocalSnackbarHost.current
-      val scope = rememberCoroutineScope()
-      val doneText = stringResource(R.string.sound_settings_reset_done)
-      val undoText = stringResource(R.string.undo)
-      TextButton(onClick = {
-        // One tap wipes a lot of careful tuning, so it can be taken back.
-        val before = ui.soundscape
-        onSoundscapeChange(SoundscapeSettings())
-        scope.launch {
-          if (snackbar?.showSnackbar(doneText, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-            onSoundscapeChange(before)
-          }
-        }
-      }) {
-        Text(stringResource(R.string.soundscape_reset))
+    // The reset covers all four sound panels, so it sits under them rather than inside the last.
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Panel {
+        PanelTitle(R.string.sound_response_title, info = infoOf(null to R.string.sound_response_helper))
+        SoundResponses(ui.soundscape, onSoundscapeChange)
       }
+      SoundReset(ui.soundscape, onSoundscapeChange)
     }
 
     Panel {
-      PanelTitle(R.string.settings_session_title, info = infoOf(R.string.section_feedback_source to R.string.feedback_source_helper))
-      SettingLabel(stringResource(R.string.section_feedback_source))
-      FeedbackSourceDropdown(
-        selected = ui.feedbackMetric,
-        options = MetricGlossary.feedbackSourceMetrics(),
-        onSelect = onSetFeedbackMetric,
-      )
-    }
-
-    Panel {
-      PanelTitle(R.string.settings_practice_title, info = infoOf(R.string.practice_blossom_speed to R.string.practice_blossom_speed_helper))
-      BlossomSpeedSelector(ui.blossomSpeed, onBlossomSpeedChange)
-    }
-
-    Panel {
-      PanelTitle(R.string.settings_data_title, info = infoOf(R.string.notch_50_enabled to R.string.notch_50_helper, R.string.share_last_session to R.string.share_last_session_helper))
+      PanelTitle(R.string.settings_data_title, info = infoOf(R.string.share_last_session to R.string.share_last_session_helper, R.string.notch_50_enabled to R.string.notch_50_helper))
+      // Recording, when it was last made, and sharing it read as one sequence; the filter follows.
       LabeledCheckbox(
         checked = ui.recordingEnabled,
         label = stringResource(R.string.record_local),
         onCheckedChange = onRecordingChange,
       )
-      LabeledCheckbox(
-        checked = ui.notch50Enabled,
-        label = stringResource(R.string.notch_50_enabled),
-        onCheckedChange = onNotch50Change,
-      )
       ui.lastRecordingPath?.let { path ->
         recordingTime(path)?.let { Text(stringResource(R.string.saved_under, it), style = MaterialTheme.typography.bodySmall) }
       }
-      Spacer(Modifier.height(6.dp))
       OutlinedButton(
         onClick = onShareLatestSession,
         enabled = ui.recordedSessionAvailable && !ui.recordingActive,
-        modifier = Modifier.testTag("settings_share_last_session"),
+        colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = disabledContent()),
+        modifier = Modifier
+          .padding(top = 4.dp)
+          .testTag("settings_share_last_session"),
       ) {
         Text(stringResource(R.string.share_last_session))
       }
@@ -146,24 +141,11 @@ internal fun SettingsTab(
         !ui.recordedSessionAvailable -> Helper(R.string.share_none)
         ui.recordingActive -> Helper(R.string.share_unavailable_recording)
       }
-
-      if (ui.developerOptionsEnabled) {
-        Spacer(Modifier.height(10.dp))
-        DebugReplayCapture(
-          ui = ui,
-          onStartDebugRawLoopCapture = onStartDebugRawLoopCapture,
-          onCancelDebugRawLoopCapture = onCancelDebugRawLoopCapture,
-        )
-      }
-    }
-
-    Panel {
-      PanelTitle(R.string.developer_options_title, info = infoOf(null to R.string.developer_options_helper))
+      Spacer(Modifier.height(8.dp))
       LabeledCheckbox(
-        checked = ui.developerOptionsEnabled,
-        label = stringResource(R.string.developer_options_enabled),
-        onCheckedChange = onDeveloperOptionsChange,
-        modifier = Modifier.testTag("settings_developer_options_toggle"),
+        checked = ui.notch50Enabled,
+        label = stringResource(R.string.notch_50_enabled),
+        onCheckedChange = onNotch50Change,
       )
     }
 
@@ -187,6 +169,43 @@ internal fun SettingsTab(
         }
       }
     }
+
+    Panel {
+      PanelTitle(R.string.developer_options_title, info = infoOf(null to R.string.developer_options_helper))
+      LabeledCheckbox(
+        checked = ui.developerOptionsEnabled,
+        label = stringResource(R.string.developer_options_enabled),
+        onCheckedChange = onDeveloperOptionsChange,
+        modifier = Modifier.testTag("settings_developer_options_toggle"),
+      )
+      if (ui.developerOptionsEnabled) {
+        DebugReplayCapture(
+          ui = ui,
+          onStartDebugRawLoopCapture = onStartDebugRawLoopCapture,
+          onCancelDebugRawLoopCapture = onCancelDebugRawLoopCapture,
+        )
+      }
+    }
+  }
+}
+
+/** Puts every sound setting back to its default, with an Undo, since it wipes careful tuning. */
+@Composable
+private fun SoundReset(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
+  val snackbar = LocalSnackbarHost.current
+  val scope = rememberCoroutineScope()
+  val doneText = stringResource(R.string.sound_settings_reset_done)
+  val undoText = stringResource(R.string.undo)
+  TextButton(onClick = {
+    val before = settings
+    onChange(SoundscapeSettings())
+    scope.launch {
+      if (snackbar?.showSnackbar(doneText, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+        onChange(before)
+      }
+    }
+  }) {
+    Text(stringResource(R.string.soundscape_reset))
   }
 }
 
@@ -196,14 +215,11 @@ private fun DebugReplayCapture(
   onStartDebugRawLoopCapture: () -> Unit,
   onCancelDebugRawLoopCapture: () -> Unit,
 ) {
+  GroupTitle(
+    R.string.debug_raw_replay_title,
+    info = stringResource(R.string.debug_raw_replay_helper) + "\n\n" + stringResource(R.string.debug_raw_replay_storage_hint),
+  )
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.debug_raw_replay_title), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        InfoButton(
-          stringResource(R.string.debug_raw_replay_title),
-          stringResource(R.string.debug_raw_replay_helper) + "\n\n" + stringResource(R.string.debug_raw_replay_storage_hint),
-        )
-      }
       Text(
         text = when {
           ui.debugRawLoopCapturing -> stringResource(
@@ -216,23 +232,21 @@ private fun DebugReplayCapture(
         },
         style = MaterialTheme.typography.bodySmall,
       )
-      Spacer(Modifier.height(6.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (ui.debugRawLoopCapturing) {
-          OutlinedButton(
-            onClick = onCancelDebugRawLoopCapture,
-            modifier = Modifier.weight(1f),
-          ) {
-            Text(stringResource(R.string.debug_raw_replay_cancel_capture))
-          }
-        } else {
-          OutlinedButton(
-            onClick = onStartDebugRawLoopCapture,
-            enabled = ui.connected && ui.eegStreamReady && !ui.debugRawLoopEnabled,
-            modifier = Modifier.weight(1f),
-          ) {
-            Text(stringResource(R.string.debug_raw_replay_capture))
-          }
+      if (ui.debugRawLoopCapturing) {
+        OutlinedButton(
+          onClick = onCancelDebugRawLoopCapture,
+          modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        ) {
+          Text(stringResource(R.string.debug_raw_replay_cancel_capture))
+        }
+      } else {
+        OutlinedButton(
+          onClick = onStartDebugRawLoopCapture,
+          enabled = ui.connected && ui.eegStreamReady && !ui.debugRawLoopEnabled,
+          colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = disabledContent()),
+          modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        ) {
+          Text(stringResource(R.string.debug_raw_replay_capture))
         }
       }
   }
@@ -240,10 +254,20 @@ private fun DebugReplayCapture(
 
 @Composable
 private fun PanelTitle(text: Int, info: String? = null) {
-  Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp)) {
+  Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp)) {
     Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-    info?.let { InfoButton(stringResource(text), it) }
+    info?.let { InfoButton(stringResource(text), it, Modifier.overhang(8.dp)) }
   }
+}
+
+/**
+ * Lays a child out [by] shorter at the top and bottom than it draws, so a 48 dp touch target can
+ * overhang a 32 dp heading row instead of padding it out. Touches still reach the whole target.
+ */
+private fun Modifier.overhang(by: Dp) = layout { measurable, constraints ->
+  val placeable = measurable.measure(constraints.copy(minHeight = 0))
+  val cut = by.roundToPx()
+  layout(placeable.width, (placeable.height - 2 * cut).coerceAtLeast(0)) { placeable.place(0, -cut) }
 }
 
 /**
@@ -291,11 +315,11 @@ private fun SettingLabel(name: String, value: String? = null) {
 /** A group heading inside a panel, with a thin rule above it. */
 @Composable
 private fun GroupTitle(text: Int, info: String? = null) {
-  Column(modifier = Modifier.padding(top = 12.dp)) {
+  Column(modifier = Modifier.padding(top = 20.dp)) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 36.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 32.dp)) {
       Text(stringResource(text), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-      info?.let { InfoButton(stringResource(text), it) }
+      info?.let { InfoButton(stringResource(text), it, Modifier.overhang(8.dp)) }
     }
   }
 }
