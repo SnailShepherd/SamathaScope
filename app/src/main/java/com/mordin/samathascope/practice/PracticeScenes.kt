@@ -23,9 +23,15 @@ internal class PracticeSceneCache {
   }
 
   /** Starts [kind] afresh (a new tower, a new fern) without touching the session. */
-  fun reset(kind: PracticeSceneKind) {
-    scenes.remove(kind)
+  /** Starts [kind] afresh; returns the scene it replaced, so the reset can be undone. */
+  fun reset(kind: PracticeSceneKind): PracticeScene? {
     resets++
+    return scenes.remove(kind)
+  }
+
+  /** Puts back a scene a [reset] removed. */
+  fun restore(kind: PracticeSceneKind, scene: PracticeScene) {
+    scenes[kind] = scene
   }
 }
 

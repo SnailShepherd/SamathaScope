@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Tab
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
@@ -98,90 +102,97 @@ private fun MainScreen(vm: MainViewModel) {
   }
 
   // No title bar: the screen goes to content. The signal dot in the tab row shows quality from every tab.
-  Scaffold { padding ->
-    Column(
-      modifier = Modifier
-        .padding(padding)
-        .fillMaxSize()
-    ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.background(TabRowDefaults.primaryContainerColor),
+  val snackbarHost = remember { SnackbarHostState() }
+  CompositionLocalProvider(LocalSnackbarHost provides snackbarHost) {
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
+      Column(
+        modifier = Modifier
+          .padding(padding)
+          .fillMaxSize()
       ) {
-        SignalDot(ui = ui, onClick = { vm.selectTab(AppTab.DASHBOARD) })
-        PrimaryTabRow(selectedTabIndex = ui.selectedTab.ordinal, modifier = Modifier.weight(1f)) {
-          AppTab.entries.forEach { tab ->
-            Tab(
-              selected = ui.selectedTab == tab,
-              onClick = { vm.selectTab(tab) },
-              // One line that shrinks to fit: four tabs must stay readable at large font sizes.
-              text = { FittedLabel(tabLabel(tab)) }
-            )
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.background(TabRowDefaults.primaryContainerColor),
+        ) {
+          SignalDot(ui = ui, onClick = { vm.selectTab(AppTab.DASHBOARD) })
+          PrimaryTabRow(selectedTabIndex = ui.selectedTab.ordinal, modifier = Modifier.weight(1f)) {
+            AppTab.entries.forEach { tab ->
+              // Content-slot tabs with slim side padding, so all four labels fit at one size (the
+              // text slot's 16 dp padding squeezed "Dashboard" smaller than the rest). The label
+              // still shrinks to fit at large font sizes.
+              Tab(
+                selected = ui.selectedTab == tab,
+                onClick = { vm.selectTab(tab) },
+              ) {
+                FittedLabel(tabLabel(tab), modifier = Modifier.padding(horizontal = 2.dp, vertical = 14.dp))
+              }
+            }
           }
         }
-      }
 
-      when (ui.selectedTab) {
-        AppTab.DASHBOARD -> DashboardTab(
-          ui = ui,
-          rawPreview = vm.rawPreview,
-          onGrantPermissions = { permissionLauncher.launch(permissions) },
-          onRefreshDevices = vm::refreshBondedDevices,
-          onSelectDevice = vm::selectDevice,
-          onConnectToggle = { if (ui.connected) vm.disconnect() else vm.connect() },
-          onDebugRawLoopEnabledChange = vm::setDebugRawLoopEnabled,
-          onStartSession = startSession,
-          onSessionModeChange = vm::setSessionMode,
-          onAutoEyesModeChange = vm::setAutoEyesMode,
-          onSkipCalibration = vm::skipCalibration,
-          onTogglePause = vm::togglePause,
-          onStopSession = vm::stopSession,
-          onToggleMetric = vm::toggleVisibleMetric,
-          onFocusMetricInfo = vm::focusMetricInfo,
-          onPanRawPlot = vm::panRawPlotBy,
-          onResetRawPlot = vm::resetRawPlotToLatest,
-          onPanMetricPlot = vm::panMetricPlotBy,
-          onMetricWindowChange = vm::setMetricWindowSeconds,
-          onResetMetricPlot = vm::resetMetricPlotToLatest,
-          onStartArtefactCalibration = vm::startArtefactCalibration,
-          onLaterArtefactCalibration = vm::dismissArtefactCalibrationOffer,
-          onSkipArtefactCalibration = vm::skipArtefactCalibration,
-        )
+        when (ui.selectedTab) {
+          AppTab.DASHBOARD -> DashboardTab(
+            ui = ui,
+            rawPreview = vm.rawPreview,
+            onGrantPermissions = { permissionLauncher.launch(permissions) },
+            onRefreshDevices = vm::refreshBondedDevices,
+            onSelectDevice = vm::selectDevice,
+            onConnectToggle = { if (ui.connected) vm.disconnect() else vm.connect() },
+            onDebugRawLoopEnabledChange = vm::setDebugRawLoopEnabled,
+            onStartSession = startSession,
+            onSessionModeChange = vm::setSessionMode,
+            onAutoEyesModeChange = vm::setAutoEyesMode,
+            onSkipCalibration = vm::skipCalibration,
+            onTogglePause = vm::togglePause,
+            onStopSession = vm::stopSession,
+            onToggleMetric = vm::toggleVisibleMetric,
+            onFocusMetricInfo = vm::focusMetricInfo,
+            onPanRawPlot = vm::panRawPlotBy,
+            onResetRawPlot = vm::resetRawPlotToLatest,
+            onPanMetricPlot = vm::panMetricPlotBy,
+            onMetricWindowChange = vm::setMetricWindowSeconds,
+            onDismissSummary = vm::dismissSessionSummary,
+            onResetMetricPlot = vm::resetMetricPlotToLatest,
+            onStartArtefactCalibration = vm::startArtefactCalibration,
+            onLaterArtefactCalibration = vm::dismissArtefactCalibrationOffer,
+            onSkipArtefactCalibration = vm::skipArtefactCalibration,
+          )
 
-        AppTab.PRACTICE -> PracticeTab(
-          ui = ui,
-          neuroInput = vm.neuroInput,
-          generation = vm.practiceGeneration,
-          scenes = vm.practiceScenes,
-          onSelectScene = vm::setPracticeScene,
-          onStartSession = startPracticeSession,
-          onTogglePause = vm::togglePause,
-          onStopSession = vm::stopSession,
-          onSkipCalibration = vm::skipCalibration,
-          onStartArtefactCalibration = vm::startArtefactCalibration,
-          onSkipArtefactCalibration = vm::skipArtefactCalibration,
-          onSceneEvents = vm::recordPracticeEvents,
-        )
+          AppTab.PRACTICE -> PracticeTab(
+            ui = ui,
+            neuroInput = vm.neuroInput,
+            generation = vm.practiceGeneration,
+            scenes = vm.practiceScenes,
+            onSelectScene = vm::setPracticeScene,
+            onStartSession = startPracticeSession,
+            onTogglePause = vm::togglePause,
+            onStopSession = vm::stopSession,
+            onSkipCalibration = vm::skipCalibration,
+            onStartArtefactCalibration = vm::startArtefactCalibration,
+            onSkipArtefactCalibration = vm::skipArtefactCalibration,
+            onSceneEvents = vm::recordPracticeEvents,
+          )
 
-        AppTab.SETTINGS -> SettingsTab(
-          ui = ui,
-          onAudioEnabledChange = vm::setAudioEnabled,
-          onSoundscapeChange = vm::setSoundscape,
-          onBlossomSpeedChange = vm::setBlossomSpeed,
-          onSetFeedbackMetric = vm::setFeedbackMetric,
-          onGMaxDbChange = vm::setGMaxDb,
-          onToggleSoundPreview = vm::toggleSoundPreview,
-          onSoundPreviewValueChange = vm::setSoundPreviewValue,
-          onRecordingChange = vm::setRecordingEnabled,
-          onShareLatestSession = shareLatestSession,
-          onThemeModeChange = vm::setThemeMode,
-          onDeveloperOptionsChange = vm::setDeveloperOptionsEnabled,
-          onNotch50Change = vm::setNotch50Enabled,
-          onStartDebugRawLoopCapture = vm::startDebugRawLoopCapture,
-          onCancelDebugRawLoopCapture = vm::cancelDebugRawLoopCapture,
-        )
+          AppTab.SETTINGS -> SettingsTab(
+            ui = ui,
+            onAudioEnabledChange = vm::setAudioEnabled,
+            onSoundscapeChange = vm::setSoundscape,
+            onBlossomSpeedChange = vm::setBlossomSpeed,
+            onSetFeedbackMetric = vm::setFeedbackMetric,
+            onGMaxDbChange = vm::setGMaxDb,
+            onToggleSoundPreview = vm::toggleSoundPreview,
+            onSoundPreviewValueChange = vm::setSoundPreviewValue,
+            onRecordingChange = vm::setRecordingEnabled,
+            onShareLatestSession = shareLatestSession,
+            onThemeModeChange = vm::setThemeMode,
+            onDeveloperOptionsChange = vm::setDeveloperOptionsEnabled,
+            onNotch50Change = vm::setNotch50Enabled,
+            onStartDebugRawLoopCapture = vm::startDebugRawLoopCapture,
+            onCancelDebugRawLoopCapture = vm::cancelDebugRawLoopCapture,
+          )
 
-        AppTab.LEARN -> LearnTab()
+          AppTab.LEARN -> LearnTab()
+        }
       }
     }
   }

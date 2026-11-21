@@ -38,7 +38,6 @@
   <string name="telemetry_samples_per_second">Samples/s</string>
   <string name="telemetry_stall_ms">Stream stall</string>
 
-  <string name="section_session">Session</string>
   <string name="start_session">Start session</string>
   <string name="pause_session">Pause</string>
   <string name="resume_session">Resume</string>
@@ -58,15 +57,13 @@
   <string name="calibration_phase_complete">Baseline calibration complete.</string>
   <string name="calibration_provisional_baseline">Calibration ended before it collected enough data. Scores stay neutral for about 20 seconds of clean signal while a baseline builds.</string>
   <string name="skip_calibration">Skip calibration</string>
-  <string name="session_elapsed_label">Elapsed</string>
   <string name="session_state_label">Calculated state</string>
   <string name="session_avg_proxy_label">Average Meditation Proxy</string>
-  <string name="session_over_80_label" formatted="false">Time with Meditation Proxy ≥ 80%</string>
 
   <string name="section_raw_eeg">Live signal</string>
 
   <string name="section_live_plot">Metric explorer</string>
-  <string name="metric_explorer_hint">Tap to show or hide data line; hold to read the explanation. Drag the plot to look back in time.</string>
+  <string name="metric_explorer_hint">Tap a name to show or hide its line. Drag the plot to look back in time.</string>
   <string name="metric_source_eligible">Eligible as a dashboard audio feedback source.</string>
   <string name="metric_source_plot_only">Plot-only metric for context and diagnostics.</string>
 
@@ -113,7 +110,7 @@
 
   <string name="settings_data_title">Data and filters</string>
   <string name="record_local">Record raw data and feature values locally</string>
-  <string name="saved_under">Saved under: %1$s</string>
+  <string name="saved_under">Last recording: %1$s</string>
   <string name="notch_50_enabled">Enable optional mains notch (50/60 Hz, auto-detected)</string>
   <string name="notch_50_helper">Removes mains hum from the signal before blink detection and spectral analysis. Turn it on if line noise in Diagnostics stays high.</string>
   <string name="debug_raw_replay_title">Debug raw replay</string>
@@ -178,7 +175,6 @@
   <string name="learn_mode_metrics">How metrics work</string>
   <string name="learn_mode_foundations">Foundations</string>
   <string name="learn_how_metrics_body">Choose any metric to see the formula and practical interpretation used by the live model for educational transparency. These metrics cannot be used for any medical diagnosis.</string>
-  <string name="learn_metric_details_title">%1$s (%2$s)</string>
   <string name="learn_eeg_assumptions_title">EEG model assumptions</string>
   <string name="learn_eeg_assumptions_body" tools:ignore="Typos">All computed metrics share a common set of constraints: one dry frontal electrode (FP1), an ear reference, 512 Hz sampling through the MindWave Mobile 2 headset, 5-second analysis windows, and personalised settings and calibration session conducted under the same conditions. Departing from any of these conditions reduces the reliability of all derived metrics equally (for example, using open-eyed calibration baseline with your eyes closed or readjusting the electrode position during the session).</string>
   <string name="learn_interpretive_note_title">Interpretation limits</string>
@@ -456,4 +452,40 @@
   <string name="info_about">About %1$s</string>
   <string name="info_close">Close</string>
   <string name="drop_kinds_info">Water: %1$s\n\nLeaves: %2$s\n\nTuned: %3$s</string>
+  <!-- Sit card and closing card (Dashboard) -->
+  <string name="sit_ready">Ready to sit</string>
+  <string name="sit_not_ready">Not ready yet</string>
+  <string name="sit_sitting">Sitting</string>
+  <string name="sit_paused">Paused</string>
+  <string name="summary_title">You sat for %1$s</string>
+  <string name="summary_settled">Settled for about %1$s</string>
+  <plurals name="summary_returns">
+    <item quantity="one">You came back %1$d time</item>
+    <item quantity="other">You came back %1$d times</item>
+  </plurals>
+  <string name="summary_note">Each return is the practice.</string>
+  <string name="summary_done">Done</string>
+  <plurals name="duration_seconds">
+    <item quantity="one">%1$d second</item>
+    <item quantity="other">%1$d seconds</item>
+  </plurals>
+  <plurals name="duration_minutes">
+    <item quantity="one">%1$d minute</item>
+    <item quantity="other">%1$d minutes</item>
+  </plurals>
+  <string name="headset_compact_live">Headset connected, signal live</string>
+  <string name="headset_compact_replay">Saved debug loop playing</string>
+  <string name="headset_manage">Manage</string>
+  <string name="headset_hide">Hide</string>
+  <string name="signal_details_title">Signal details</string>
+  <string name="details_show">Show</string>
+  <string name="details_hide">Hide</string>
+  <string name="reliability_waiting_title">Waiting for the session</string>
+  <string name="reliability_waiting_message">Readings appear once a running session has scored its first window.</string>
+  <string name="reference_not_captured">not captured yet</string>
+  <string name="reference_default">%1$s, default</string>
+  <string name="metric_about">About</string>
+  <string name="undo">Undo</string>
+  <string name="sound_settings_reset_done">Sound settings reset</string>
+  <string name="practice_scene_reset_done">Scene reset</string>
 </resources>

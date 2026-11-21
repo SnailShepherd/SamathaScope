@@ -9,6 +9,15 @@ internal class SessionStats {
   private var count = 0
   private var timeOver80Ms = 0L
   private var lastWindowAtMs = NO_WINDOW
+  private var settledMs = 0L
+  private var drifted = false
+
+  /** Times the mind came back: a settled window after mind wandering or sinking. */
+  var returns = 0
+    private set
+
+  /** Time spent in the settled state, seconds. */
+  val secondsSettled: Int get() = (settledMs / 1000L).toInt()
 
   val averageMeditationProxy: Float get() = if (count == 0) 0f else sum / count
   val secondsOver80: Int get() = (timeOver80Ms / 1000L).toInt()
@@ -18,6 +27,9 @@ internal class SessionStats {
     count = 0
     timeOver80Ms = 0L
     lastWindowAtMs = NO_WINDOW
+    settledMs = 0L
+    drifted = false
+    returns = 0
   }
 
   /** Call on resume: the paused stretch must not count towards the time over 80%. */
@@ -25,11 +37,21 @@ internal class SessionStats {
     lastWindowAtMs = NO_WINDOW
   }
 
-  fun add(meditationProxy: Float, atMs: Long) {
+  fun add(meditationProxy: Float, atMs: Long, state: StateLabel = StateLabel.UNCERTAIN) {
     sum += meditationProxy
     count++
-    if (lastWindowAtMs != NO_WINDOW && meditationProxy >= OVER_THRESHOLD) {
-      timeOver80Ms += (atMs - lastWindowAtMs).coerceAtLeast(0L)
+    val step = if (lastWindowAtMs != NO_WINDOW) (atMs - lastWindowAtMs).coerceAtLeast(0L) else 0L
+    if (meditationProxy >= OVER_THRESHOLD) timeOver80Ms += step
+    when (state) {
+      StateLabel.SETTLED -> {
+        settledMs += step
+        if (drifted) {
+          returns++
+          drifted = false
+        }
+      }
+      StateLabel.MIND_WANDERING, StateLabel.SINKING -> drifted = true
+      else -> Unit
     }
     lastWindowAtMs = atMs
   }

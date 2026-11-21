@@ -201,6 +201,8 @@ Displayed state:
 
 ## Plots, audio, recording
 
+Closing card (`SessionStats` in `WindowScore.kt`): after a session of at least `30 s`, the Dashboard shows its length, the time in the displayed `SETTLED` state (the interval since the previous scored window, summed over settled windows) and the number of returns: settled windows that follow a `MIND_WANDERING` or `SINKING` window with no settled window between. Lines that would read zero are omitted. Until the running session scores its first window, the Dashboard shows dashes rather than values.
+
 Plots:
 
 - the raw EEG plot shows the live signal, thinned to 800 points with min/max pairs so spikes survive

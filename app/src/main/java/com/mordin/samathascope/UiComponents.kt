@@ -1,5 +1,14 @@
 package com.mordin.samathascope
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.ButtonDefaults
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -106,11 +115,23 @@ internal fun CompactActionButton(
   // Tight padding and a label that shrinks to fit, so four buttons in a row stay readable.
   val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
   if (filled) {
-    Button(onClick = onClick, enabled = enabled, contentPadding = padding, modifier = modifier.height(40.dp)) {
+    Button(
+      onClick = onClick,
+      enabled = enabled,
+      contentPadding = padding,
+      colors = legibleButtonColors(),
+      modifier = modifier.height(40.dp),
+    ) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   } else {
-    OutlinedButton(onClick = onClick, enabled = enabled, contentPadding = padding, modifier = modifier.height(40.dp)) {
+    OutlinedButton(
+      onClick = onClick,
+      enabled = enabled,
+      contentPadding = padding,
+      colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = disabledContent()),
+      modifier = modifier.height(40.dp),
+    ) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   }
@@ -162,8 +183,8 @@ internal fun HudRow(label: String, value: String) {
 }
 
 @Composable
-internal fun SignedValueRow(label: String, value: Float) {
-  HudRow(label = label, value = String.format(Locale.US, "%+.2f", value))
+internal fun SignedValueRow(label: String, value: Float, measured: Boolean = true) {
+  HudRow(label = label, value = if (measured) String.format(Locale.US, "%+.2f", value) else "—")
 }
 
 @Composable
@@ -196,7 +217,7 @@ internal fun MetricExplainer(
 }
 
 @Composable
-internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false) {
+internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false, measured: Boolean = true) {
   Column {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
       Text(
@@ -207,10 +228,10 @@ internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false) 
           MaterialTheme.typography.bodySmall
         }
       )
-      ValueText("${(value * 100).roundToInt()}%")
+      ValueText(if (measured) "${(value * 100).roundToInt()}%" else "—")
     }
     LinearProgressIndicator(
-      progress = { value.coerceIn(0f, 1f) },
+      progress = { if (measured) value.coerceIn(0f, 1f) else 0f },
       modifier = Modifier.fillMaxWidth()
     )
   }
@@ -224,15 +245,16 @@ internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false) 
 internal fun InfoButton(title: String, text: String, modifier: Modifier = Modifier) {
   var open by remember { mutableStateOf(false) }
   val description = stringResource(R.string.info_about, title)
+  // A full 48 dp touch target around a small drawn icon.
   Box(
     modifier = modifier
-      .size(36.dp)
+      .size(48.dp)
       .clip(CircleShape)
       .clickable { open = true }
       .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
   ) {
-    Text("\u24D8", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    InfoIcon(MaterialTheme.colorScheme.primary)
   }
   if (open) {
     AlertDialog(
@@ -243,3 +265,43 @@ internal fun InfoButton(title: String, text: String, modifier: Modifier = Modifi
     )
   }
 }
+
+/** A drawn info mark: a ring with an "i" (the app bundles no icon set, and a text glyph is not an icon). */
+@Composable
+internal fun InfoIcon(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier.size(20.dp)) {
+    val stroke = 1.6.dp.toPx()
+    val r = size.minDimension / 2 - stroke
+    drawCircle(color, radius = r, style = Stroke(width = stroke))
+    val cx = size.width / 2
+    drawCircle(color, radius = 1.3.dp.toPx(), center = Offset(cx, size.height * 0.31f))
+    drawLine(color, Offset(cx, size.height * 0.44f), Offset(cx, size.height * 0.72f), strokeWidth = stroke * 1.15f, cap = StrokeCap.Round)
+  }
+}
+
+/** A drawn dropdown arrow, for controls that open a list. */
+@Composable
+internal fun DropdownArrow(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier.size(width = 12.dp, height = 7.dp)) {
+    val path = Path().apply {
+      moveTo(0f, 0f)
+      lineTo(size.width, 0f)
+      lineTo(size.width / 2, size.height)
+      close()
+    }
+    drawPath(path, color)
+  }
+}
+
+/** Disabled text that stays readable: Material's default fades it to about 1.5:1 on these surfaces. */
+@Composable
+internal fun disabledContent(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+
+@Composable
+internal fun legibleButtonColors() = ButtonDefaults.buttonColors(
+  disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+  disabledContentColor = disabledContent(),
+)
+
+/** Where transient confirmations with Undo appear; provided by the app's scaffold. */
+internal val LocalSnackbarHost = staticCompositionLocalOf<SnackbarHostState?> { null }

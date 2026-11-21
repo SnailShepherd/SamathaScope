@@ -21,6 +21,10 @@ import com.mordin.samathascope.practice.BlossomSpeedSelector
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -81,7 +85,20 @@ internal fun SettingsTab(
     Panel {
       PanelTitle(R.string.sound_response_title, info = infoOf(null to R.string.sound_response_helper))
       SoundResponses(ui.soundscape, onSoundscapeChange)
-      TextButton(onClick = { onSoundscapeChange(SoundscapeSettings()) }) {
+      val snackbar = LocalSnackbarHost.current
+      val scope = rememberCoroutineScope()
+      val doneText = stringResource(R.string.sound_settings_reset_done)
+      val undoText = stringResource(R.string.undo)
+      TextButton(onClick = {
+        // One tap wipes a lot of careful tuning, so it can be taken back.
+        val before = ui.soundscape
+        onSoundscapeChange(SoundscapeSettings())
+        scope.launch {
+          if (snackbar?.showSnackbar(doneText, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+            onSoundscapeChange(before)
+          }
+        }
+      }) {
         Text(stringResource(R.string.soundscape_reset))
       }
     }
@@ -113,8 +130,8 @@ internal fun SettingsTab(
         label = stringResource(R.string.notch_50_enabled),
         onCheckedChange = onNotch50Change,
       )
-      ui.lastRecordingPath?.let {
-        Text(stringResource(R.string.saved_under, it), style = MaterialTheme.typography.bodySmall)
+      ui.lastRecordingPath?.let { path ->
+        recordingTime(path)?.let { Text(stringResource(R.string.saved_under, it), style = MaterialTheme.typography.bodySmall) }
       }
       Spacer(Modifier.height(6.dp))
       OutlinedButton(
@@ -463,3 +480,15 @@ private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSe
 
 /** The option closest to [value], so values saved from the old sliders still select a button. */
 private fun nearest(value: Float, vararg options: Float): Float = options.minBy { kotlin.math.abs(it - value) }
+
+/**
+ * When the last recording was made, from its folder name (yyyyMMdd_HHmmss), as people say it:
+ * "21 Nov, 02:38". The storage path itself is for developers and lives in the shared file.
+ */
+private fun recordingTime(path: String): String? = try {
+  val name = java.io.File(path).name
+  val at = java.time.LocalDateTime.parse(name, java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+  at.format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm"))
+} catch (_: Exception) {
+  null
+}

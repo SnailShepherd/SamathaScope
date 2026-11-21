@@ -7,30 +7,28 @@ Current version: `0.90` (`versionCode 11`)
 ## Features
 
 ### Dashboard
-- **Headset card**
-  - Lists your paired Bluetooth devices.
-  - Remembers the headset you last selected or connected to, across app restarts.
-  - Shows the Bluetooth link and raw-EEG stream state: waiting, confirming, live, stalled, or an unexpected sample rate.
-  - Shows battery level, poor-signal value, samples per second and stream stall time.
-  - Explains connection problems: Bluetooth off, connection failed, or connection lost.
-- **Raw EEG card:** a live scrolling plot of the raw signal.
-- **Session card**
-  - Start, pause, resume and stop a session.
-  - Shows elapsed time, the displayed state, the average Meditation Proxy, and the share of time with Meditation Proxy at or above 80%.
-  - Lets you choose which metric drives the audio feedback: `Meditation Proxy`, `Settledness` or `Alertness`.
-  - Choose whether your eyes stay closed or open during the session; it picks the matching calibration baseline.
-  - The Start button unlocks once a live raw-EEG stream has been confirmed: about 2 s of samples measured at 512 per second (±10%).
+The Dashboard is the screen you sit from: one large action first, the instrumentation one tap away.
+
+- **Sit card** (top, in the Practice tower's ink-wash teal)
+  - Says whether you're ready to sit, and if not, why (connect the headset, waiting for the signal, and so on).
+  - Eyes closed or open for the session (the ⓘ explains how calibration and switching work), and **Switch automatically**.
+  - One large **Start session** button. It unlocks once a live stream has been confirmed: about 2 s of samples measured at 512 per second (±10%).
+  - While calibrating: the countdown, the instruction and **Skip calibration**. While sitting: the elapsed time as a clock, the calculated state and the average Meditation Proxy (dashes until the first scored window), with **Pause** and **Stop**.
+  - **After a sit** of 30 seconds or more, a short closing card: how long you sat, how long you were settled, and how many times you came back (a settled window after mind wandering or sinking). Lines with nothing to say are left out, and there is no score. **Done** closes it.
   - A running session keeps going with the screen off; an ongoing notification shows while it runs.
+- **Headset**
+  - Folds to one line ("Headset connected, signal live") once the signal flows; **Manage** opens it.
+  - Open, it lists your paired devices, remembers the last one across restarts, shows the link and stream state (waiting, confirming, live, stalled, or an unexpected sample rate) and explains connection problems: Bluetooth off, connection failed, or connection lost.
 - **Metric explorer**
-  - Overlays any number of metric traces, each with a stable colour and a live legend.
-  - Tap a chip to show or hide its trace; hold a chip to open that metric's explanation.
-  - While a session is paused or stopped, drag the raw and metric plots back through older history.
-- **Diagnostics card**
-  - Current state label and signal reliability (high, moderate or low confidence).
-  - Settledness, Control, Alertness, Sinking and Quality confidence. Sinking (formerly "Drowsiness") is the mind sinking toward dullness or sleep, as opposed to restless mind wandering.
-  - The individual sinking evidence terms.
-  - Artefact breakdown: contact quality, EMG proxy, blinks and transients, clipping, signal gaps (lost or missing samples) and 50/60 Hz line noise.
-  - The headset's own eSense Attention and Meditation values, for reference.
+  - Overlays any number of metric traces, each with a stable colour. Tap a name to show or hide its line; the window buttons under the plot pick 60, 180, 300 or 600 seconds, or the whole session.
+  - **About ▾** under the plot picks which metric the explanation describes (holding a name works too).
+  - Drag the plot sideways to look back, also during a session.
+- **Signal details** (folded by default)
+  - The live raw signal (draggable while paused or stopped) and the diagnostics: signal reliability, Settledness, Control, Alertness, Sinking and Quality confidence, the sinking evidence terms, the artefact breakdown, the personal blink and muscle references, battery, poor signal, samples per second and stall time, and the headset's own eSense values.
+  - Values show as dashes and the reliability badge says "Waiting for the session" until a running session has scored its first window, so nothing unmeasured reads as a measurement.
+  - Sinking (formerly "Drowsiness") is the mind sinking toward dullness or sleep, as opposed to restless mind wandering.
+
+Resetting all sound settings, or resetting a Practice scene, can be undone from the snackbar for a few seconds.
 
 ### Calibration
 - **Clean baseline:** 60 seconds, 30 with eyes open, then 30 with eyes closed. The calibration chime (one soft tone, used for every step of both calibrations) marks the switch and the end.

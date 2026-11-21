@@ -591,6 +591,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           sinkingAbrContribution = 0f,
           avgMeditationProxy = 0f,
           timeMeditationProxyOver80Seconds = 0,
+          hasScore = false,
+          sessionSummary = null,
           audioRunning = feedbackAudio.isActive && it.audioEnabled,
           audioMuted = true,
           metricPlotSeries = emptyMap(),
@@ -654,7 +656,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   fun stopSession() = synchronized(lock) { stopSessionLocked() }
 
+  /** Closes the end-of-sit card. */
+  fun dismissSessionSummary() {
+    _ui.update { it.copy(sessionSummary = null) }
+  }
+
   private fun stopSessionLocked() {
+    // The closing card, for a sit long enough to have one.
+    val ran = _ui.value.sessionRunning
+    val elapsed = _ui.value.sessionElapsedSec
+    val summary = if (ran && elapsed >= SUMMARY_MIN_SECONDS) {
+      SessionSummary(durationSec = elapsed, settledSec = sessionStats.secondsSettled, returns = sessionStats.returns)
+    } else {
+      null
+    }
     sessionJob?.cancel()
     sessionJob = null
     if (_ui.value.sessionRunning) SessionKeepAliveService.stop(ctx)
@@ -692,6 +707,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         artefactCalibrationState = ArtefactCalibrationUiState(),
         baselineProvisional = false,
         sessionElapsedSec = 0,
+        hasScore = false,
+        sessionSummary = summary ?: it.sessionSummary,
         audioRunning = false,
         audioMuted = true,
       )
@@ -1249,7 +1266,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     recentContamination.addLast(output.quality.isContaminated)
     val contaminatedShare = recentContamination.count { it }.toFloat() / recentContamination.size
     _ui.update { it.copy(recentContaminatedShare = contaminatedShare) }
-    sessionStats.add(smoothed.meditationProxy, atMs = now)
+    sessionStats.add(smoothed.meditationProxy, atMs = now, state = smoothed.displayedState)
+    if (!_ui.value.hasScore) _ui.update { it.copy(hasScore = true) }
     metricHistory.add(smoothed.metricHistorySample(_ui.value.meditation, _ui.value.attention))
     // Scrolled back: keep the view on the same stretch of the session while new points arrive.
     if (_ui.value.metricPlotOffsetSeconds > 0) {
@@ -1674,6 +1692,8 @@ internal fun calibrationEyesClosedCountdownValue(remainingSeconds: Int): Int? {
 
 /** Plot window choices in seconds; [WHOLE_SESSION_WINDOW] shows everything since the session began. */
 internal const val WHOLE_SESSION_WINDOW = 0
+/** A session shorter than this gets no closing card. */
+private const val SUMMARY_MIN_SECONDS = 30
 internal val METRIC_WINDOW_OPTIONS = listOf(60, 180, 300, 600, WHOLE_SESSION_WINDOW)
 /** Long series are averaged down to this many points for drawing. */
 internal const val MAX_PLOT_POINTS = 1_200

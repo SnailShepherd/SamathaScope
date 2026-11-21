@@ -1,6 +1,20 @@
 package com.mordin.samathascope
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.pluralStringResource
+import com.mordin.samathascope.practice.tower.InkRidges
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,6 +91,7 @@ internal fun DashboardTab(
   onStartArtefactCalibration: () -> Unit,
   onLaterArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
+  onDismissSummary: () -> Unit,
 ) {
   BoxWithConstraints(
     modifier = Modifier
@@ -89,21 +104,7 @@ internal fun DashboardTab(
     if (wide) {
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          HeadsetSection(
-            ui = ui,
-            onGrantPermissions = onGrantPermissions,
-            onRefreshDevices = onRefreshDevices,
-            onSelectDevice = onSelectDevice,
-            onConnectToggle = onConnectToggle,
-            onDebugRawLoopEnabledChange = onDebugRawLoopEnabledChange,
-          )
-          RawEegSection(
-            ui = ui,
-            rawPreview = rawPreview,
-            onPan = onPanRawPlot,
-            onResetToLatest = onResetRawPlot,
-          )
-          SessionSection(
+          SitCard(
             ui = ui,
             onStartSession = onStartSession,
             onSessionModeChange = onSessionModeChange,
@@ -114,6 +115,15 @@ internal fun DashboardTab(
             onStartArtefactCalibration = onStartArtefactCalibration,
             onLaterArtefactCalibration = onLaterArtefactCalibration,
             onSkipArtefactCalibration = onSkipArtefactCalibration,
+            onDismissSummary = onDismissSummary,
+          )
+          HeadsetSection(
+            ui = ui,
+            onGrantPermissions = onGrantPermissions,
+            onRefreshDevices = onRefreshDevices,
+            onSelectDevice = onSelectDevice,
+            onConnectToggle = onConnectToggle,
+            onDebugRawLoopEnabledChange = onDebugRawLoopEnabledChange,
           )
           MetricExplorerSection(
             ui = ui,
@@ -125,11 +135,26 @@ internal fun DashboardTab(
           )
         }
         Column(modifier = Modifier.weight(0.95f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          DiagnosticsSection(ui)
+          SignalDetails(ui = ui, rawPreview = rawPreview, onPanRaw = onPanRawPlot, onResetRaw = onResetRawPlot)
         }
       }
     } else {
+      // The sit first: it is what this screen is for. The headset folds to one line once it works,
+      // and the technical readings wait behind "Signal details".
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SitCard(
+          ui = ui,
+          onStartSession = onStartSession,
+          onSessionModeChange = onSessionModeChange,
+          onAutoEyesModeChange = onAutoEyesModeChange,
+          onSkipCalibration = onSkipCalibration,
+          onTogglePause = onTogglePause,
+          onStopSession = onStopSession,
+          onStartArtefactCalibration = onStartArtefactCalibration,
+          onLaterArtefactCalibration = onLaterArtefactCalibration,
+          onSkipArtefactCalibration = onSkipArtefactCalibration,
+          onDismissSummary = onDismissSummary,
+        )
         HeadsetSection(
           ui = ui,
           onGrantPermissions = onGrantPermissions,
@@ -137,24 +162,6 @@ internal fun DashboardTab(
           onSelectDevice = onSelectDevice,
           onConnectToggle = onConnectToggle,
           onDebugRawLoopEnabledChange = onDebugRawLoopEnabledChange,
-        )
-        RawEegSection(
-          ui = ui,
-          rawPreview = rawPreview,
-          onPan = onPanRawPlot,
-          onResetToLatest = onResetRawPlot,
-        )
-        SessionSection(
-          ui = ui,
-          onStartSession = onStartSession,
-          onSessionModeChange = onSessionModeChange,
-            onAutoEyesModeChange = onAutoEyesModeChange,
-          onSkipCalibration = onSkipCalibration,
-          onTogglePause = onTogglePause,
-          onStopSession = onStopSession,
-          onStartArtefactCalibration = onStartArtefactCalibration,
-          onLaterArtefactCalibration = onLaterArtefactCalibration,
-          onSkipArtefactCalibration = onSkipArtefactCalibration,
         )
         MetricExplorerSection(
           ui = ui,
@@ -164,7 +171,7 @@ internal fun DashboardTab(
           onWindowChange = onMetricWindowChange,
           onResetToLatest = onResetMetricPlot,
         )
-        DiagnosticsSection(ui)
+        SignalDetails(ui = ui, rawPreview = rawPreview, onPanRaw = onPanRawPlot, onResetRaw = onResetRawPlot)
       }
     }
   }
@@ -179,28 +186,34 @@ private fun HeadsetSection(
   onConnectToggle: () -> Unit,
   onDebugRawLoopEnabledChange: (Boolean) -> Unit,
 ) {
-  Panel {
-    Text(stringResource(R.string.section_headset), fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(4.dp))
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-        stringResource(
-          when {
-            ui.debugRawLoopEnabled -> R.string.debug_raw_replay_active
-            ui.headsetConnecting -> R.string.connecting
-            ui.connected -> R.string.headset_connected
-            else -> R.string.headset_disconnected
-          }
+  // Once the signal is flowing there is nothing to do here, so the card folds to one line.
+  var manage by rememberSaveable { mutableStateOf(false) }
+  val working = ui.eegStreamReady && ui.connectionError == null && ui.btPermissionGranted
+  if (working && !manage) {
+    Panel {
+      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+          stringResource(if (ui.debugRawLoopEnabled) R.string.headset_compact_replay else R.string.headset_compact_live),
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.weight(1f),
         )
-      )
-      if (!ui.btPermissionGranted) {
-        OutlinedButton(onClick = onGrantPermissions) {
-          Text(stringResource(R.string.grant_permissions))
+        TextButton(onClick = { manage = true }, modifier = Modifier.testTag("dashboard_headset_manage")) {
+          Text(stringResource(R.string.headset_manage))
         }
+      }
+    }
+    return
+  }
+  Panel {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+      Text(stringResource(R.string.section_headset), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+      if (working) {
+        TextButton(onClick = { manage = false }) { Text(stringResource(R.string.headset_hide)) }
+      }
+    }
+    if (!ui.btPermissionGranted) {
+      OutlinedButton(onClick = onGrantPermissions) {
+        Text(stringResource(R.string.grant_permissions))
       }
     }
 
@@ -319,8 +332,13 @@ private fun DebugReplayToggle(ui: UiState, onDebugRawLoopEnabledChange: (Boolean
   }
 }
 
+/**
+ * The sit card: what this screen is for, in the Practice tower's ink-wash teal. Start is the one
+ * large action before a session; Pause and Stop appear only while one runs (so there are no greyed
+ * buttons to puzzle over); after a session it becomes a short closing card.
+ */
 @Composable
-private fun SessionSection(
+private fun SitCard(
   ui: UiState,
   onStartSession: () -> Unit,
   onSessionModeChange: (SessionMode) -> Unit,
@@ -331,11 +349,60 @@ private fun SessionSection(
   onStartArtefactCalibration: () -> Unit,
   onLaterArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
+  onDismissSummary: () -> Unit,
 ) {
-  Panel {
-    Text(stringResource(R.string.section_session), fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(4.dp))
-    Text(stringResource(R.string.session_mode_label), style = MaterialTheme.typography.bodySmall)
+  InkWashCard {
+    val summary = ui.sessionSummary
+    if (summary != null && !ui.sessionRunning) {
+      SessionClosing(summary, onDismissSummary)
+      return@InkWashCard
+    }
+
+    // What is happening, in one glance.
+    when {
+      ui.calibrating -> {
+        Text(stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec), style = MaterialTheme.typography.headlineSmall)
+        LinearProgressIndicator(
+          progress = { (CALIBRATION_SECONDS - ui.calibrationRemainingSec).coerceIn(0, CALIBRATION_SECONDS) / CALIBRATION_SECONDS.toFloat() },
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Text(ui.calibrationInstruction, style = MaterialTheme.typography.bodyMedium)
+      }
+      ui.sessionRunning -> {
+        Text(
+          stringResource(if (ui.sessionPaused) R.string.sit_paused else R.string.sit_sitting),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(clock(ui.sessionElapsedSec), style = MaterialTheme.typography.displaySmall)
+      }
+      else -> {
+        Text(
+          stringResource(if (ui.eegStreamReady) R.string.sit_ready else R.string.sit_not_ready),
+          style = MaterialTheme.typography.headlineSmall,
+        )
+        Text(
+          text = stringResource(
+            when {
+              ui.debugRawLoopEnabled && !ui.eegStreamReady -> R.string.session_start_blocked_debug_replay_waiting
+              ui.debugRawLoopEnabled -> R.string.session_start_ready_debug_replay
+              ui.headsetConnecting -> R.string.session_start_blocked_connecting
+              !ui.connected -> R.string.session_start_blocked_disconnected
+              ui.eegStreamStatus == EegStreamStatus.WRONG_RATE -> R.string.session_start_blocked_wrong_rate
+              !ui.eegStreamReady -> R.string.session_start_blocked_waiting_for_stream
+              else -> R.string.session_start_ready
+            }
+          ),
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      }
+    }
+
+    // Eyes state: chosen before the sit, switchable during it (not while calibrating).
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+      Text(stringResource(R.string.session_mode_label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+      InfoButton(stringResource(R.string.session_mode_label), stringResource(R.string.session_mode_helper))
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       SessionMode.entries.forEach { mode ->
         CompactActionButton(
@@ -358,93 +425,76 @@ private fun SessionSection(
       onCheckedChange = onAutoEyesModeChange,
       modifier = Modifier.testTag("dashboard_auto_eyes_mode"),
     )
-    Text(stringResource(R.string.session_mode_helper), style = MaterialTheme.typography.bodySmall)
-    Spacer(Modifier.height(4.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      CompactActionButton(
-        label = stringResource(R.string.start_session),
-        enabled = ui.eegStreamReady && !ui.sessionRunning,
-        filled = true,
+
+    if (ui.sessionRunning && !ui.calibrating) {
+      if (ui.baselineProvisional) {
+        Text(
+          stringResource(R.string.calibration_provisional_baseline),
+          style = MaterialTheme.typography.bodySmall,
+          modifier = Modifier.testTag("dashboard_provisional_baseline"),
+        )
+      }
+      Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
+        HudRow(
+          label = stringResource(R.string.session_state_label),
+          value = if (ui.hasScore) stateLabelLabel(ui.displayedStateLabel) else "—",
+        )
+        HudRow(
+          label = stringResource(R.string.session_avg_proxy_label),
+          value = if (ui.hasScore) "${(ui.avgMeditationProxy * 100).roundToInt()}%" else "—",
+        )
+      }
+    }
+
+    // The actions.
+    if (!ui.sessionRunning) {
+      Button(
         onClick = onStartSession,
+        enabled = ui.eegStreamReady,
+        colors = legibleButtonColors(),
         modifier = Modifier
-          .weight(1f)
+          .fillMaxWidth()
+          .height(56.dp)
           .testTag("dashboard_start_session"),
-      )
-      CompactActionButton(
-        label = stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session),
-        enabled = ui.sessionRunning,
-        filled = false,
-        onClick = onTogglePause,
-        modifier = Modifier.weight(1f),
-      )
-      CompactActionButton(
-        label = stringResource(R.string.stop_session),
-        enabled = ui.sessionRunning,
-        filled = false,
-        onClick = onStopSession,
-        modifier = Modifier.weight(1f),
-      )
+      ) {
+        Text(stringResource(R.string.start_session), style = MaterialTheme.typography.titleMedium)
+      }
+    } else {
+      if (ui.calibrating) {
+        OutlinedButton(
+          onClick = onSkipCalibration,
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("dashboard_skip_calibration"),
+        ) {
+          Text(stringResource(R.string.skip_calibration))
+        }
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Teal tonal, from the app's own palette (the theme's secondary is an off-palette mauve).
+        FilledTonalButton(
+          onClick = onTogglePause,
+          colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+          ),
+          modifier = Modifier.weight(1f).height(48.dp),
+        ) {
+          Text(stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session))
+        }
+        OutlinedButton(onClick = onStopSession, modifier = Modifier.weight(1f).height(48.dp).testTag("dashboard_stop_session")) {
+          Text(stringResource(R.string.stop_session))
+        }
+      }
     }
 
     if (ui.pausedByAudioFocus) {
-      Spacer(Modifier.height(8.dp))
       Text(
         stringResource(R.string.session_paused_audio_focus),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
       )
-    }
-
-    if (!ui.sessionRunning) {
-      Spacer(Modifier.height(8.dp))
-      Text(
-        text = stringResource(
-          when {
-            ui.debugRawLoopEnabled && !ui.eegStreamReady -> R.string.session_start_blocked_debug_replay_waiting
-            ui.debugRawLoopEnabled -> R.string.session_start_ready_debug_replay
-            ui.headsetConnecting -> R.string.session_start_blocked_connecting
-            !ui.connected -> R.string.session_start_blocked_disconnected
-            ui.eegStreamStatus == EegStreamStatus.WRONG_RATE -> R.string.session_start_blocked_wrong_rate
-            !ui.eegStreamReady -> R.string.session_start_blocked_waiting_for_stream
-            else -> R.string.session_start_ready
-          }
-        ),
-        style = MaterialTheme.typography.bodySmall,
-      )
-    }
-
-
-    Spacer(Modifier.height(8.dp))
-    if (ui.sessionRunning && !ui.calibrating && ui.baselineProvisional) {
-      Text(
-        stringResource(R.string.calibration_provisional_baseline),
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.testTag("dashboard_provisional_baseline"),
-      )
-      Spacer(Modifier.height(4.dp))
-    }
-    if (ui.calibrating) {
-      Text(stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec), fontWeight = FontWeight.SemiBold)
-      LinearProgressIndicator(
-        progress = { (CALIBRATION_SECONDS - ui.calibrationRemainingSec).coerceIn(0, CALIBRATION_SECONDS) / CALIBRATION_SECONDS.toFloat() },
-        modifier = Modifier.fillMaxWidth()
-      )
-      Text(ui.calibrationInstruction, style = MaterialTheme.typography.bodySmall)
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(
-          onClick = onSkipCalibration,
-          modifier = Modifier.testTag("dashboard_skip_calibration"),
-        ) {
-          Text(stringResource(R.string.skip_calibration))
-        }
-      }
-    } else {
-      Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
-        HudRow(label = stringResource(R.string.session_elapsed_label), value = "${ui.sessionElapsedSec}s")
-        HudRow(label = stringResource(R.string.session_state_label), value = stateLabelLabel(ui.displayedStateLabel))
-        HudRow(label = stringResource(R.string.session_avg_proxy_label), value = "${(ui.avgMeditationProxy * 100).roundToInt()}%")
-        HudRow(label = stringResource(R.string.session_over_80_label), value = "${ui.timeMeditationProxyOver80Seconds}s")
-      }
     }
 
     ArtefactCalibrationCallout(
@@ -456,6 +506,132 @@ private fun SessionSection(
   }
 }
 
+/**
+ * The end of a sit, remembered gently: how long, how long settled, how often the mind came back.
+ * No score: the returns are the practice.
+ */
+@Composable
+private fun ColumnScope.SessionClosing(summary: SessionSummary, onDismiss: () -> Unit) {
+  Text(stringResource(R.string.summary_title, duration(summary.durationSec)), style = MaterialTheme.typography.headlineSmall)
+  // Only what happened: a line saying "0" reads as a verdict on a short or restless sit.
+  if (summary.settledSec > 0) {
+    Text(stringResource(R.string.summary_settled, duration(summary.settledSec)), style = MaterialTheme.typography.bodyLarge)
+  }
+  if (summary.returns > 0) {
+    Text(
+      pluralStringResource(R.plurals.summary_returns, summary.returns, summary.returns),
+      style = MaterialTheme.typography.bodyLarge,
+    )
+  }
+  Text(
+    stringResource(R.string.summary_note),
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+  )
+  OutlinedButton(
+    onClick = onDismiss,
+    modifier = Modifier
+      .fillMaxWidth()
+      .height(48.dp)
+      .testTag("dashboard_summary_done"),
+  ) {
+    Text(stringResource(R.string.summary_done))
+  }
+}
+
+/** A sit's length as the closing card says it: seconds under a minute, then whole minutes. */
+@Composable
+private fun duration(seconds: Int): String =
+  if (seconds < 60) {
+    pluralStringResource(R.plurals.duration_seconds, seconds, seconds)
+  } else {
+    pluralStringResource(R.plurals.duration_minutes, seconds / 60, seconds / 60)
+  }
+
+/** Elapsed time as a clock, m:ss (h:mm:ss past an hour). */
+private fun clock(seconds: Int): String {
+  val h = seconds / 3600
+  val m = (seconds % 3600) / 60
+  val sec = seconds % 60
+  return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, sec) else String.format(Locale.US, "%d:%02d", m, sec)
+}
+
+/**
+ * The ink-wash surface of the sit card: the teal wash of the Practice tower with a faint ridge line
+ * low across it, deep in the dark theme and pale in the light one.
+ */
+@Composable
+private fun InkWashCard(content: @Composable ColumnScope.() -> Unit) {
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val wash = if (dark) listOf(Color(0xFF0B2428), Color(0xFF173A3E)) else listOf(Color(0xFFB9E2DB), Color(0xFFEEF7F5))
+  val ridgeNear = if (dark) Color(0x332E6A6C) else Color(0x3362A09E)
+  val ridgeFar = if (dark) Color(0x1F3E7E80) else Color(0x2296C6C0)
+  val near = remember { InkRidges.heights(seed = 11L, peaks = 3, samples = 48) }
+  val far = remember { InkRidges.heights(seed = 23L, peaks = 2, samples = 48) }
+  Box(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(16.dp))
+      .background(Brush.verticalGradient(wash)),
+  ) {
+    Canvas(modifier = Modifier.matchParentSize()) {
+      fun ridge(heights: FloatArray, base: Float, amp: Float, color: Color) {
+        val path = Path()
+        path.moveTo(0f, size.height)
+        heights.forEachIndexed { k, v ->
+          path.lineTo(size.width * k / (heights.size - 1), size.height * (base - amp * v))
+        }
+        path.lineTo(size.width, size.height)
+        path.close()
+        drawPath(path, color)
+      }
+      ridge(far, 0.86f, 0.22f, ridgeFar)
+      ridge(near, 0.97f, 0.16f, ridgeNear)
+    }
+    Column(
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+      content = content,
+    )
+  }
+}
+
+/**
+ * The technical readings for anyone checking contact or digging into the model, one tap away: the
+ * live waveform and every diagnostic. Folded by default; the fold is remembered.
+ */
+@Composable
+private fun SignalDetails(
+  ui: UiState,
+  rawPreview: StateFlow<IntArray>,
+  onPanRaw: (Int) -> Unit,
+  onResetRaw: () -> Unit,
+) {
+  var open by rememberSaveable { mutableStateOf(false) }
+  Panel {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .clickable { open = !open }
+        .testTag("dashboard_signal_details"),
+    ) {
+      Text(stringResource(R.string.signal_details_title), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+      Text(
+        stringResource(if (open) R.string.details_hide else R.string.details_show),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+      )
+    }
+    if (open) {
+      RawEegSection(ui, rawPreview, onPanRaw, onResetRaw)
+      Spacer(Modifier.height(12.dp))
+      DiagnosticsSection(ui)
+    }
+  }
+}
+
 @Composable
 private fun RawEegSection(
   ui: UiState,
@@ -464,8 +640,8 @@ private fun RawEegSection(
   onResetToLatest: () -> Unit,
 ) {
   val settings = ui.plotSettings.getValue(PlotType.RAW)
-  Panel {
-    Text(stringResource(R.string.section_raw_eeg), fontWeight = FontWeight.SemiBold)
+  Column {
+    Text(stringResource(R.string.section_raw_eeg), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(6.dp))
     WaveformPlot(
       samples = rawPreview.collectAsStateWithLifecycle().value,
@@ -544,6 +720,15 @@ private fun MetricExplorerSection(
     }
 
     Spacer(Modifier.height(8.dp))
+    // A visible way to read any metric's meaning (holding a chip still works too).
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(stringResource(R.string.metric_about), style = MaterialTheme.typography.labelLarge)
+      MetricPicker(
+        selected = ui.selectedMetricInfo,
+        options = MetricGlossary.dashboardMetrics(),
+        onSelect = onFocusMetricInfo,
+      )
+    }
     MetricExplainer(
       entry = infoEntry,
       modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester),
@@ -553,12 +738,14 @@ private fun MetricExplorerSection(
 
 @Composable
 private fun DiagnosticsSection(ui: UiState) {
-  Panel {
-    Text(stringResource(R.string.section_diagnostics), fontWeight = FontWeight.SemiBold)
+  // Readings only mean something once the running session has scored a window.
+  val measured = ui.sessionRunning && ui.hasScore
+  Column {
+    Text(stringResource(R.string.section_diagnostics), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))
-    ReliabilityBadge(ui)
+    ReliabilityBadge(ui, measured)
     Spacer(Modifier.height(8.dp))
-    HudRow(label = stringResource(R.string.state_label), value = stateLabelLabel(ui.displayedStateLabel))
+    HudRow(label = stringResource(R.string.state_label), value = if (measured) stateLabelLabel(ui.displayedStateLabel) else "—")
     HudRow(label = stringResource(R.string.telemetry_poor_signal), value = "${ui.poorSignal}")
     HudRow(label = stringResource(R.string.telemetry_samples_per_second), value = "${ui.samplesPerSecond.roundToInt()}")
     HudRow(label = stringResource(R.string.telemetry_stall_ms), value = "${ui.streamStallMs} ms")
@@ -567,34 +754,40 @@ private fun DiagnosticsSection(ui: UiState) {
     }
 
     Spacer(Modifier.height(8.dp))
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SETTLEDNESS).plainName), value = ui.settledness)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.CONTROL).plainName), value = ui.control)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.ALERTNESS).plainName), value = ui.alertness)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SINKING_SCORE).plainName), value = ui.sinkingScore)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.QUALITY_CONFIDENCE).plainName), value = ui.qualityConfidence)
+    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SETTLEDNESS).plainName), value = ui.settledness, measured = measured)
+    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.CONTROL).plainName), value = ui.control, measured = measured)
+    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.ALERTNESS).plainName), value = ui.alertness, measured = measured)
+    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SINKING_SCORE).plainName), value = ui.sinkingScore, measured = measured)
+    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.QUALITY_CONFIDENCE).plainName), value = ui.qualityConfidence, measured = measured)
 
     Spacer(Modifier.height(8.dp))
     Text(stringResource(R.string.sinking_contributors_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-    SignedValueRow(label = stringResource(R.string.sinking_term_tar), value = ui.sinkingTarContribution)
-    SignedValueRow(label = stringResource(R.string.sinking_term_tbr), value = ui.sinkingTbrContribution)
-    SignedValueRow(label = stringResource(R.string.sinking_term_entropy), value = ui.sinkingEntropyContribution)
-    SignedValueRow(label = stringResource(R.string.sinking_term_abr), value = ui.sinkingAbrContribution)
+    SignedValueRow(label = stringResource(R.string.sinking_term_tar), value = ui.sinkingTarContribution, measured = measured)
+    SignedValueRow(label = stringResource(R.string.sinking_term_tbr), value = ui.sinkingTbrContribution, measured = measured)
+    SignedValueRow(label = stringResource(R.string.sinking_term_entropy), value = ui.sinkingEntropyContribution, measured = measured)
+    SignedValueRow(label = stringResource(R.string.sinking_term_abr), value = ui.sinkingAbrContribution, measured = measured)
 
     Spacer(Modifier.height(8.dp))
-    MetricBar(stringResource(R.string.diagnostic_contact), ui.artefactContact)
-    MetricBar(stringResource(R.string.diagnostic_line), ui.artefactLine)
-    MetricBar(stringResource(R.string.diagnostic_emg), ui.artefactEmg)
-    MetricBar(stringResource(R.string.diagnostic_blink), ui.artefactBlink)
-    MetricBar(stringResource(R.string.diagnostic_clip), ui.artefactClip)
-    MetricBar(stringResource(R.string.diagnostic_stall), ui.artefactStall)
-    MetricBar(stringResource(R.string.diagnostic_total), ui.artefactScore, emphasise = true)
+    MetricBar(stringResource(R.string.diagnostic_contact), ui.artefactContact, measured = measured)
+    MetricBar(stringResource(R.string.diagnostic_line), ui.artefactLine, measured = measured)
+    MetricBar(stringResource(R.string.diagnostic_emg), ui.artefactEmg, measured = measured)
+    MetricBar(stringResource(R.string.diagnostic_blink), ui.artefactBlink, measured = measured)
+    MetricBar(stringResource(R.string.diagnostic_clip), ui.artefactClip, measured = measured)
+    MetricBar(stringResource(R.string.diagnostic_stall), ui.artefactStall, measured = measured)
+    MetricBar(stringResource(R.string.diagnostic_total), ui.artefactScore, emphasise = true, measured = measured)
+    // Personal references exist only after the artefact capture; before it, say so plainly.
+    val personal = ui.artefactCalibrationState.completed
     HudRow(
       label = stringResource(R.string.personalized_blink_label),
-      value = "${String.format(Locale.US, "%.2f", ui.artefactBlinkNormalizationHz)} Hz"
+      value = if (personal) "${String.format(Locale.US, "%.2f", ui.artefactBlinkNormalizationHz)} Hz" else stringResource(R.string.reference_not_captured),
     )
     HudRow(
       label = stringResource(R.string.personalized_emg_label),
-      value = String.format(Locale.US, "%.2f", ui.artefactEmgNormalizationHfRatio)
+      value = if (personal) {
+        String.format(Locale.US, "%.2f", ui.artefactEmgNormalizationHfRatio)
+      } else {
+        stringResource(R.string.reference_default, String.format(Locale.US, "%.2f", ui.artefactEmgNormalizationHfRatio))
+      },
     )
 
     Spacer(Modifier.height(8.dp))
@@ -609,7 +802,24 @@ private fun DiagnosticsSection(ui: UiState) {
 }
 
 @Composable
-private fun ReliabilityBadge(ui: UiState) {
+private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
+  // Before the session scores anything there is no confidence to report: say that, without a number.
+  if (!measured) {
+    Card(
+      colors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+      ),
+      shape = RoundedCornerShape(10.dp),
+    ) {
+      Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.reliability_waiting_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(2.dp))
+        Text(stringResource(R.string.reliability_waiting_message), style = MaterialTheme.typography.bodySmall)
+      }
+    }
+    return
+  }
   val confidencePercent = (ui.qualityConfidence * 100f).roundToInt().coerceIn(0, 100)
   // The same level as the signal dot shown on every tab.
   val level = when (signalLevel(ui)) {
@@ -779,10 +989,12 @@ internal fun FeedbackSourceDropdown(
       onClick = { expanded = true },
       modifier = Modifier
         .fillMaxWidth()
-        .height(40.dp),
+        .height(48.dp),
       border = BorderStroke(2.dp, metricColorFor(selected)),
     ) {
-      Text(stringResource(MetricGlossary.entryFor(selected).plainName))
+      // A trailing arrow, so it reads as a list to choose from rather than an action.
+      Text(stringResource(MetricGlossary.entryFor(selected).plainName), modifier = Modifier.weight(1f))
+      DropdownArrow(MaterialTheme.colorScheme.primary)
     }
 
     DropdownMenu(
@@ -890,3 +1102,27 @@ private fun headsetStatusHelperText(status: EegStreamStatus): Int {
 @Composable
 internal fun plotWindowLabel(seconds: Int): String =
   if (seconds == WHOLE_SESSION_WINDOW) stringResource(R.string.plot_window_whole) else stringResource(R.string.seconds_value, seconds)
+
+/** Picks which metric the explanation below the plot describes. */
+@Composable
+private fun MetricPicker(selected: PlotType, options: List<PlotType>, onSelect: (PlotType) -> Unit) {
+  var open by remember { mutableStateOf(false) }
+  Box {
+    TextButton(onClick = { open = true }, modifier = Modifier.testTag("dashboard_metric_about")) {
+      Text(stringResource(MetricGlossary.entryFor(selected).plainName))
+      Spacer(Modifier.width(6.dp))
+      DropdownArrow(MaterialTheme.colorScheme.primary)
+    }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+      options.forEach { type ->
+        DropdownMenuItem(
+          text = { Text(stringResource(MetricGlossary.entryFor(type).plainName)) },
+          onClick = {
+            open = false
+            onSelect(type)
+          },
+        )
+      }
+    }
+  }
+}

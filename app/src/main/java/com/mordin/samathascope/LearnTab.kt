@@ -92,20 +92,16 @@ private fun MetricsView() {
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+      // Full names: an abbreviation grid made people decode before they could choose.
       MetricGlossary.learnEntries().forEach { option ->
-        CompactActionButton(
-          label = option.abbreviation,
-          enabled = true,
-          filled = selectedMetric == option.type,
+        ChoiceButton(
+          label = stringResource(option.plainName),
+          selected = selectedMetric == option.type,
           onClick = { selectedMetricName = option.type.name },
         )
       }
     }
     Spacer(Modifier.height(4.dp))
-    Text(
-      stringResource(R.string.learn_metric_details_title, stringResource(entry.plainName), entry.abbreviation),
-      fontWeight = FontWeight.SemiBold,
-    )
     MetricExplainer(entry)
     Text(stringResource(entry.longMeaning), style = MaterialTheme.typography.bodySmall)
     entry.interpretiveNote?.let { note ->

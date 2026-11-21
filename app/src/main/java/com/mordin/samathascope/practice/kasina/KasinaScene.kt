@@ -197,7 +197,8 @@ half4 main(float2 fragCoord) {
   float3 col = mix(background, backgroundEdge, smoothstep(0.1, 0.75, length(centred) * 1.4));
   // The candle: a soft wax column under the flame, lit by its glow.
   float candle = (1.0 - smoothstep(0.045, 0.05, abs(uv.x))) * step(uv.y, -0.025) * step(-0.62, uv.y);
-  col = mix(col, float3(0.85, 0.80, 0.70) * (0.12 + 0.9 * glow), candle);
+  // Even unlit, the candle catches a little light, so it reads against the dark teal.
+  col = mix(col, float3(0.85, 0.80, 0.70) * (0.22 + 0.9 * glow), candle);
   float wick = (1.0 - smoothstep(0.003, 0.006, abs(uv.x))) * step(-0.03, uv.y) * step(uv.y, 0.005);
   col = mix(col, float3(0.05, 0.04, 0.03), wick);
 

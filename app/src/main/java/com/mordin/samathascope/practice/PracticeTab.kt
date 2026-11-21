@@ -25,6 +25,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.runtime.rememberCoroutineScope
+import com.mordin.samathascope.LocalSnackbarHost
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -67,6 +72,10 @@ internal fun PracticeTab(
   val generationValue by generation.collectAsStateWithLifecycle()
   // Bumped by Reset: the current scene starts afresh while the session runs on.
   var resetCount by remember { mutableIntStateOf(0) }
+  val snackbar = LocalSnackbarHost.current
+  val scope = rememberCoroutineScope()
+  val resetDone = stringResource(R.string.practice_scene_reset_done)
+  val undoText = stringResource(R.string.undo)
   val kind = ui.practiceScene
 
   // The screen must not time out while the user watches a scene during a session.
@@ -170,9 +179,18 @@ internal fun PracticeTab(
         enabled = kind.isScene,
         filled = false,
         onClick = {
-          scenes.reset(kind)
+          val previous = scenes.reset(kind)
           resetCount++
           if (ui.sessionRunning) onSceneEvents(kind, listOf(SceneEvent("scene_reset")))
+          // A tall tower can be lost to a stray tap, so the reset can be taken back.
+          if (previous != null) {
+            scope.launch {
+              if (snackbar?.showSnackbar(resetDone, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                scenes.restore(kind, previous)
+                resetCount++
+              }
+            }
+          }
         },
         modifier = Modifier
           .weight(1f)

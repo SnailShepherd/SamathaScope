@@ -154,6 +154,10 @@ data class UiState(
   /** True after an early calibration skip, until the adaptive window has enough clean windows for a baseline. */
   val baselineProvisional: Boolean = false,
   val sessionElapsedSec: Int = 0,
+  /** True once the running session has scored a window; until then measured values show as dashes. */
+  val hasScore: Boolean = false,
+  /** The closing card after a session ends, until dismissed or a new session starts. */
+  val sessionSummary: SessionSummary? = null,
 
   val meditationProxy: Float = 0f,
   val settledness: Float = 0f,
@@ -180,7 +184,8 @@ data class UiState(
   val artefactClip: Float = 0f,
   val artefactStall: Float = 0f,
   val artefactBlinkNormalizationHz: Float = 1f,
-  val artefactEmgNormalizationHfRatio: Float = 0.35f,
+  // The muscle limit used until an artefact capture personalises it (DEFAULT_EMG_GATE).
+  val artefactEmgNormalizationHfRatio: Float = 0.45f,
 
   val feedbackMetric: PlotType = PlotType.MEDITATION_PROXY,
 
@@ -251,3 +256,6 @@ fun defaultPlotSettings(): Map<PlotType, PlotSettings> {
     PlotType.ESENSE_ATTENTION to defaultMetric,
   )
 }
+
+/** What the closing card shows after a sit: how long, how long settled, how often the mind came back. */
+data class SessionSummary(val durationSec: Int, val settledSec: Int, val returns: Int)
