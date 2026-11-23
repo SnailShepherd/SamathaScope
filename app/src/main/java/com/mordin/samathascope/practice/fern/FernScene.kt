@@ -43,6 +43,16 @@ internal class FernScene(seed: Long) : PracticeScene {
   private val segments = ArrayList<FractalFern.Segment>(FractalFern.MAX_SEGMENTS)
   private val painter = FernPainter()
   private val paint = android.graphics.Paint().apply { isAntiAlias = true }
+  /**
+   * The leaflet mesh takes its colours from its vertices: drawVertices multiplies them by the paint's
+   * colour, so the paint is opaque white.
+   */
+  private val meshPaint = android.graphics.Paint().apply {
+    style = android.graphics.Paint.Style.FILL
+    color = android.graphics.Color.WHITE
+  }
+  private var meshColors = IntArray(4096)
+  private val inkRgb = IntArray(InkBatches.COLORS)
   /** This frame's ink colours, indexed as in [FernPainter], greyed by sinking. */
   private val inks = Array(InkBatches.COLORS) { Color.Black }
 
@@ -187,7 +197,7 @@ internal class FernScene(seed: Long) : PracticeScene {
       val native = canvas.nativeCanvas
       // Stems under the washes, flowers over them.
       drawLines(native, painter.stems)
-      drawDots(native, painter.leaves)
+      drawMesh(native, painter.leaves)
       drawDots(native, painter.blooms)
     }
   }
@@ -201,6 +211,30 @@ internal class FernScene(seed: Long) : PracticeScene {
       paint.strokeWidth = InkBatches.widthOf(key)
       paint.color = inks[InkBatches.colorOf(key)].copy(alpha = InkBatches.alphaOf(key)).toArgb()
       canvas.drawLines(batch.points, 0, batch.count, paint)
+    }
+  }
+
+  /** The leaflets: triangles coloured per vertex, one drawVertices call per chunk. */
+  private fun drawMesh(canvas: android.graphics.Canvas, mesh: InkMesh) {
+    val n = mesh.vertexCount
+    if (n == 0) return
+    if (meshColors.size < n) meshColors = IntArray(maxOf(n, meshColors.size * 2))
+    for (k in 0 until InkBatches.COLORS) inkRgb[k] = inks[k].toArgb() and 0xFFFFFF
+    val inkOf = mesh.inks
+    for (v in 0 until n) {
+      val ink = inkOf[v]
+      meshColors[v] = (InkMesh.alphaOf(ink) shl 24) or inkRgb[InkMesh.colorOf(ink)]
+    }
+    for (c in 0 until mesh.chunkCount) {
+      val first = mesh.chunkFirstVertex(c)
+      canvas.drawVertices(
+        android.graphics.Canvas.VertexMode.TRIANGLES,
+        mesh.chunkVertexCount(c) * 2, mesh.xy, first * 2,
+        null, 0,
+        meshColors, first,
+        mesh.indices, mesh.chunkFirstIndex(c), mesh.chunkIndexCount(c),
+        meshPaint,
+      )
     }
   }
 

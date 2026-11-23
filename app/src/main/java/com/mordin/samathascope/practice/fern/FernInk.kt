@@ -6,7 +6,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Ink to paint, batched by (size, colour, alpha), so a frame of thousands of washes is a few dozen
+ * Ink to paint, batched by (size, colour, alpha), so a frame of stems and flower drops is a few dozen
  * draw calls. Dots are filled circles (drawn as round points), lines are straight strokes. Keys index
  * plain arrays: nothing is boxed or allocated per frame once the batches have grown.
  */
@@ -86,13 +86,87 @@ internal class InkBatches {
 }
 
 /**
+ * Filled triangles with a colour and alpha per vertex, interpolated across each triangle: one native
+ * drawVertices call per chunk (indices are 16-bit, so a chunk holds at most [MAX_CHUNK_VERTICES]).
+ * A vertex's ink packs its alpha (0..255) above its colour index (low byte).
+ */
+internal class InkMesh {
+  var xy = FloatArray(8192)
+    private set
+  var inks = IntArray(4096)
+    private set
+  var indices = ShortArray(16384)
+    private set
+  var vertexCount = 0
+    private set
+  var indexCount = 0
+    private set
+  private val chunkVertex = IntArray(MAX_CHUNKS)
+  private val chunkIndex = IntArray(MAX_CHUNKS)
+  var chunkCount = 0
+    private set
+  private var start = 0
+
+  fun clear() {
+    vertexCount = 0
+    indexCount = 0
+    chunkCount = 0
+  }
+
+  /** Makes room for a shape of [vertices] and [indexes]; returns its first vertex's local index. */
+  fun begin(vertices: Int, indexes: Int): Int {
+    if (chunkCount == 0 || vertexCount - start + vertices > MAX_CHUNK_VERTICES) {
+      if (chunkCount == MAX_CHUNKS) return -1
+      start = vertexCount
+      chunkVertex[chunkCount] = vertexCount
+      chunkIndex[chunkCount] = indexCount
+      chunkCount++
+    }
+    if ((vertexCount + vertices) * 2 > xy.size) {
+      xy = xy.copyOf(maxOf(xy.size * 2, (vertexCount + vertices) * 2))
+      inks = inks.copyOf(xy.size / 2)
+    }
+    if (indexCount + indexes > indices.size) indices = indices.copyOf(maxOf(indices.size * 2, indexCount + indexes))
+    return vertexCount - start
+  }
+
+  fun vertex(x: Float, y: Float, color: Int, alpha: Float) {
+    xy[vertexCount * 2] = x
+    xy[vertexCount * 2 + 1] = y
+    inks[vertexCount] = ((alpha * 255f + 0.5f).toInt().coerceIn(0, 255) shl 8) or color
+    vertexCount++
+  }
+
+  /** A triangle of three vertices, by their local index within the current chunk. */
+  fun triangle(a: Int, b: Int, c: Int) {
+    indices[indexCount++] = a.toShort()
+    indices[indexCount++] = b.toShort()
+    indices[indexCount++] = c.toShort()
+  }
+
+  fun chunkFirstVertex(c: Int): Int = chunkVertex[c]
+  fun chunkVertexCount(c: Int): Int = (if (c + 1 < chunkCount) chunkVertex[c + 1] else vertexCount) - chunkVertex[c]
+  fun chunkFirstIndex(c: Int): Int = chunkIndex[c]
+  fun chunkIndexCount(c: Int): Int = (if (c + 1 < chunkCount) chunkIndex[c + 1] else indexCount) - chunkIndex[c]
+
+  companion object {
+    const val MAX_CHUNK_VERTICES = 32_000
+    const val MAX_CHUNKS = 64
+
+    fun colorOf(ink: Int): Int = ink and 0xFF
+    fun alphaOf(ink: Int): Int = ink ushr 8
+  }
+}
+
+/**
  * Paints the frond as watercolour, in plain Kotlin (shared by the scene and a JVM preview):
  *
  * - The finest branches are pinnae seen from afar: a hairline midrib with a pair of leaflets near its
- *   end, leaning towards the tip, each leaflet two overlapping translucent washes, so where they and
- *   their neighbours overlap the colour pools darker, as watercolour does. Each leaflet is laid in
- *   washes: a faint wet bleed, a body, a lobe towards the tip, and pigment pooled along one edge. A branch's main stem carries
- *   the next pair, smaller, so a chain of them tapers into a pinna.
+ *   end, leaning towards the tip. Each leaflet is a leaf: a rounded base, widest a third of the way
+ *   out, narrowing to a point, its midrib curving gently towards the pinna's tip. It is painted as one
+ *   translucent wash, lightest along its middle, with the pigment pooled at its rim a tone deeper and
+ *   a soft edge, as a watercolour wash dries; where leaflets overlap the colour builds up. A branch's
+ *   main stem carries the next pair, smaller, so a chain of them tapers into a pinna.
  * - Larger branches become thin stems, crossfading as a branch outgrows its leaflets, while its own
  *   pinnae, now large enough, take over as leaflets. Nothing pops: every change is a fade over length.
  * - Each branch has a lushness 0..1, fixed when it first appeared (from calm, with a little of its
@@ -103,7 +177,7 @@ internal class InkBatches {
  */
 internal class FernPainter {
   val stems = InkBatches()
-  val leaves = InkBatches()
+  val leaves = InkMesh()
   val blooms = InkBatches()
 
   /**
@@ -180,31 +254,28 @@ internal class FernPainter {
           val ly = uy * ca + ny * sa
           val tone = toneOf(id, side, l)
           val alpha = leafAlpha * LEAF_ALPHA * (0.78f + 0.44f * unit(id, 44L + side))
-          // A leaflet is laid in washes, as with a brush: a faint wet bleed around it, a body, a lobe
-          // beyond it towards the tip, and pigment pooled along its forward edge, a tone deeper. Where
-          // they overlap the colour builds up; the body's centre stays the lightest.
-          val bx = px + lx * size * 0.5f
-          val by = py + ly * size * 0.5f
-          leaves.dot(bx, by, size * 0.6f, tone, alpha * BLEED_ALPHA)
-          leaves.dot(bx, by, size * 0.44f, tone, alpha * BODY_ALPHA)
-          leaves.dot(
-            px + lx * size * 0.88f + ux * size * 0.1f,
-            py + ly * size * 0.88f + uy * size * 0.1f,
-            size * 0.32f, tone, alpha * BODY_ALPHA,
-          )
-          val pool = (tone + 1).coerceAtMost(LEAF_TONES - 1)
-          leaves.dot(
-            bx + ux * size * 0.2f + lx * size * 0.12f,
-            by + uy * size * 0.2f + ly * size * 0.12f,
-            size * 0.26f, pool, alpha * POOL_ALPHA,
+          // Its midrib curves towards the pinna's tip, as pinnules do; one side a little fuller.
+          val towardsTip = if (-ly * ux + lx * uy >= 0f) 1f else -1f
+          leaf(
+            px + lx * size * 0.04f, py + ly * size * 0.04f, lx, ly,
+            length = size * LEAF_LENGTH,
+            half = size * LEAF_LENGTH * (HALF_SPARSE + (HALF_LUSH - HALF_SPARSE) * l),
+            bend = towardsTip * (BEND_MIN + BEND_RANGE * unit(id, 45L + side)),
+            skew = (unit(id, 46L + side) - 0.5f) * 0.3f,
+            tone = tone, alpha = alpha,
           )
         }
         // The pinna's tip: where the main stem is too small to carry the next pair, one last leaflet.
         val tipAlpha = leafAlpha * (1f - smooth(lo * 0.9f, lo * 1.25f, length * MAIN_RATIO_GUESS))
         if (tipAlpha > 0.02f) {
-          val tone = toneOf(id, 0, l)
-          leaves.dot(s.x1 + ux * size * 0.35f, s.y1 + uy * size * 0.35f, size * 0.52f, tone, tipAlpha * LEAF_ALPHA * BLEED_ALPHA)
-          leaves.dot(s.x1 + ux * size * 0.35f, s.y1 + uy * size * 0.35f, size * 0.38f, tone, tipAlpha * LEAF_ALPHA * BODY_ALPHA)
+          leaf(
+            s.x1 - ux * size * 0.08f, s.y1 - uy * size * 0.08f, ux, uy,
+            length = size * LEAF_LENGTH * 0.9f,
+            half = size * LEAF_LENGTH * 0.9f * (HALF_SPARSE + (HALF_LUSH - HALF_SPARSE) * l),
+            bend = (unit(id, 45L) - 0.5f) * BEND_RANGE,
+            skew = 0f,
+            tone = toneOf(id, 0, l), alpha = tipAlpha * LEAF_ALPHA,
+          )
         }
       }
 
@@ -236,6 +307,55 @@ internal class FernPainter {
           // The heart: where the drops overlap they already deepen; two small bright drops crown it.
           blooms.dot(fx, fy, radius * 0.26f, heart, alpha * 0.7f)
           blooms.dot(fx + radius * 0.08f, fy - radius * 0.06f, radius * 0.15f, heart, alpha * 0.55f)
+        }
+      }
+    }
+  }
+
+  /**
+   * One leaflet from its base ([bx], [by]) along the unit axis ([ax], [ay]): [length] px long, [half]
+   * px half-width at its widest, its midrib bowed sideways by [bend] of its length, one side [skew]
+   * fuller. Rings of vertices from the midrib out: the middle (lightest), half way, the rim (pigment
+   * pooled a tone deeper) and a feather (clear), so the edge is soft and needs no antialiasing.
+   */
+  private fun leaf(
+    bx: Float, by: Float, ax: Float, ay: Float,
+    length: Float, half: Float, bend: Float, skew: Float, tone: Int, alpha: Float,
+  ) {
+    val first = leaves.begin(LEAF_VERTICES, LEAF_INDICES)
+    if (first < 0) return
+    val pool = (tone + 1).coerceAtMost(LEAF_TONES - 1)
+    val feather = maxOf(FEATHER_MIN_PX, length * FEATHER_RATIO)
+    val px = -ay
+    val py = ax
+    val last = LEAF_T.size - 1
+    for (j in 0..last) {
+      val t = LEAF_T[j]
+      val off = bend * length * 4f * t * (1f - t)
+      val cx = bx + ax * length * t + px * off
+      val cy = by + ay * length * t + py * off
+      val w = half * LEAF_W[j]
+      // The feather runs past the leaf's base and point too.
+      val ext = if (j == 0) -feather else if (j == last) feather else 0f
+      leaves.vertex(cx, cy, tone, alpha * CENTRE_ALPHA)
+      for (side in SIDES) {
+        val ws = w * (1f + skew * side)
+        leaves.vertex(cx + px * side * ws * 0.6f, cy + py * side * ws * 0.6f, tone, alpha * MID_ALPHA)
+        leaves.vertex(cx + px * side * ws, cy + py * side * ws, pool, alpha * RIM_ALPHA)
+        val wf = ws + feather * (if (ext == 0f) 1f else 0.6f)
+        leaves.vertex(cx + px * side * wf + ax * ext, cy + py * side * wf + ay * ext, pool, 0f)
+      }
+    }
+    // Each row is the midrib vertex, then (middle, rim, feather) for one side, then for the other.
+    for (j in 0 until last) {
+      val a = first + j * ROW
+      val b = a + ROW
+      for (o in RING_OFFSETS) {
+        var inner = 0
+        for (outer in (1 + o)..(3 + o)) {
+          leaves.triangle(a + inner, a + outer, b + outer)
+          leaves.triangle(a + inner, b + outer, b + inner)
+          inner = outer
         }
       }
     }
@@ -277,10 +397,30 @@ internal class FernPainter {
     const val LEAN_UPRIGHT = 0.62f
     const val PAIR_AT = 0.7f
     const val LEAF_ALPHA = 0.8f
-    /** The washes of a leaflet, as shares of its alpha: the wet bleed, the body, the pooled edge. */
-    const val BLEED_ALPHA = 0.22f
-    const val BODY_ALPHA = 0.62f
-    const val POOL_ALPHA = 0.5f
+    /** A leaflet's length as a share of its size, and its half-width as a share of its length. */
+    const val LEAF_LENGTH = 1.12f
+    const val HALF_SPARSE = 0.19f
+    const val HALF_LUSH = 0.27f
+    /** How far a leaflet's midrib bows, as a share of its length. */
+    const val BEND_MIN = 0.03f
+    const val BEND_RANGE = 0.07f
+    /** The wash's alpha from the midrib out: lightest in the middle, pooled at the rim. */
+    const val CENTRE_ALPHA = 0.4f
+    const val MID_ALPHA = 0.52f
+    const val RIM_ALPHA = 0.76f
+    const val FEATHER_MIN_PX = 1.4f
+    const val FEATHER_RATIO = 0.07f
+    /** Where the leaf outline is sampled along its midrib (denser at the base and point). */
+    private val LEAF_T = floatArrayOf(0f, 0.08f, 0.2f, 0.36f, 0.54f, 0.72f, 0.88f, 1f)
+    /** The outline: a rounded base, widest about a third of the way out, narrowing to a point. */
+    private val LEAF_W = FloatArray(LEAF_T.size) { j ->
+      val t = LEAF_T[j].toDouble()
+      Math.pow(Math.sin(Math.PI * Math.pow(t, 0.7)), 0.85).toFloat()
+    }
+    private const val ROW = 7
+    private val RING_OFFSETS = intArrayOf(0, 3)
+    private val LEAF_VERTICES = LEAF_T.size * ROW
+    private val LEAF_INDICES = (LEAF_T.size - 1) * 2 * 3 * 6
     /** Roughly how long a branch's main stem is relative to it (see FractalFern.childOf). */
     const val MAIN_RATIO_GUESS = 0.82f
     const val FLOWER_MIN_DP = 2.4f
