@@ -50,6 +50,10 @@ internal class FractalFern(seed: Long) {
     /** The parent's key and loop depth, so a segment can name its parent (see [Segment.parentId]). */
     val parentKey: Long = 0L,
     val parentLoopDepth: Int = -1,
+    /** How much a coiled fiddlehead has shrunk this branch (1 when open); its children grow from its full size. */
+    val shrink: Double = 1.0,
+    /** How tightly coiled this branch is, 0 (open) to 1. */
+    val coil: Double = 0.0,
   ) {
     val endX: Double get() = startX + cos(angle) * length
     val endY: Double get() = startY + sin(angle) * length
@@ -78,6 +82,8 @@ internal class FractalFern(seed: Long) {
     val id: Long,
     /** The [id] of the branch this one grows from, so things can flow on from parent to child. */
     val parentId: Long = 0L,
+    /** How tightly coiled the branch is (a fiddlehead), 0 (open) to 1: the painter draws it leafy. */
+    val coil: Float = 0f,
   )
 
   private val rootKey: Long
@@ -258,6 +264,7 @@ internal class FractalFern(seed: Long) {
         // loop restarts one copy further out), so loop depth plus cycles names it for good.
         id = mix(b.key, ((b.loopDepth + cycles).toLong() shl 2) + arm),
         parentId = mix(b.parentKey, ((b.parentLoopDepth + cycles).toLong() shl 2) + arm),
+        coil = b.coil.toFloat(),
       )
       for (i in 0 until childCount(b.key)) {
         val c = child(swayed, i)
@@ -288,13 +295,18 @@ internal class FractalFern(seed: Long) {
    * [c], the child at [index] of [parent], coiled as much as its on-screen length (at [scale]) is
    * below [coilPx]: a main stem curls further the way it already bends, a pinna folds in towards its
    * parent. Branches open gradually over a few nodes, so the coil unrolls rather than snaps.
+   * A young frond is also compact, as a real fiddlehead is: its stems haven't stretched yet and its
+   * pinnae are small, so everything is shorter while coiled ([Branch.shrink]) and grows to full
+   * size as it opens. A child's shrink is relative to its parent's full size, so it never compounds.
    */
   private fun coiled(c: Branch, parent: Branch, index: Int, scale: Double, coilPx: Double): Branch {
     if (coilPx <= 0.0) return c
-    val closed = 1.0 - smoothstep(-COIL_SOFT, COIL_SOFT, ln(c.length * scale / coilPx))
-    if (closed <= 0.0) return c
+    val full = c.length / parent.shrink
+    val closed = 1.0 - smoothstep(-COIL_SOFT, COIL_SOFT, ln(full * scale / coilPx))
+    if (closed <= 0.0) return if (parent.shrink == 1.0) c else c.copy(length = full, shrink = 1.0, coil = 0.0)
     val extra = if (index == LOOP_A) parent.curl * COIL_TURN * closed else -(c.angle - parent.angle) * COIL_FOLD * closed
-    return c.copy(angle = c.angle + extra)
+    val size = 1.0 - (if (index == LOOP_A) COIL_STEM_SHRINK else COIL_SHRINK) * closed
+    return c.copy(angle = c.angle + extra, length = full * size, shrink = size, coil = closed)
   }
 
   /** Geometry of the loop: the map T and how far the rest of the fern stays from its fixed point. */
@@ -338,15 +350,18 @@ internal class FractalFern(seed: Long) {
     val DEFAULT_ZOOM_PER_SEC = ln(2.0) / 20.0
 
     /** Fully coiled, branches shorter than this share of the short side curl up. */
-    const val COIL_FROM = 0.14
+    const val COIL_FROM = 0.3
     /** How the coil's reach shrinks as the frond opens: (1 - unfurl) to this power. */
     const val COIL_POWER = 2.0
     /** Extra turn per node of a coiled main stem, radians: about six nodes to a turn. */
-    const val COIL_TURN = 0.95
+    const val COIL_TURN = 1.2
     /** How far a coiled pinna folds in towards its parent (share of its angle). */
-    const val COIL_FOLD = 0.9
+    const val COIL_FOLD = 0.98
+    /** How much smaller a coiled pinna is than an open one, and how much shorter a coiled stem. */
+    const val COIL_SHRINK = 0.35
+    const val COIL_STEM_SHRINK = 0.35
     /** Width of the opening front, in ln(length): a branch opens over a few nodes. */
-    const val COIL_SOFT = 0.9
+    const val COIL_SOFT = 0.55
     /** Main-stem nodes walked to find the coil's centre. */
     const val COIL_WALK = 70
     /** Where the coil's centre sits on screen while coiled. */

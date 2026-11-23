@@ -66,7 +66,7 @@ internal class KasinaScene : PracticeScene {
 
   override fun applyTheme(dark: Boolean) {
     background = if (dark) DARK_BACKGROUND else LIGHT_BACKGROUND
-    glare = if (dark) DARK_GLARE else 1f
+    glare = if (dark) DARK_GLARE else LIGHT_GLARE
   }
 
   override fun onCalibration(progress: Float) {
@@ -122,6 +122,8 @@ internal class KasinaScene : PracticeScene {
     // The dark theme's teal is lifted a little and the flame softened, for less contrast on long sits.
     val DARK_BACKGROUND = floatArrayOf(0.12f, 0.27f, 0.285f, 0.065f, 0.165f, 0.18f)
     const val DARK_GLARE = 0.68f
+    /** Up close on a pale wall the flame clips to white at full strength; a little less keeps its colour. */
+    const val LIGHT_GLARE = 0.82f
     val LIGHT_BACKGROUND = floatArrayOf(0.40f, 0.56f, 0.55f, 0.31f, 0.46f, 0.45f)
   }
 }
@@ -247,14 +249,17 @@ half4 main(float2 fragCoord) {
   float candle = inside * (1.0 - smoothstep(candleTop - 0.002, candleTop + 0.002, uv.y)) * smoothstep(-0.55, -0.12, uv.y);
   float girth = sqrt(max(0.0, 1.0 - across * across));
   float3 wax = float3(0.84, 0.79, 0.70);
-  float3 waxLit = wax * (0.2 + 0.85 * glow * (0.5 + 0.5 * girth)) * (0.6 + 0.4 * girth);
+  // Pale wax tinted by the room, close to the wall in tone so the candle never draws the eye.
+  // Less of the wax's own colour on a dark wall, so the candle stays as quiet there as on a light one.
+  float waxMix = mix(0.12, 0.35, smoothstep(0.2, 0.5, dot(background, float3(0.299, 0.587, 0.114))));
+  float3 waxLit = mix(background, wax, waxMix) * (0.5 + 0.5 * glow * (0.5 + 0.5 * girth)) * (0.75 + 0.25 * girth);
   waxLit += float3(1.0, 0.55, 0.25) * exp((uv.y - candleTop) * 16.0) * 0.18 * (lit + ember * 0.5) * glare;
   col = mix(col, waxLit, candle);
   // The lip of the dished top catches the light.
   float lip = inside * (1.0 - smoothstep(0.0, 0.004, abs(uv.y - candleTop))) * smoothstep(0.4, 1.0, abs(across));
   col += wax * lip * (0.06 + 0.35 * glow) * glare;
   float wick = (1.0 - smoothstep(0.003, 0.006, abs(uv.x))) * step(candleTop, uv.y) * step(uv.y, 0.005);
-  col = mix(col, float3(0.05, 0.04, 0.03), wick);
+  col = mix(col, float3(0.12, 0.10, 0.08), wick * 0.85);
   // The ember on the wick's tip, breathing slowly.
   if (ember > 0.001) {
     float e = length(uv - float2(0.0, 0.003));

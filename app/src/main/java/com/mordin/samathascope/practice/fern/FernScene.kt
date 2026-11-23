@@ -43,7 +43,8 @@ internal class FernScene(seed: Long) : PracticeScene {
   override val maxFps: Int get() = 30
   override val mistColor: Color get() = palette.mist
 
-  private val fern = FractalFern(seed = FractalFern.mix(seed, 0x7EE))
+  // Coiled from the start, so before a session the page shows the fiddlehead waiting to open.
+  private val fern = FractalFern(seed = FractalFern.mix(seed, 0x7EE)).apply { unfurl = 0.0 }
   private val segments = ArrayList<FractalFern.Segment>(FractalFern.MAX_SEGMENTS)
   private val painter = FernPainter()
   private val paint = android.graphics.Paint().apply { isAntiAlias = true }
@@ -321,16 +322,35 @@ internal class FernScene(seed: Long) : PracticeScene {
    * Triangles coloured per vertex, one drawVertices call per chunk. Below [layerAlpha] 1 they go into
    * one layer laid down at that alpha, so overlapping lobes don't darken.
    */
+  private var chunkXy = FloatArray(0)
+  private var chunkColors = IntArray(0)
+
   private fun drawMesh(canvas: android.graphics.Canvas, mesh: InkMesh, layerAlpha: Float) {
     if (mesh.vertexCount == 0) return
     val layer = if (layerAlpha < 1f) canvas.saveLayerAlpha(null, (layerAlpha * 255f).toInt()) else canvas.save()
     for (c in 0 until mesh.chunkCount) {
       val first = mesh.chunkFirstVertex(c)
+      val count = mesh.chunkVertexCount(c)
+      // Android's drawVertices offsets the (absent) texture array by the vertex offset too, and so
+      // reads from a bad address unless that offset is 0: later chunks are copied to the start of
+      // scratch arrays first.
+      var xy = mesh.xy
+      var colors = mesh.colors
+      if (first != 0) {
+        if (chunkXy.size < count * 2) {
+          chunkXy = FloatArray(count * 2)
+          chunkColors = IntArray(count)
+        }
+        System.arraycopy(mesh.xy, first * 2, chunkXy, 0, count * 2)
+        System.arraycopy(mesh.colors, first, chunkColors, 0, count)
+        xy = chunkXy
+        colors = chunkColors
+      }
       canvas.drawVertices(
         android.graphics.Canvas.VertexMode.TRIANGLES,
-        mesh.chunkVertexCount(c) * 2, mesh.xy, first * 2,
+        count * 2, xy, 0,
         null, 0,
-        mesh.colors, first,
+        colors, 0,
         mesh.indices, mesh.chunkFirstIndex(c), mesh.chunkIndexCount(c),
         meshPaint,
       )

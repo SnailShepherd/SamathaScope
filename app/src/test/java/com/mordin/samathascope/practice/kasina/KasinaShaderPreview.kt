@@ -62,7 +62,7 @@ class KasinaShaderPreview {
 
   private fun shade(fx: Float, fy: Float, rw: Float, rh: Float, u: U): Int {
     val bg = if (u.dark) KasinaScene.DARK_BACKGROUND else KasinaScene.LIGHT_BACKGROUND
-    val glare = if (u.dark) KasinaScene.DARK_GLARE else 1f
+    val glare = if (u.dark) KasinaScene.DARK_GLARE else KasinaScene.LIGHT_GLARE
     val swayNoise = ShaderNoise.fbm(u.time * 0.55f, 4.7f)
     val s = min(rw, rh) * 2.4f
     val ux = (fx - rw * 0.5f) / s
@@ -106,14 +106,15 @@ class KasinaShaderPreview {
     val inside = 1f - ss(hw - 0.003f, hw, abs(ux))
     val candle = inside * (1f - ss(candleTop - 0.002f, candleTop + 0.002f, uy)) * ss(-0.55f, -0.12f, uy)
     val girth = sqrt(max(0f, 1f - across * across))
-    val wk2 = (0.2f + 0.85f * glow * (0.5f + 0.5f * girth)) * (0.6f + 0.4f * girth)
+    val waxMix = mix(0.12f, 0.35f, ss(0.2f, 0.5f, bg[0] * 0.299f + bg[1] * 0.587f + bg[2] * 0.114f))
+    val wk2 = (0.5f + 0.5f * glow * (0.5f + 0.5f * girth)) * (0.75f + 0.25f * girth)
     val sub = exp((uy - candleTop) * 16f) * 0.18f * (lit + u.ember * 0.5f) * glare
-    r = mix(r, 0.84f * wk2 + sub, candle); g = mix(g, 0.79f * wk2 + 0.55f * sub, candle); b = mix(b, 0.70f * wk2 + 0.25f * sub, candle)
+    r = mix(r, mix(bg[0], 0.84f, waxMix) * wk2 + sub, candle); g = mix(g, mix(bg[1], 0.79f, waxMix) * wk2 + 0.55f * sub, candle); b = mix(b, mix(bg[2], 0.70f, waxMix) * wk2 + 0.25f * sub, candle)
     val lip = inside * (1f - ss(0f, 0.004f, abs(uy - candleTop))) * ss(0.4f, 1f, abs(across))
     val lk = lip * (0.06f + 0.35f * glow) * glare
     r += 0.84f * lk; g += 0.79f * lk; b += 0.70f * lk
     val wick = (1f - ss(0.003f, 0.006f, abs(ux))) * (if (uy >= candleTop) 1f else 0f) * (if (uy <= 0.005f) 1f else 0f)
-    r = mix(r, 0.05f, wick); g = mix(g, 0.04f, wick); b = mix(b, 0.03f, wick)
+    r = mix(r, 0.12f, wick * 0.85f); g = mix(g, 0.10f, wick * 0.85f); b = mix(b, 0.08f, wick * 0.85f)
     if (u.ember > 0.001f) {
       val e = len(ux, uy - 0.003f)
       val pulse = 0.82f + 0.18f * sin(u.time * 2.2f)
@@ -152,6 +153,7 @@ class KasinaShaderPreview {
     val w = 500
     val h = 820
     val frames = listOf(
+      "0_unlit_light" to U(flame = 0f, dark = false),
       "1_calibrating_ember" to U(flame = 0f, ember = 0.8f),
       "2_catching" to U(flame = 0.35f, ember = 0.3f),
       "3_calm" to U(),

@@ -297,7 +297,8 @@ internal class FernPainter {
       }
 
       // A link of a pinna's blade, for branches in the leaf range (see [blade]).
-      if (length >= lo * 0.3f && length * MAIN_RATIO_GUESS <= hi) blade(s, lo, hi, lush[i], parentLush[i])
+      // A coiled branch (a fiddlehead) is leafy at any size: its folded pinnae make a thick lobed coil.
+      if (length >= lo * 0.3f && (length * MAIN_RATIO_GUESS <= hi || s.coil > 0.3f)) blade(s, lo, hi, lush[i], parentLush[i])
 
       // Flowers: bright ink drops overlapping into a denser heart, blooming as their branch grows.
       val age = ages[i]
@@ -377,9 +378,12 @@ internal class FernPainter {
       ty /= tl
       val nx = -ty
       val ny = tx
-      val scale = length * BLADE_SCALE[j]
+      val natural = length * BLADE_SCALE[j]
+      // Coiled, a branch keeps its leafy blade however large it is, no wider than a leaf-sized one.
+      val leafy = smooth(0.3f, 0.85f, s.coil)
+      val scale = natural + (minOf(natural, hi * COIL_BLADE) - natural) * leafy
       val l = l0 + (l1 - l0) * t
-      val alpha = smooth(lo * 0.3f, lo * 0.7f, scale) * (1f - smooth(hi * 0.5f, hi, scale)) * s.growth *
+      val alpha = maxOf(smooth(lo * 0.3f, lo * 0.7f, natural) * (1f - smooth(hi * 0.5f, hi, natural)), leafy) * s.growth *
         (0.86f + 0.14f * (ink0 + (ink1 - ink0) * t))
       // Lobes lean towards the tip, more upright when calm: the further out, the further forward.
       val lean = LEAN_SPLAYED + (LEAN_UPRIGHT - LEAN_SPLAYED) * l
@@ -456,6 +460,8 @@ internal class FernPainter {
     const val LEAF_LO_DP = 7f
     /** Where a branch's side pinnae (about 0.33 of it) reach [LEAF_LO_DP] and take over. */
     const val LEAF_HI_DP = 21f
+    /** A coiled branch's blade is drawn as wide as a branch this share of [LEAF_HI_DP] long. */
+    const val COIL_BLADE = 0.7f
     const val STEM_RATIO = 0.03f
     const val STEM_MAX_DP = 2.2f
     const val STEM_PIECE_PX = 10f
