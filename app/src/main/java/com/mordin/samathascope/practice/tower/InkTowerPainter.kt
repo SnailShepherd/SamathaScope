@@ -422,6 +422,7 @@ internal class InkTowerPainter(private val seed: Long) {
     c.drawBitmap(slab.bitmap, lx(0.0) - slab.originX, ly(0.0) - slab.originY, bitmapPaint)
     slab.bitmap.recycle()
     baseShape.front.forEachIndexed { k, pb -> pebble(pb, k + 500) }
+    baseShape.ground.forEachIndexed { k, pb -> pebble(pb, k + 1_000) }
 
     // Moss: cushions of small overlapping dabs in the moss greens.
     paint.reset()

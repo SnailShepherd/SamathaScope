@@ -73,6 +73,7 @@ class TowerBasePreviewTest {
       base.back.forEach(::pebble)
       stone(base.slab, 0.35f)
       base.front.forEach(::pebble)
+      base.ground.forEach(::pebble)
       for (t in base.tufts) {
         g.color = c(p.moss[1], 190)
         val r = (t.r * m).toFloat()
@@ -112,5 +113,42 @@ class TowerBasePreviewTest {
       g.dispose()
       ImageIO.write(img, "png", File(dir, "tower_base_$name.png"))
     }
+  }
+
+  @Test
+  fun renderFlocks() {
+    val outDir = System.getenv("RENDER_TOWER")
+    assumeTrue(outDir != null)
+    val dir = File(outDir!!).apply { mkdirs() }
+    val p = InkPalette.LIGHT
+    val variants = listOf(
+      "V1 classic" to Flock(1L),
+      "V2 long, thin" to Flock(1L, count = 11, back = 0.010, side = 0.006),
+      "V3 small, wide" to Flock(1L, count = 7, back = 0.014, side = 0.012),
+    )
+    val w = 420
+    val h = 300
+    val img = BufferedImage(w * variants.size, h, BufferedImage.TYPE_INT_RGB)
+    val g = img.createGraphics()
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+    g.paint = GradientPaint(0f, 0f, AwtColor(p.skyTop), 0f, h * 3f, AwtColor(p.skyBottom))
+    g.fillRect(0, 0, img.width, h)
+    val screenH = 2340.0 // A phone's tower view, px.
+    for ((k, v) in variants.withIndex()) {
+      val flock = v.second
+      repeat(60 * 90) { flock.step(1.0 / 60, 0.46) }
+      val (cx, cy) = flock.centre()
+      g.color = AwtColor((p.bird and 0xFFFFFF) or (215 shl 24), true)
+      val r = (screenH * 0.0011).toFloat()
+      for (i in 0 until flock.count) {
+        val x = (k * w + w / 2 + (flock.x[i] - cx) * screenH).toFloat()
+        val y = (h / 2 + (flock.y[i] - cy) * screenH).toFloat()
+        g.fill(Ellipse2D.Float(x - r, y - r, 2 * r, 2 * r))
+      }
+      g.color = AwtColor(0, 0, 0)
+      g.drawString(v.first, k * w + 10, 20)
+    }
+    g.dispose()
+    ImageIO.write(img, "png", File(dir, "flocks.png"))
   }
 }

@@ -312,7 +312,8 @@ internal class TowerGame(
     /** Landed stones that stay live physics; all older ones are frozen into the tower. */
     const val LIVE_STONES = 1
     const val PRUNE_BELOW_VIEW = 3.0
-    const val CAMERA_MIN_BOTTOM = -0.25
+    /** The ground sits low on screen, with a strip of pebbled ground in front of the tower. */
+    const val CAMERA_MIN_BOTTOM = -0.16
     /** The tower's top is kept this far below the top of the view: about half way up. */
     const val CAMERA_TOP_MARGIN = 1.8
     const val CAMERA_EASE_SEC = 2.5

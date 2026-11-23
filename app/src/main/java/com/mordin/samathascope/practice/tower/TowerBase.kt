@@ -32,6 +32,9 @@ internal class TowerBase(seed: Long) {
 
   /** Pebbles in front of the slab's foot: drawn after it. */
   val front: List<Pebble>
+
+  /** Pebbles lying on the ground in front, a little below its line (nearer the viewer): drawn last. */
+  val ground: List<Pebble>
   val tufts: List<Tuft>
   val sprigs: List<Sprig>
 
@@ -96,6 +99,22 @@ internal class TowerBase(seed: Long) {
     }
     tufts = mossy
 
+    // Along the ground line by the slab and its heaps, pebbles half sunk into it hide where the heap
+    // meets the ground; in front, a few small ones lie a little below the line.
+    val seam = List(SEAM_PEBBLES) {
+      val x = (rnd.nextDouble() * 2 - 1) * (half + HEAP_REACH + 0.2)
+      val rx = 0.014 + 0.018 * rnd.nextDouble()
+      val ry = rx * (0.5 + 0.25 * rnd.nextDouble())
+      pebble(x, ry * 0.2 - 0.012 * rnd.nextDouble(), rx, ry, rnd)
+    }
+    val scattered = List(GROUND_PEBBLES) {
+      val x = (rnd.nextDouble() * 2 - 1) * SCATTER_REACH
+      val rx = 0.009 + 0.014 * rnd.nextDouble()
+      val ry = rx * (0.45 + 0.25 * rnd.nextDouble())
+      pebble(x, -GROUND_DEPTH * rnd.nextDouble(), rx, ry, rnd)
+    }
+    ground = (seam + scattered).sortedByDescending { it.y }
+
     // A few small ferns rise from between the pebbles, clear of where stones land.
     sprigs = List(SPRIGS) { k ->
       val side = if (k % 2 == 0) -1 else 1
@@ -140,7 +159,12 @@ internal class TowerBase(seed: Long) {
     /** No pebble reaches higher than this. */
     val BELOW_TOP = TowerGame.PLINTH_TOP - 0.012
     const val HEAP_PEBBLES = 26
-    const val SCATTERED_PEBBLES = 12
+    const val SCATTERED_PEBBLES = 22
+    /** Pebbles on the ground in front, down to this far below its line. */
+    const val GROUND_PEBBLES = 20
+    const val GROUND_DEPTH = 0.1
+    /** Pebbles half sunk along the ground line by the slab and heaps. */
+    const val SEAM_PEBBLES = 30
     const val FRONT_PEBBLES = 7
     const val FOOT_TUFTS = 7
     const val SPRIGS = 4

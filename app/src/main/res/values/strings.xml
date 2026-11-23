@@ -350,8 +350,8 @@
   <string name="guide_flame_resting_why">No usable signal for a while.</string>
   <string name="guide_flame_unlit">Unlit candle</string>
   <string name="guide_flame_unlit_why">No session running; when one ends, the flame is snuffed.</string>
-  <string name="guide_fern_unfurl">A fiddlehead unrolling</string>
-  <string name="guide_fern_unfurl_why">Calibration: the frond unrolls from its base while your baseline is measured; the journey into its tip begins once it is open.</string>
+  <string name="guide_fern_unfurl">A frond unfolding</string>
+  <string name="guide_fern_unfurl_why">Calibration: the frond, folded in half and loosely rolled, opens from its base while your baseline is measured; the journey into its tip begins once it is open.</string>
   <string name="guide_fern_sway">Pinnae stirring in the wind</string>
   <string name="guide_fern_sway_why">Restlessness: the pinnae go still as you settle.</string>
   <string name="guide_fern_leaves">Broader, deeper pinnae</string>
