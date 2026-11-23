@@ -51,8 +51,6 @@ internal class FernScene(seed: Long) : PracticeScene {
     style = android.graphics.Paint.Style.FILL
     color = android.graphics.Color.WHITE
   }
-  private var meshColors = IntArray(4096)
-  private val inkRgb = IntArray(InkBatches.COLORS)
   /** This frame's ink colours, indexed as in [FernPainter], greyed by sinking. */
   private val inks = Array(InkBatches.COLORS) { Color.Black }
 
@@ -191,6 +189,10 @@ internal class FernScene(seed: Long) : PracticeScene {
       lush[i] = flowers.lastTrait
     }
 
+    for (k in 0 until FernPainter.LEAF_HUES) {
+      painter.leafPale[k] = greyed(p.leafPale[k], desat).toArgb() and 0xFFFFFF
+      painter.leafDeep[k] = greyed(p.leafDeep[k], desat).toArgb() and 0xFFFFFF
+    }
     painter.paint(segments, ages, golden, lush, density)
     for (k in 0 until InkBatches.COLORS) inks[k] = greyed(p.inks[k], if (k >= FernPainter.BLOOM) desat * 0.8f else desat)
     drawIntoCanvas { canvas ->
@@ -216,22 +218,13 @@ internal class FernScene(seed: Long) : PracticeScene {
 
   /** The leaflets: triangles coloured per vertex, one drawVertices call per chunk. */
   private fun drawMesh(canvas: android.graphics.Canvas, mesh: InkMesh) {
-    val n = mesh.vertexCount
-    if (n == 0) return
-    if (meshColors.size < n) meshColors = IntArray(maxOf(n, meshColors.size * 2))
-    for (k in 0 until InkBatches.COLORS) inkRgb[k] = inks[k].toArgb() and 0xFFFFFF
-    val inkOf = mesh.inks
-    for (v in 0 until n) {
-      val ink = inkOf[v]
-      meshColors[v] = (InkMesh.alphaOf(ink) shl 24) or inkRgb[InkMesh.colorOf(ink)]
-    }
     for (c in 0 until mesh.chunkCount) {
       val first = mesh.chunkFirstVertex(c)
       canvas.drawVertices(
         android.graphics.Canvas.VertexMode.TRIANGLES,
         mesh.chunkVertexCount(c) * 2, mesh.xy, first * 2,
         null, 0,
-        meshColors, first,
+        mesh.colors, first,
         mesh.indices, mesh.chunkFirstIndex(c), mesh.chunkIndexCount(c),
         meshPaint,
       )
@@ -258,10 +251,15 @@ internal class FernScene(seed: Long) : PracticeScene {
     return drained
   }
 
-  /** Colours for one theme. [inks] is indexed as in [FernPainter]: five leaf tones, faint to strong. */
+  /**
+   * Colours for one theme. [inks] is indexed as in [FernPainter] (stem, reds, golds); leaves mix
+   * [leafPale] and [leafDeep], each blue-teal, teal and sage.
+   */
   internal class Palette(
     val backgroundCentre: Color,
     val backgroundEdge: Color,
+    val leafPale: List<Color>,
+    val leafDeep: List<Color>,
     val inks: List<Color>,
     val mist: Color,
     val returnGlow: Color,
@@ -318,15 +316,18 @@ internal class FernScene(seed: Long) : PracticeScene {
 
     /**
      * Light theme: deep teal ink on pale teal paper, like the indigo studies it is after. Dark theme:
-     * soft sage-teal washes on deep teal, kept gentle so the contrast doesn't tire the eyes. Flowers
+     * soft sage-teal washes on deep teal, kept gentle so the contrast doesn't tire the eyes. Leaves
+     * range from blue-teal through teal to sage, pale to deep (on the dark theme "deep" is the
+     * stronger, lighter wash). Flowers
      * are drops of dark red ink (maroon, burgundy, cherry) around a brighter heart; a return's are
      * bright golds. On the dark theme the reds are lifted a little, or they would vanish.
      */
     val LIGHT = Palette(
       backgroundCentre = Color(0xFFEAF2F0),
       backgroundEdge = Color(0xFFCFE1DD),
+      leafPale = listOf(Color(0xFF74B8C9), Color(0xFF66B1AA), Color(0xFF8CC29A)),
+      leafDeep = listOf(Color(0xFF0F5170), Color(0xFF0B4E53), Color(0xFF235F40)),
       inks = listOf(
-        Color(0xFF6FA9A8), Color(0xFF4A8E91), Color(0xFF2E767C), Color(0xFF1C5F67), Color(0xFF0F4850),
         Color(0xFF184A51),
         Color(0xFF6E1A2B), Color(0xFF85193A), Color(0xFF9E1F3D), Color(0xFFC0394F),
         Color(0xFFE8A817), Color(0xFFF5C33B), Color(0xFFD9970F), Color(0xFFFFE08A),
@@ -337,8 +338,9 @@ internal class FernScene(seed: Long) : PracticeScene {
     val DARK = Palette(
       backgroundCentre = Color(0xFF1B474B),
       backgroundEdge = Color(0xFF102F32),
+      leafPale = listOf(Color(0xFF43829A), Color(0xFF4A8B85), Color(0xFF5E9068)),
+      leafDeep = listOf(Color(0xFF9CCFE3), Color(0xFFA2D6C8), Color(0xFFBFDDA4)),
       inks = listOf(
-        Color(0xFF4F8784), Color(0xFF639A95), Color(0xFF79ADA6), Color(0xFF91C0B7), Color(0xFFA9D0C6),
         Color(0xFF8DB5AE),
         Color(0xFFA8455A), Color(0xFFB8435F), Color(0xFFC94F63), Color(0xFFE48394),
         Color(0xFFE2BE6A), Color(0xFFF0CF7E), Color(0xFFD4AE55), Color(0xFFF8E3A8),

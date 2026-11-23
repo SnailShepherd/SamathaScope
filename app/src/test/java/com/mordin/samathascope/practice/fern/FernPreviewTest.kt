@@ -19,7 +19,7 @@ import org.junit.Test
 class FernPreviewTest {
 
   /** Draws the mesh's triangles, colour and alpha interpolated per pixel, over [image] (source-over). */
-  private fun mesh(image: BufferedImage, mesh: InkMesh, rgb: IntArray) {
+  private fun mesh(image: BufferedImage, mesh: InkMesh) {
     val w = image.width
     val h = image.height
     for (c in 0 until mesh.chunkCount) {
@@ -36,7 +36,7 @@ class FernPreviewTest {
         val cx = mesh.xy[ic * 2]; val cy = mesh.xy[ic * 2 + 1]
         val area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
         if (kotlin.math.abs(area) < 1e-4f) continue
-        val inks = intArrayOf(mesh.inks[ia], mesh.inks[ib], mesh.inks[ic])
+        val argb = intArrayOf(mesh.colors[ia], mesh.colors[ib], mesh.colors[ic])
         val x0 = maxOf(0, kotlin.math.floor(minOf(ax, bx, cx)).toInt())
         val x1 = minOf(w - 1, kotlin.math.ceil(maxOf(ax, bx, cx)).toInt())
         val y0 = maxOf(0, kotlin.math.floor(minOf(ay, by, cy)).toInt())
@@ -51,9 +51,8 @@ class FernPreviewTest {
           val ws = floatArrayOf(wa, wb, wc)
           var a = 0f; var r = 0f; var g = 0f; var b = 0f
           for (k in 0..2) {
-            val ink = inks[k]
-            val alpha = InkMesh.alphaOf(ink) / 255f * ws[k]
-            val col = rgb[InkMesh.colorOf(ink)]
+            val col = argb[k]
+            val alpha = (col ushr 24) / 255f * ws[k]
             // Premultiplied, as the GPU interpolates.
             a += alpha
             r += alpha * (col shr 16 and 0xFF)
@@ -95,6 +94,10 @@ class FernPreviewTest {
           for (i in 0 until n) if (golden[i]) ages[i] = 100
           val lush = FloatArray(n) { i -> (lushness + (FractalFern.unit(segments[i].id, 31).toFloat() - 0.5f) * 0.3f).coerceIn(0f, 1f) }
           val painter = FernPainter()
+          for (k in 0 until FernPainter.LEAF_HUES) {
+            painter.leafPale[k] = palette.leafPale[k].toArgb() and 0xFFFFFF
+            painter.leafDeep[k] = palette.leafDeep[k].toArgb() and 0xFFFFFF
+          }
           painter.paint(segments, ages, golden, lush, dp)
 
           val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
@@ -118,7 +121,7 @@ class FernPreviewTest {
           }
           lines(painter.stems)
           g.dispose()
-          mesh(image, painter.leaves, IntArray(InkBatches.COLORS) { palette.inks[it].toArgb() and 0xFFFFFF })
+          mesh(image, painter.leaves)
           val g2 = image.createGraphics()
           g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
           val gBlooms = g2
