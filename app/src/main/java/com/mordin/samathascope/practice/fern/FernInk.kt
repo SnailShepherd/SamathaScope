@@ -68,7 +68,7 @@ internal class InkBatches {
   fun lineBatch(key: Int): Batch = lines[key]!!
 
   companion object {
-    const val COLORS = 10
+    const val COLORS = 14
     const val ALPHAS = 16
     const val MAX_DIAMETER = 160
     const val MAX_HALF_PX = 24
@@ -90,14 +90,16 @@ internal class InkBatches {
  *
  * - The finest branches are pinnae seen from afar: a hairline midrib with a pair of leaflets near its
  *   end, leaning towards the tip, each leaflet two overlapping translucent washes, so where they and
- *   their neighbours overlap the colour pools darker, as watercolour does. A branch's main stem carries
+ *   their neighbours overlap the colour pools darker, as watercolour does. Each leaflet is laid in
+ *   washes: a faint wet bleed, a body, a lobe towards the tip, and pigment pooled along one edge. A branch's main stem carries
  *   the next pair, smaller, so a chain of them tapers into a pinna.
  * - Larger branches become thin stems, crossfading as a branch outgrows its leaflets, while its own
  *   pinnae, now large enough, take over as leaflets. Nothing pops: every change is a fade over length.
  * - Each branch has a lushness 0..1, fixed when it first appeared (from calm, with a little of its
  *   own): fuller, more upright, deeper-toned leaflets when calm; slimmer, splayed, paler ones when
  *   restless. Each leaflet also has its own tone from the teal range.
- * - Flowers are bright ink drops overlapping into a denser heart.
+ * - Flowers are drops of dark red ink (maroon, burgundy, cherry) overlapping into a denser, brighter
+ *   heart; a return's are bright golds.
  */
 internal class FernPainter {
   val stems = InkBatches()
@@ -178,20 +180,31 @@ internal class FernPainter {
           val ly = uy * ca + ny * sa
           val tone = toneOf(id, side, l)
           val alpha = leafAlpha * LEAF_ALPHA * (0.78f + 0.44f * unit(id, 44L + side))
-          // Two overlapping washes make a leaflet: a fuller one at the base, a smaller one beyond it,
-          // nudged towards the tip, so it reads as a rounded, slightly pointed leaf.
-          leaves.dot(px + lx * size * 0.5f, py + ly * size * 0.5f, size * 0.44f, tone, alpha)
+          // A leaflet is laid in washes, as with a brush: a faint wet bleed around it, a body, a lobe
+          // beyond it towards the tip, and pigment pooled along its forward edge, a tone deeper. Where
+          // they overlap the colour builds up; the body's centre stays the lightest.
+          val bx = px + lx * size * 0.5f
+          val by = py + ly * size * 0.5f
+          leaves.dot(bx, by, size * 0.6f, tone, alpha * BLEED_ALPHA)
+          leaves.dot(bx, by, size * 0.44f, tone, alpha * BODY_ALPHA)
           leaves.dot(
-            px + lx * size * 0.86f + ux * size * 0.1f,
-            py + ly * size * 0.86f + uy * size * 0.1f,
-            size * 0.32f, tone, alpha,
+            px + lx * size * 0.88f + ux * size * 0.1f,
+            py + ly * size * 0.88f + uy * size * 0.1f,
+            size * 0.32f, tone, alpha * BODY_ALPHA,
+          )
+          val pool = (tone + 1).coerceAtMost(LEAF_TONES - 1)
+          leaves.dot(
+            bx + ux * size * 0.2f + lx * size * 0.12f,
+            by + uy * size * 0.2f + ly * size * 0.12f,
+            size * 0.26f, pool, alpha * POOL_ALPHA,
           )
         }
         // The pinna's tip: where the main stem is too small to carry the next pair, one last leaflet.
         val tipAlpha = leafAlpha * (1f - smooth(lo * 0.9f, lo * 1.25f, length * MAIN_RATIO_GUESS))
         if (tipAlpha > 0.02f) {
           val tone = toneOf(id, 0, l)
-          leaves.dot(s.x1 + ux * size * 0.35f, s.y1 + uy * size * 0.35f, size * 0.4f, tone, tipAlpha * LEAF_ALPHA)
+          leaves.dot(s.x1 + ux * size * 0.35f, s.y1 + uy * size * 0.35f, size * 0.52f, tone, tipAlpha * LEAF_ALPHA * BLEED_ALPHA)
+          leaves.dot(s.x1 + ux * size * 0.35f, s.y1 + uy * size * 0.35f, size * 0.38f, tone, tipAlpha * LEAF_ALPHA * BODY_ALPHA)
         }
       }
 
@@ -199,7 +212,7 @@ internal class FernPainter {
       val age = ages[i]
       if (age >= 0) {
         val open = smooth(lo * 0.6f, hi, length)
-        val alpha = FLOWER_ALPHA * minOf(1f, age / 30f) * s.growth * (1f - smooth(hi * 2f, hi * 3f, length))
+        val alpha = FLOWER_ALPHA * minOf(1f, age / 30f) * s.growth * (1f - smooth(hi * 4f, hi * 6f, length))
         if (alpha > 0.03f && open > 0.02f) {
           val isGold = golden[i]
           val radius = (length * 0.32f).coerceIn(flowerMin, flowerMax) * (0.45f + 0.55f * open) *
@@ -207,16 +220,18 @@ internal class FernPainter {
           val side = if (unit(id, 15) < 0.5f) -1f else 1f
           val fx = s.x1 + nx * side * radius * 0.25f
           val fy = s.y1 + ny * side * radius * 0.25f
-          val petal = if (isGold) GOLD else BLOOM
+          // Each drop is one of three shades: dark reds (maroon, burgundy, cherry) or bright golds.
+          val shades = if (isGold) GOLD else BLOOM
           val heart = if (isGold) GOLD_HEART else BLOOM_HEART
-          if (isGold) blooms.dot(fx, fy, radius * 2.3f, GOLD, alpha * 0.16f)
+          if (isGold) blooms.dot(fx, fy, radius * 2.4f, GOLD + 1, alpha * 0.18f)
           val drops = 5 + (unit(id, 16) * 3f).toInt()
           val spin = unit(id, 14) * TWO_PI
           for (k in 0 until drops) {
             val a = spin + k * TWO_PI / drops + (unit(id, 50L + k) - 0.5f) * 0.7f
             val reach = radius * (0.28f + 0.22f * unit(id, 60L + k)) * open
             val r = radius * (0.36f + 0.2f * unit(id, 70L + k))
-            blooms.dot(fx + cos(a) * reach, fy + sin(a) * reach, r, petal, alpha * DROP_ALPHA)
+            val shade = shades + (unit(id, 80L + k) * SHADES).toInt().coerceAtMost(SHADES - 1)
+            blooms.dot(fx + cos(a) * reach, fy + sin(a) * reach, r, shade, alpha * DROP_ALPHA)
           }
           // The heart: where the drops overlap they already deepen; two small bright drops crown it.
           blooms.dot(fx, fy, radius * 0.26f, heart, alpha * 0.7f)
@@ -236,15 +251,17 @@ internal class FernPainter {
     // Ink colour indices; the scene maps them to its theme's colours.
     const val LEAF_TONES = 5
     const val STEM = 5
+    /** Three shades each, then a heart: dark reds from [BLOOM], bright golds from [GOLD]. */
+    const val SHADES = 3
     const val BLOOM = 6
-    const val BLOOM_HEART = 7
-    const val GOLD = 8
-    const val GOLD_HEART = 9
+    const val BLOOM_HEART = 9
+    const val GOLD = 10
+    const val GOLD_HEART = 13
 
     /** Branches this long (dp) on screen are painted as leaflets; longer ones as stems. */
-    const val LEAF_LO_DP = 5f
-    /** Where a branch's side pinnae (about 0.36 of it) reach [LEAF_LO_DP] and take over. */
-    const val LEAF_HI_DP = 14f
+    const val LEAF_LO_DP = 7f
+    /** Where a branch's side pinnae (about 0.33 of it) reach [LEAF_LO_DP] and take over. */
+    const val LEAF_HI_DP = 21f
     const val STEM_RATIO = 0.03f
     const val STEM_MAX_DP = 2.2f
     const val STEM_PIECE_PX = 10f
@@ -252,21 +269,25 @@ internal class FernPainter {
     const val MIDRIB_RATIO = 0.035f
     const val MIDRIB_ALPHA = 0.5f
     /** Leaflet size as a share of the branch length, restless to calm. */
-    const val LEAF_SIZE_SPARSE = 0.36f
-    const val LEAF_SIZE_LUSH = 0.55f
-    const val LEAF_MAX_DP = 7f
+    const val LEAF_SIZE_SPARSE = 0.5f
+    const val LEAF_SIZE_LUSH = 0.74f
+    const val LEAF_MAX_DP = 13f
     /** Leaflet angle from the midrib, radians: splayed when restless, upright when calm. */
     const val LEAN_SPLAYED = 1.15f
     const val LEAN_UPRIGHT = 0.62f
     const val PAIR_AT = 0.7f
-    const val LEAF_ALPHA = 0.7f
+    const val LEAF_ALPHA = 0.8f
+    /** The washes of a leaflet, as shares of its alpha: the wet bleed, the body, the pooled edge. */
+    const val BLEED_ALPHA = 0.22f
+    const val BODY_ALPHA = 0.62f
+    const val POOL_ALPHA = 0.5f
     /** Roughly how long a branch's main stem is relative to it (see FractalFern.childOf). */
-    const val MAIN_RATIO_GUESS = 0.86f
+    const val MAIN_RATIO_GUESS = 0.82f
     const val FLOWER_MIN_DP = 2.4f
     const val FLOWER_MAX_DP = 6.5f
     const val FLOWER_ALPHA = 0.95f
     const val DROP_ALPHA = 0.45f
-    const val GOLD_SCALE = 1.2f
+    const val GOLD_SCALE = 1.35f
     private const val TWO_PI = (2.0 * Math.PI).toFloat()
     private val SIDES = intArrayOf(-1, 1)
 

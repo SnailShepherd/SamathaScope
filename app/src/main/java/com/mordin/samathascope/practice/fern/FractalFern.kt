@@ -301,9 +301,9 @@ internal class FractalFern(seed: Long) {
       val u = unit(mix(parent.key, index + 7L), 3)
       val v = unit(mix(parent.key, index + 7L), 4)
       val (offset, ratio) = when (index) {
-        0 -> Pair(curl * (0.05 + 0.04 * u), 0.84 + 0.04 * v)
-        1 -> Pair(0.95 + 0.30 * u, 0.36 + 0.07 * v)
-        else -> Pair(-(0.95 + 0.30 * u), 0.36 + 0.07 * v)
+        0 -> Pair(curl * (0.05 + 0.04 * u), 0.80 + 0.04 * v)
+        1 -> Pair(1.0 + 0.28 * u, 0.30 + 0.05 * v)
+        else -> Pair(-(1.0 + 0.28 * u), 0.30 + 0.05 * v)
       }
       return Branch(
         startX = parent.endX,

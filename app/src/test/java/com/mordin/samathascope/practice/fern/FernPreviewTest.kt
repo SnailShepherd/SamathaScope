@@ -34,8 +34,12 @@ class FernPreviewTest {
           val segments = ArrayList<FractalFern.Segment>()
           fern.visibleSegments(width.toFloat(), height.toFloat(), segments, minSegmentPx = FernScene.DETAIL_DP * dp)
           val n = segments.size
-          val ages = IntArray(n) { i -> if (FractalFern.unit(segments[i].id, 11) < 0.12) 100 else -1 }
-          val golden = BooleanArray(n) { i -> ages[i] >= 0 && FractalFern.unit(segments[i].id, 12) < 0.15 }
+          // Blossom at 70%, by the scene's own rule; and three returns' gold flowers.
+          val share = FernScene.blossomDensity(0.7)
+          val ages = IntArray(n) { i -> if (FractalFern.unit(segments[i].id, 11) < share) 100 else -1 }
+          val goldIds = segments.filter { it.lengthPx in 20f..60f }.map { it.id }.sortedBy { FractalFern.unit(it, 90) }.take(3).toSet()
+          val golden = BooleanArray(n) { i -> segments[i].id in goldIds }
+          for (i in 0 until n) if (golden[i]) ages[i] = 100
           val lush = FloatArray(n) { i -> (lushness + (FractalFern.unit(segments[i].id, 31).toFloat() - 0.5f) * 0.3f).coerceIn(0f, 1f) }
           val painter = FernPainter()
           painter.paint(segments, ages, golden, lush, dp)

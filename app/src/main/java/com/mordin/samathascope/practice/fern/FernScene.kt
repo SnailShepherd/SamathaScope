@@ -31,9 +31,9 @@ import kotlin.math.sin
  * the grown frond remembers the session.
  *
  * And it greets every return. When attention comes back (a settled window after mind wandering or
- * sinking, counted as on the closing card), a soft light rises at the tip and the newest pinnae
- * flower in gold. Those flowers drift outward too, a quiet record of each return: the app rewards
- * coming back, not only staying.
+ * sinking, counted as on the closing card), a soft light rises at the tip and a new pinna there
+ * flowers in gold: one golden flower per return. They drift outward too, a quiet record of each
+ * return: the app rewards coming back, not only staying.
  */
 internal class FernScene(seed: Long) : PracticeScene {
   override val maxFps: Int get() = 30
@@ -257,19 +257,19 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val GLOW_RADIUS = 0.3f
     const val GLOW_ALPHA = 0.3f
     /**
-     * A return gives [RETURN_FLOWERS] gold flowers, one every [GOLD_INTERVAL_SEC] at most, to new
+     * A return gives [RETURN_FLOWERS] gold flower (one every [GOLD_INTERVAL_SEC] at most, if more), to new
      * branches within [HEART_RADIUS] (of the short side) of the tip; any not given within
      * [RETURN_FLOWERS_SEC] lapse.
      */
-    const val RETURN_FLOWERS = 6
+    const val RETURN_FLOWERS = 1
     const val GOLD_INTERVAL_SEC = 0.35
     const val RETURN_FLOWERS_SEC = 8.0
     const val HEART_RADIUS = 0.22f
 
-    const val MIN_BLOSSOM = 0.006
-    const val MAX_BLOSSOM = 0.2
+    const val MIN_BLOSSOM = 0.025
+    const val MAX_BLOSSOM = 0.34
     /** Branches shorter than this (dp) are not drawn at all; see [FernPainter.LEAF_LO_DP]. */
-    const val DETAIL_DP = 2.5
+    const val DETAIL_DP = 3.5
     /** Lushness follows calm from [LUSH_FROM] to [LUSH_TO] (0.5 is typical), ± half [LUSH_JITTER]. */
     const val LUSH_FROM = 0.3
     const val LUSH_TO = 0.8
@@ -285,7 +285,8 @@ internal class FernScene(seed: Long) : PracticeScene {
     /**
      * Light theme: deep teal ink on pale teal paper, like the indigo studies it is after. Dark theme:
      * soft sage-teal washes on deep teal, kept gentle so the contrast doesn't tire the eyes. Flowers
-     * are bright ink: rose, with a lighter heart; a return's are warm gold.
+     * are drops of dark red ink (maroon, burgundy, cherry) around a brighter heart; a return's are
+     * bright golds. On the dark theme the reds are lifted a little, or they would vanish.
      */
     val LIGHT = Palette(
       backgroundCentre = Color(0xFFEAF2F0),
@@ -293,8 +294,8 @@ internal class FernScene(seed: Long) : PracticeScene {
       inks = listOf(
         Color(0xFF6FA9A8), Color(0xFF4A8E91), Color(0xFF2E767C), Color(0xFF1C5F67), Color(0xFF0F4850),
         Color(0xFF184A51),
-        Color(0xFFE0407A), Color(0xFFFF7FA4),
-        Color(0xFFE0A11F), Color(0xFFFFD36B),
+        Color(0xFF6E1A2B), Color(0xFF85193A), Color(0xFF9E1F3D), Color(0xFFC0394F),
+        Color(0xFFE8A817), Color(0xFFF5C33B), Color(0xFFD9970F), Color(0xFFFFE08A),
       ),
       mist = Color(0xFFF2F7F6),
       returnGlow = Color(0xFFF6E3B0),
@@ -305,8 +306,8 @@ internal class FernScene(seed: Long) : PracticeScene {
       inks = listOf(
         Color(0xFF4F8784), Color(0xFF639A95), Color(0xFF79ADA6), Color(0xFF91C0B7), Color(0xFFA9D0C6),
         Color(0xFF8DB5AE),
-        Color(0xFFE2849F), Color(0xFFF7B4C5),
-        Color(0xFFD9BC7E), Color(0xFFF1DCA6),
+        Color(0xFFA8455A), Color(0xFFB8435F), Color(0xFFC94F63), Color(0xFFE48394),
+        Color(0xFFE2BE6A), Color(0xFFF0CF7E), Color(0xFFD4AE55), Color(0xFFF8E3A8),
       ),
       mist = Color(0xFF5F7F7E),
       returnGlow = Color(0xFFD9C08A),
