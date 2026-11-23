@@ -62,13 +62,13 @@ class FractalFernTest {
   }
 
   @Test
-  fun zoomCentre_staysInTheMiddleOfTheScreen() {
+  fun zoomCentre_staysAtTheAnchor() {
     val fern = FractalFern(9L)
     for (phase in listOf(0.0, 0.3, 0.77)) {
       fern.setPhase(phase)
       val (x, y) = fern.fixedPointOnScreen(width, height)
-      assertThat(x).isWithin(1e-6).of(width / 2.0)
-      assertThat(y).isWithin(1e-6).of(height / 2.0)
+      assertThat(x).isWithin(1e-6).of(width * FractalFern.ANCHOR_X)
+      assertThat(y).isWithin(1e-6).of(height * FractalFern.ANCHOR_Y)
     }
   }
 

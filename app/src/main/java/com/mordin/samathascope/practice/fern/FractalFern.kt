@@ -8,8 +8,13 @@ import kotlin.math.ln
 import kotlin.math.sin
 
 /**
- * An endlessly zooming, exactly self-similar fractal fern. Pure model: no Android types, so it is
+ * An endlessly zooming, exactly self-similar fern frond. Pure model: no Android types, so it is
  * tested on the JVM.
+ *
+ * The frond is pinnate, like the Barnsley fern: every branch carries a main stem that continues it
+ * and a pinna on each side, and every pinna is a smaller copy of the whole frond. The main stem bends
+ * a little at every node, so the frond arches and its tip hooks into a fiddlehead; the view zooms
+ * into that tip forever, so new pinnae keep unfurling from it and flowing outward.
  *
  * Self-similarity: every branch's shape (child count, angles, length ratios) comes from a key, and
  * the key of the grandchild reached by the "loop pair" of children (a, then b) is the root's own key.
@@ -142,11 +147,10 @@ internal class FractalFern(seed: Long) {
   ) {
     out.clear()
     val unit = minOf(widthPx, heightPx).toDouble()
-    val anchorX = widthPx * 0.5
-    val anchorY = heightPx * 0.5
+    val anchorX = widthPx * ANCHOR_X
+    val anchorY = heightPx * ANCHOR_Y
     val scale = cameraZoom * unit
-    // Two arms: the fern and a copy turned half a turn about the zoom centre, so the spirals pair up
-    // as they do in the Mandelbrot set and fill the screen. Both share the camera, so the loop holds.
+    // One frond (ARMS = 1), its tip at the anchor. More arms would be copies turned about the tip.
     val queue = ArrayDeque<Branch>()
     for (arm in 0 until ARMS) {
       val rotation = cameraRotation + arm * 2 * PI / ARMS
@@ -186,7 +190,7 @@ internal class FractalFern(seed: Long) {
       val ex = swayed.endX
       val ey = swayed.endY
       // Leave halfway between the parent's direction and this branch's chord: with equal turns,
-      // each curve then ends in exactly the direction the next one starts, so spirals are smooth.
+      // each curve then ends in exactly the direction the next one starts, so stems are smooth.
       val half = wrapAngle(swayed.angle - b.parentAngle) / 2
       val tangent = b.parentAngle + half
       val reachToControl = b.length / 2 / maxOf(cos(half), 0.5)
@@ -211,7 +215,7 @@ internal class FractalFern(seed: Long) {
     }
   }
 
-  /** Screen position of the zoom centre; always the middle of the screen. */
+  /** Screen position of the zoom centre (the frond's tip): at ([ANCHOR_X], [ANCHOR_Y]) of the screen. */
   internal fun fixedPointOnScreen(widthPx: Float, heightPx: Float): Pair<Double, Double> =
     worldToScreen(fixedX, fixedY, widthPx, heightPx)
 
@@ -221,8 +225,8 @@ internal class FractalFern(seed: Long) {
     val dx = x - fixedX
     val dy = y - fixedY
     return Pair(
-      widthPx * 0.5 + scale * (cos(r) * dx - sin(r) * dy),
-      heightPx * 0.5 - scale * (sin(r) * dx + cos(r) * dy),
+      widthPx * ANCHOR_X + scale * (cos(r) * dx - sin(r) * dy),
+      heightPx * ANCHOR_Y - scale * (sin(r) * dx + cos(r) * dy),
     )
   }
 
@@ -244,7 +248,11 @@ internal class FractalFern(seed: Long) {
 
   internal companion object {
     const val MAX_SEGMENTS = 9_000
-    const val ARMS = 2
+    const val ARMS = 1
+    /** Where the tip sits, as a share of the height from the top: the frond rises from below it. */
+    const val ANCHOR_Y = 0.2
+    /** The frond arches to one side of its tip, so the tip sits off centre to balance it. */
+    const val ANCHOR_X = 0.2
     /** Longest child relative to its parent (a main shoot); bounds how far a subtree reaches. */
     const val MAX_CHILD_RATIO = 0.89
     const val SUBTREE_REACH = 1.0 / (1.0 - MAX_CHILD_RATIO) + 0.2
@@ -255,8 +263,11 @@ internal class FractalFern(seed: Long) {
     const val WIDTH_RATIO = 0.075
     /** Branches longer than this on screen (at the default detail limit) never sway. */
     const val SWAY_MAX_PX = 300.0
-    /** Half the screen diagonal in units of the shorter side, for aspect ratios up to about 1:2.8. */
-    const val VIEW_RADIUS = 1.5
+    /**
+     * The farthest screen corner from the anchor, in units of the shorter side: covers aspect ratios
+     * up to about 1:2.3 with the anchor at ([ANCHOR_X], [ANCHOR_Y]).
+     */
+    const val VIEW_RADIUS = 2.0
     const val ZOOM_MARGIN = 1.1
     const val MIN_CLEARANCE = 0.25
     val DEFAULT_ZOOM_PER_SEC = ln(2.0) / 20.0
@@ -267,8 +278,9 @@ internal class FractalFern(seed: Long) {
     @Suppress("UNUSED_PARAMETER")
     fun loopB(keyAfterA: Long): Int = LOOP_A
 
-    /** One main shoot plus one or two side shoots. */
-    fun childCount(key: Long): Int = if (unit(key, 1) < 0.35) 3 else 2
+    /** The main stem plus a pinna on each side. */
+    @Suppress("UNUSED_PARAMETER")
+    fun childCount(key: Long): Int = 3
 
     private fun rootBranch(key: Long) = Branch(0.0, 0.0, PI / 2, 1.0, key, loopState = 0)
 
@@ -282,16 +294,16 @@ internal class FractalFern(seed: Long) {
         1 -> if (index == loopB(parent.key)) Pair(rootKey, 0) else Pair(mix(parent.key, index + 1L), 2)
         else -> Pair(mix(parent.key, index + 1L), 2)
       }
-      // Fern-like growth: the main shoot (index 0) curls gently and stays long, so the chain of main
-      // shoots winds into a spiral; side shoots are shorter and splay outwards. The loop chain always
-      // curls the same way, so its fixed point is a spiral centre with branches all around it.
+      // A frond: the main stem (index 0) bends a little and stays long, so the frond arches and its
+      // tip hooks; a pinna leaves on each side (1 left, 2 right) and bends back towards the tip, as
+      // pinnae do. Each node differs a little, so no two pinnae are quite alike.
       val curl = parent.curl
       val u = unit(mix(parent.key, index + 7L), 3)
       val v = unit(mix(parent.key, index + 7L), 4)
       val (offset, ratio) = when (index) {
-        0 -> Pair(curl * (0.42 + 0.10 * u), 0.85 + 0.04 * v)
-        1 -> Pair(-curl * (0.85 + 0.30 * u), 0.30 + 0.07 * v)
-        else -> Pair(curl * (0.95 + 0.30 * u), 0.17 + 0.05 * v)
+        0 -> Pair(curl * (0.05 + 0.04 * u), 0.84 + 0.04 * v)
+        1 -> Pair(0.95 + 0.30 * u, 0.36 + 0.07 * v)
+        else -> Pair(-(0.95 + 0.30 * u), 0.36 + 0.07 * v)
       }
       return Branch(
         startX = parent.endX,
@@ -300,8 +312,12 @@ internal class FractalFern(seed: Long) {
         length = parent.length * ratio,
         key = childKey,
         loopState = childState,
-        // Side shoots growing outwards curl the other way, like the paired spirals of a fern frond.
-        curl = if (index == 1) -curl else curl,
+        // A pinna bends back towards the tip it grows beside.
+        curl = when (index) {
+          0 -> curl
+          1 -> -1.0
+          else -> 1.0
+        },
         parentAngle = parent.angle,
         loopDepth = if (parent.loopState == 1 && childState == 0) parent.loopDepth + 1 else parent.loopDepth,
       )
