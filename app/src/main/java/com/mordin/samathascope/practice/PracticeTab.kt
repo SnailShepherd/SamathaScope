@@ -285,8 +285,11 @@ private fun PracticeGuide(
     GuideScene(
       title = R.string.practice_scene_kasina_long,
       rows = listOf(
+        R.string.guide_flame_ember to R.string.guide_flame_ember_why,
         R.string.guide_flame_flicker to R.string.guide_flame_flicker_why,
         R.string.guide_flame_bright to R.string.guide_flame_bright_why,
+        R.string.guide_flame_swell to R.string.guide_flame_swell_why,
+        R.string.guide_flame_halo to R.string.guide_flame_halo_why,
         R.string.guide_flame_grey to R.string.guide_flame_grey_why,
         R.string.guide_flame_smoke to R.string.guide_flame_smoke_why,
         R.string.guide_flame_resting to R.string.guide_flame_resting_why,

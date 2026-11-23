@@ -332,18 +332,24 @@
 
   <string name="guide_mist">Misty veil</string>
   <string name="guide_mist_why">Disturbed signal: blinks, eye movement or face tension. Soften the face and rest the eyes.</string>
+  <string name="guide_flame_ember">An ember catching</string>
+  <string name="guide_flame_ember_why">Calibration: the wick glows while your baseline is measured and catches into flame as it completes.</string>
   <string name="guide_flame_flicker">Flicker</string>
   <string name="guide_flame_flicker_why">Restlessness: the flame steadies as you settle.</string>
   <string name="guide_flame_bright">Height and brightness</string>
   <string name="guide_flame_bright_why">Rising calm.</string>
+  <string name="guide_flame_swell">Light swelling</string>
+  <string name="guide_flame_swell_why">A return: each time attention comes back, the flame\'s light swells and settles.</string>
+  <string name="guide_flame_halo">A still halo</string>
+  <string name="guide_flame_halo_why">Sustained calm: a still disc of light gathers around the flame and fades when calm breaks.</string>
   <string name="guide_flame_grey">Fading to grey, dimmer</string>
   <string name="guide_flame_grey_why">Sinking: the mind dulling toward sleep.</string>
   <string name="guide_flame_smoke">Smoke, guttering flame</string>
   <string name="guide_flame_smoke_why">Disturbed signal: blinks, eye movement or face tension. Soften the face.</string>
   <string name="guide_flame_resting">Small, calm flame</string>
-  <string name="guide_flame_resting_why">No usable signal yet, for example while calibrating.</string>
+  <string name="guide_flame_resting_why">No usable signal for a while.</string>
   <string name="guide_flame_unlit">Unlit candle</string>
-  <string name="guide_flame_unlit_why">No session running.</string>
+  <string name="guide_flame_unlit_why">No session running; when one ends, the flame is snuffed.</string>
   <string name="guide_fern_unfurl">A fiddlehead unrolling</string>
   <string name="guide_fern_unfurl_why">Calibration: the frond unrolls from its base while your baseline is measured; the journey into its tip begins once it is open.</string>
   <string name="guide_fern_sway">Pinnae stirring in the wind</string>

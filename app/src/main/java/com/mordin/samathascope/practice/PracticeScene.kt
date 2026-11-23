@@ -39,6 +39,12 @@ interface PracticeScene {
   /** False when the scene shows a held signal its own way (the flame smokes instead). */
   val usesMist: Boolean get() = true
 
+  /**
+   * True while the scene still moves on its own outside a running session (the candle being
+   * snuffed after Stop): the host keeps stepping and drawing it until this is false.
+   */
+  val animating: Boolean get() = false
+
   fun step(dt: Float, input: NeuroInput)
 
   /**
@@ -108,8 +114,11 @@ fun SceneCanvas(
         val frameDt = if (lastFrameNs == 0L) 0f else (nowNs - lastFrameNs) / 1e9f
         lastFrameNs = nowNs
         val sample = interpolator.current(nowMs)
-        if (isRunning) {
+        val settling = !isRunning && scene.animating
+        if (isRunning || settling) {
           repeat(clock.advance(frameDt)) { scene.step(clock.stepSec, sample) }
+        }
+        if (isRunning) {
           val mistTarget = if (scene.usesMist && sample.quality == SignalQuality.HELD) MIST_HELD else 0f
           frame.mist += (mistTarget - frame.mist) * (frameDt / MIST_EASE_SEC).coerceIn(0f, 1f)
         }
@@ -118,7 +127,7 @@ fun SceneCanvas(
         if (!isActive) frame.mist = 0f
         val state = isActive to isRunning
         val stateChanged = state != lastDrawnState
-        if (stateChanged || (isRunning && nowNs - lastDrawNs >= minDrawIntervalNs)) {
+        if (stateChanged || ((isRunning || settling) && nowNs - lastDrawNs >= minDrawIntervalNs)) {
           lastDrawNs = nowNs
           lastDrawnState = state
           frameTick = nowNs
