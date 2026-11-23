@@ -42,6 +42,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
@@ -703,32 +705,30 @@ private fun MetricExplorerSection(
       }
     }
     Spacer(Modifier.height(8.dp))
+    if (ui.metricPlotOffsetSeconds > 0) {
+      TextButton(onClick = onResetToLatest) {
+        Text(stringResource(if (ui.sessionRunning) R.string.plot_back_to_live else R.string.plot_latest))
+      }
+    }
+    Spacer(Modifier.height(8.dp))
+    // A tap shows or hides the line and explains that metric just below, so the meaning is never more
+    // than the one tap people already make. Holding a name explains it without changing the plot.
     MetricChipRow(
       options = MetricGlossary.dashboardMetrics(),
       visibleMetrics = ui.visibleMetrics,
-      onTap = onToggleMetric,
+      explained = ui.selectedMetricInfo,
+      onTap = {
+        onToggleMetric(it)
+        onFocusMetricInfo(it)
+      },
       onLongPress = {
         onFocusMetricInfo(it)
         coroutineScope.launch { bringIntoViewRequester.bringIntoView() }
       },
     )
-    if (ui.metricPlotOffsetSeconds > 0) {
-      Spacer(Modifier.height(8.dp))
-      TextButton(onClick = onResetToLatest) {
-        Text(stringResource(if (ui.sessionRunning) R.string.plot_back_to_live else R.string.plot_latest))
-      }
-    }
-
-    Spacer(Modifier.height(8.dp))
-    // A visible way to read any metric's meaning (holding a chip still works too).
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(stringResource(R.string.metric_about), style = MaterialTheme.typography.labelLarge)
-      MetricPicker(
-        selected = ui.selectedMetricInfo,
-        options = MetricGlossary.dashboardMetrics(),
-        onSelect = onFocusMetricInfo,
-      )
-    }
+    Spacer(Modifier.height(4.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+    Spacer(Modifier.height(4.dp))
     MetricExplainer(
       entry = infoEntry,
       modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester),
@@ -937,9 +937,11 @@ private fun ArtefactCalibrationCallout(
 private fun MetricChipRow(
   options: List<PlotType>,
   visibleMetrics: Set<PlotType>,
+  explained: PlotType,
   onTap: (PlotType) -> Unit,
   onLongPress: (PlotType) -> Unit,
 ) {
+  val explainLabel = stringResource(R.string.metric_explain_action)
   FlowRow(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -961,6 +963,7 @@ private fun MetricChipRow(
           )
           .combinedClickable(
             onClick = { onTap(option) },
+            onLongClickLabel = explainLabel,
             onLongClick = { onLongPress(option) },
           )
           .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -969,7 +972,12 @@ private fun MetricChipRow(
           Canvas(modifier = Modifier.width(10.dp).height(10.dp)) {
             drawCircle(color = metricColorFor(option))
           }
-          Text(stringResource(entry.plainName), style = MaterialTheme.typography.labelMedium)
+          Text(
+            stringResource(entry.plainName),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (option == explained) FontWeight.SemiBold else null,
+            textDecoration = if (option == explained) TextDecoration.Underline else null,
+          )
         }
       }
     }
@@ -1103,26 +1111,3 @@ private fun headsetStatusHelperText(status: EegStreamStatus): Int {
 internal fun plotWindowLabel(seconds: Int): String =
   if (seconds == WHOLE_SESSION_WINDOW) stringResource(R.string.plot_window_whole) else stringResource(R.string.seconds_value, seconds)
 
-/** Picks which metric the explanation below the plot describes. */
-@Composable
-private fun MetricPicker(selected: PlotType, options: List<PlotType>, onSelect: (PlotType) -> Unit) {
-  var open by remember { mutableStateOf(false) }
-  Box {
-    TextButton(onClick = { open = true }, modifier = Modifier.testTag("dashboard_metric_about")) {
-      Text(stringResource(MetricGlossary.entryFor(selected).plainName))
-      Spacer(Modifier.width(6.dp))
-      DropdownArrow(MaterialTheme.colorScheme.primary)
-    }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-      options.forEach { type ->
-        DropdownMenuItem(
-          text = { Text(stringResource(MetricGlossary.entryFor(type).plainName)) },
-          onClick = {
-            open = false
-            onSelect(type)
-          },
-        )
-      }
-    }
-  }
-}

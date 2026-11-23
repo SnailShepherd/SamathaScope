@@ -63,7 +63,8 @@
   <string name="section_raw_eeg">Live signal</string>
 
   <string name="section_live_plot">Metric explorer</string>
-  <string name="metric_explorer_hint">Tap a name to show or hide its line. Drag the plot to look back in time.</string>
+  <string name="metric_explain_action">Explain this metric</string>
+  <string name="metric_explorer_hint">Tap a name to show or hide its line and read what it means below. Drag the plot to look back in time.</string>
   <string name="metric_source_eligible">Eligible as a dashboard audio feedback source.</string>
   <string name="metric_source_plot_only">Plot-only metric for context and diagnostics.</string>
 
@@ -144,7 +145,7 @@
   <string name="learn_bands_title">Brain rhythms</string>
   <string name="learn_bands_body">The app splits the signal into frequency bands with a Fourier transform, which takes a wave apart into the steady sine waves that add up to it, and measures how strong each one is. \n\n• Delta (0.5–4 Hz): deep sleep; at the forehead, eye movements too.\n\n• Theta (4–8 Hz): sleepiness, but also inward attention, memory and meditative absorption.\n\n• Alpha (8–13 Hz): relaxed wakefulness, strongest with the eyes closed.\n\n• Beta (13–30 Hz): active thinking, focus and effort; at the forehead also muscle tension.\n\n• Gamma (above 30 Hz): fast processing; at the forehead mostly muscle noise, so the app leaves it out.\n\nThe app reads bands as ratios (θ/α, θ/β, α/β) and compares them with your own baseline.</string>
   <string name="learn_terms_title">Key terms</string>
-  <string name="learn_terms_body">• Samatha: tranquillity of mind, the steady and bright stillness. Here it means relaxed alertness: at ease and awake at once. The sound and the games reward that blend, and turn less pleasant when the signal is deviating from it.\n\n• Mind wandering: the process when your attention slips off into imaginary plane. It happens to everyone, many times per meditation session, and is perfectly normal and expected behavior. It is associated with the default mode network, a set of brain areas that grows busy whenever we are not focused on a task.\n\n• Sinking: the heavy, foggy way of losing the object of meditation, drifting toward sleep. The early meditation texts count it among the five hindrances, such as sloth and torpor.\n\n• Artefacts: everything in the signal that does not come from the brain: blinks, glances, a clenched jaw or a frown brow. At the forehead, muscle activity (EMG) can easily drown out the much fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your own brain signal, here as sound and pictures.</string>
+  <string name="learn_terms_body">• Samatha: tranquillity of mind, the steady and bright stillness. Here it means relaxed alertness: at ease and awake at once. The sound and the games reward that blend, and turn less pleasant when the signal drifts away from it.\n\n• Mind wandering: the process when your attention slips off into an imagined world. It happens to everyone, many times per meditation session, and is perfectly normal and expected behavior. It is associated with the default mode network, a set of brain areas that grows busy whenever we are not focused on a task.\n\n• Sinking: the heavy, foggy way of losing the object of meditation, drifting toward sleep. The early meditation texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: everything in the signal that does not come from the brain: blinks, glances, a clenched jaw or a furrowed brow. At the forehead, muscle activity (EMG) can easily drown out the much fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your own brain signal, here as sound and pictures.</string>
   <string name="link_eeg">EEG</string>
   <string name="link_delta">Delta</string>
   <string name="link_theta">Theta</string>
@@ -327,7 +328,7 @@
   <string name="practice_artefact_running">Artefact calibration: %1$s (%2$d s)</string>
 
   <string name="practice_guide_common_title">How the games reflect the state</string>
-  <string name="practice_guide_common_body">Each game follows chosen feedback source, measured against the calibration baseline and your current session. Start a session to bring the scene to life.</string>
+  <string name="practice_guide_common_body">Each game follows the chosen feedback source, measured against the calibration baseline and your current session. Start a session to bring the scene to life.</string>
 
   <string name="guide_mist">Misty veil</string>
   <string name="guide_mist_why">Disturbed signal: blinks, eye movement or face tension. Soften the face and rest the eyes.</string>
@@ -423,7 +424,7 @@
   <string name="drop_kind_tuned">Tuned</string>
   <string name="drop_kind_bamboo_helper">Short plips of bamboo sticks.</string>
   <string name="drop_kind_tent_helper">Dry ticks, like a light rain on a tent.</string>
-  <string name="drop_kind_tuned_helper">Wind chimes that are tuned to the drone\'s chord, like a kalimba.</string>
+  <string name="drop_kind_tuned_helper">Soft notes tuned to the drone\'s chord, like wind chimes.</string>
   <string name="signal_dot_high">Signal good. Opens the Dashboard.</string>
   <string name="signal_dot_medium">Signal fair. Opens the Dashboard.</string>
   <string name="signal_dot_low">Signal poor. Opens the Dashboard.</string>
@@ -446,7 +447,7 @@
     <item quantity="one">You came back %1$d time</item>
     <item quantity="other">You came back ≈ %1$d times</item>
   </plurals>
-  <string name="summary_note">Each return is The practice.</string>
+  <string name="summary_note">Each return is the practice.</string>
   <string name="summary_done">Done</string>
   <plurals name="duration_seconds">
     <item quantity="one">%1$d second</item>
@@ -467,7 +468,6 @@
   <string name="reliability_waiting_message">Readings appear once a running session has scored its first window.</string>
   <string name="reference_not_captured">not captured yet</string>
   <string name="reference_default">%1$s, default</string>
-  <string name="metric_about">About</string>
   <string name="undo">Undo</string>
   <string name="sound_settings_reset_done">Sound settings reset</string>
   <string name="practice_scene_reset_done">Scene reset</string>
