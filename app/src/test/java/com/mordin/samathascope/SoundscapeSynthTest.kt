@@ -65,14 +65,14 @@ class SoundscapeSynthTest {
   @Test
   fun drops_areAtLeastAnOctaveBelowTheOldPings() {
     // The old drops were 1.8-6 kHz sine pings.
-    assertThat(WaterDrops.DROP_MIN_HZ).isAtMost(1_800.0 / 2)
-    assertThat(WaterDrops.DROP_MAX_HZ).isAtMost(6_000.0 / 2)
+    assertThat(Drops.DROP_MIN_HZ).isAtMost(1_800.0 / 2)
+    assertThat(Drops.DROP_MAX_HZ).isAtMost(6_000.0 / 2)
   }
 
   @Test
   fun everyDropKind_isComparablyLoud_andDark() {
     val loudness = DropKind.entries.associateWith { kind ->
-      val drops = WaterDrops(rate, Random(31))
+      val drops = Drops(rate, Random(31))
       var energy = 0.0
       var diff = 0.0
       var peakSum = 0.0
@@ -102,7 +102,7 @@ class SoundscapeSynthTest {
 
   @Test
   fun tunedDrops_ringOnTheDronesChord() {
-    for (ratio in WaterDrops.TUNED_RATIOS) {
+    for (ratio in Drops.TUNED_RATIOS) {
       val semitones = 12 * kotlin.math.ln(ratio) / kotlin.math.ln(2.0)
       // Octaves and fifths only: 0 or 7 semitones above some octave.
       assertThat(Math.floorMod(Math.round(semitones).toInt(), 12)).isIn(listOf(0, 7))
@@ -111,7 +111,7 @@ class SoundscapeSynthTest {
 
   @Test
   fun aDrop_isShort_audible_andDark() {
-    val drops = WaterDrops(rate, Random(21))
+    val drops = Drops(rate, Random(21))
     val peaks = ArrayList<Float>()
     var highEnergy = 0.0
     var total = 0.0

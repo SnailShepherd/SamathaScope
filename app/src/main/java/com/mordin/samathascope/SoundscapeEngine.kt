@@ -23,17 +23,19 @@ enum class DroneRoot(val storageValue: String, val noteName: String, val hz: Dou
 
 /** The character of the drops. */
 enum class DropKind(val storageValue: String) {
-  /** A short "plip" of a drop on still water. */
-  WATER("water"),
+  // Storage values keep the first names ("water", "leaves"), so saved choices survive the renames.
 
-  /** Very short, soft, dry ticks with almost no ring: light rain on leaves. */
-  LEAVES("leaves"),
+  /** Short plips, like bamboo sticks. */
+  BAMBOO("water"),
 
-  /** Ringing drops pitched on the drone's chord, so the rain is always in tune with it. */
+  /** Very short, soft, dry ticks with almost no ring: light rain on a tent. */
+  TENT("leaves"),
+
+  /** Ringing notes pitched on the drone's chord, like wind chimes or a kalimba, always in tune. */
   TUNED("tuned");
 
   companion object {
-    fun fromStorage(value: String?): DropKind = entries.firstOrNull { it.storageValue == value } ?: WATER
+    fun fromStorage(value: String?): DropKind = entries.firstOrNull { it.storageValue == value } ?: BAMBOO
   }
 }
 
@@ -66,7 +68,7 @@ data class SoundscapeSettings(
   val noiseColor: NoiseColor = NoiseColor.BROWN,
   val texture: NoiseTexture = NoiseTexture.WAVES,
   val dropsLevel: Float = 0.3f,
-  val dropKind: DropKind = DropKind.WATER,
+  val dropKind: DropKind = DropKind.BAMBOO,
   val droneLevel: Float = 1f,
   val chimeLevel: Float = 1f,
   val droneRoot: DroneRoot = DroneRoot.A2,
@@ -120,7 +122,7 @@ internal class SoundscapeEngine : PcmStreamEngine(sampleRate = SAMPLE_RATE, fram
  *
  * - Noise bed: brown, pink or white noise with the highs cut, shaped as steady hush, wind or waves.
  *   Restless → louder and busier; settled → soft and slow.
- * - Drops: water drops on a still surface ([WaterDrops]). Restless → many; settled → a few.
+ * - Drops: short plucked sounds ([Drops]): bamboo, tent rain or tuned chimes. Restless → many; settled → a few.
  * - Drone: a root, fifth and octave. Restless → detuned, slowly beating; settled → a pure fifth.
  *
  * Pure and single-threaded (the audio thread), so it is tested on the JVM.
@@ -139,7 +141,7 @@ internal class SoundscapeSynth(
   private var level = 0f
 
   private val bed = NoiseBed(sampleRate, random)
-  private val drops = WaterDrops(sampleRate, random)
+  private val drops = Drops(sampleRate, random)
 
   // Drone: phases (in cycles) per partial and channel, the frequencies for this block, and slow
   // shimmer phases (radians; once per block).
@@ -263,14 +265,14 @@ internal class SoundscapeSynth(
  * (a gliding sine is what makes synthesised drops sound like lasers). The sum goes through a gentle
  * low-pass, so nothing reaches the bright range that tires the ear.
  *
- * - [DropKind.WATER]: 500-1600 Hz, a short ring: a drop on still water.
- * - [DropKind.LEAVES]: 300-900 Hz, almost no ring, a dry tap: light rain on leaves.
+ * - [DropKind.BAMBOO]: 500-1600 Hz, a short ring: bamboo plips.
+ * - [DropKind.TENT]: 300-900 Hz, almost no ring, a dry tap: light rain on a tent.
  * - [DropKind.TUNED]: rings for about half a second on a note of the drone's chord (3, 4, 6 or 8
  *   times its root: fifths and octaves), like a soft kalimba, so it is always in tune.
  *
  * Call [trigger] to start a drop and [tick] once per sample; [left] and [right] then hold the output.
  */
-internal class WaterDrops(private val sampleRate: Int, private val random: Random) {
+internal class Drops(private val sampleRate: Int, private val random: Random) {
   // The same noise power per hertz at any sample rate, so the resonators ring equally loud.
   private val noiseScale = ColoredNoise.whiteNoiseScale(sampleRate)
   private val voices = Array(MAX_VOICES) { Voice() }
@@ -283,7 +285,7 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
   var right = 0f
     private set
 
-  fun trigger(kind: DropKind = DropKind.WATER, rootHz: Double = DroneRoot.A2.hz) {
+  fun trigger(kind: DropKind = DropKind.BAMBOO, rootHz: Double = DroneRoot.A2.hz) {
     val voice = voices.firstOrNull { !it.active } ?: return
     voice.body.reset()
     voice.upper.reset()
@@ -291,7 +293,7 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
     val burstSec: Float
     val seconds: Float
     when (kind) {
-      DropKind.WATER -> {
+      DropKind.BAMBOO -> {
         val body = DROP_MIN_HZ + random.nextDouble() * (DROP_MAX_HZ - DROP_MIN_HZ)
         voice.body.set(body, 18.0 + random.nextDouble() * 14.0, sampleRate)
         voice.upper.set(minOf(body * (2.2 + random.nextDouble() * 0.5), UPPER_MAX_HZ), 9.0, sampleRate)
@@ -299,18 +301,18 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
         voice.bodyGain = 1f
         voice.upperGain = 0.3f
         voice.tapGain = 0.12f
-        voice.gain = WATER_GAIN
+        voice.gain = BAMBOO_GAIN
         burstSec = 0.002f + random.nextFloat() * 0.003f
         seconds = 0.18f
       }
-      DropKind.LEAVES -> {
+      DropKind.TENT -> {
         val body = 300.0 + random.nextDouble() * 600.0
         voice.body.set(body, 2.5 + random.nextDouble() * 2.5, sampleRate)
         voice.tap.set(900.0, 0.7, sampleRate)
         voice.bodyGain = 1f
         voice.upperGain = 0f
         voice.tapGain = 0.5f
-        voice.gain = LEAVES_GAIN
+        voice.gain = TENT_GAIN
         burstSec = 0.0008f + random.nextFloat() * 0.0007f
         seconds = 0.06f
       }
@@ -381,7 +383,7 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
 
   internal companion object {
     const val MAX_VOICES = 12
-    /** Water-drop pitches, at least an octave below the old 1.8-6 kHz pings. */
+    /** Bamboo pitches, at least an octave below the old 1.8-6 kHz pings. */
     const val DROP_MIN_HZ = 500.0
     const val DROP_MAX_HZ = 1_600.0
     const val UPPER_MAX_HZ = 2_600.0
@@ -389,8 +391,8 @@ internal class WaterDrops(private val sampleRate: Int, private val random: Rando
     /** Tuned drops: fifths and octaves of the drone root, consonant with the drone. */
     val TUNED_RATIOS = doubleArrayOf(3.0, 4.0, 6.0, 8.0)
     // Per-kind loudness so switching kind keeps the drops about equally loud (see SoundscapeSynthTest).
-    const val WATER_GAIN = 1.1f
-    const val LEAVES_GAIN = 0.55f
+    const val BAMBOO_GAIN = 1.1f
+    const val TENT_GAIN = 0.55f
     const val TUNED_GAIN = 5.2f
   }
 }

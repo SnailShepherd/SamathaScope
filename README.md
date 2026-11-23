@@ -7,17 +7,17 @@ Current version: `0.90` (`versionCode 11`)
 ## Features
 
 ### Dashboard
-The Dashboard is the screen you sit from: one large action first, the instrumentation one tap away.
+The Dashboard is the screen you practise from: one large action first, the instrumentation one tap away.
 
-- **Sit card** (top, in the Practice tower's ink-wash teal)
-  - Says whether you're ready to sit, and if not, why (connect the headset, waiting for the signal, and so on).
+- **Practice card** (top, in the Practice tower's ink-wash teal)
+  - Says whether you're ready to practise, and if not, why (connect the headset, waiting for the signal, and so on).
   - Eyes closed or open for the session (the ⓘ explains how calibration and switching work), and **Switch automatically**.
   - One large **Start session** button. It unlocks once a live stream has been confirmed: about 2 s of samples measured at 512 per second (±10%).
-  - While calibrating: the countdown, the instruction and **Skip calibration**. While sitting: the elapsed time as a clock, the calculated state and the average Meditation Proxy (dashes until the first scored window), with **Pause** and **Stop**.
-  - **After a sit** of 30 seconds or more, a short closing card: how long you sat, how long you were settled, and how many times you came back (a settled window after mind wandering or sinking). Lines with nothing to say are left out, and there is no score. **Done** closes it.
+  - While calibrating: the countdown, the instruction and **Skip calibration**. While practising: the elapsed time as a clock, the calculated state and the average Meditation Proxy (dashes until the first scored window), with **Pause** and **Stop**.
+  - **After a session** of 30 seconds or more, a short closing card: how long you practised, how long you were settled, and about how many times you came back ("≈": a settled window after mind wandering or sinking). Lines with nothing to say are left out, and there is no score. **Done** closes it.
   - A running session keeps going with the screen off; an ongoing notification shows while it runs.
 - **Headset**
-  - Folds to one line ("Headset connected, signal live") once the signal flows; **Manage** opens it.
+  - Folds to one line ("Headset connected, live stream") once the signal flows; **Manage** opens it.
   - Open, it lists your paired devices, remembers the last one across restarts, shows the link and stream state (waiting, confirming, live, stalled, or an unexpected sample rate) and explains connection problems: Bluetooth off, connection failed, or connection lost.
 - **Metric explorer**
   - Overlays any number of metric traces, each with a stable colour. Tap a name to show or hide its line; the window buttons under the plot pick 60, 180, 300 or 600 seconds, or the whole session.
@@ -64,7 +64,7 @@ Tap a chip to show or hide its line; hold it to read its explanation. The button
 The feedback is one fully synthesised, never-repeating soundscape for eyes open or closed. Any part can be switched off, so plain noise is the sea/wind bed alone:
 
 - **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*. Every colour and movement is matched to the same perceived loudness, so switching needs no volume change; the movement is in the colour of the sound. It fades as you settle, by an amount and at a point you choose; Steady also turns from an open, airy hush to a warm, dark one.
-- **Drops:** many and clearer when restless, a few soft ones when settled, in three sounds: *Water* (a plip on still water), *Leaves* (soft, dry ticks, like light rain on leaves) or *Tuned* (drops that ring on notes of the drone's chord, like a kalimba).
+- **Drops:** many and clearer when restless, a few soft ones when settled, in three sounds: *Bamboo* (short plips, like bamboo sticks), *Tent* (dry ticks, like light rain on a tent) or *Tuned* (wind chimes tuned to the drone's chord, like a kalimba).
 - **Drone:** a low chord that beats when restless and resolves to a pure fifth; as you settle its upper harmonics (twelfth, double octave and the fifth above) slowly open. Its key is selectable.
 
 Settings keep three kinds apart, after the **Audio** switch and **Preview**: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drop sound, drone key) and **How the sound follows you** (how far and when the sea fades, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider. Each box's explanation sits behind the ⓘ at the right of its heading. **Reset all sound settings**, under the last sound box, puts all of them back (with Undo).

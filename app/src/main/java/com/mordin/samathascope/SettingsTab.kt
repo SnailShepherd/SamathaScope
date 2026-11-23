@@ -408,16 +408,16 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
     R.string.soundscape_drops_title,
     info = stringResource(R.string.soundscape_drops_helper) + "\n\n" + stringResource(
       R.string.drop_kinds_info,
-      stringResource(R.string.drop_kind_water_helper),
-      stringResource(R.string.drop_kind_leaves_helper),
+      stringResource(R.string.drop_kind_bamboo_helper),
+      stringResource(R.string.drop_kind_tent_helper),
       stringResource(R.string.drop_kind_tuned_helper),
     ),
   )
   SettingLabel(stringResource(R.string.drop_kind_title))
   Choices(
     listOf(
-      DropKind.WATER to stringResource(R.string.drop_kind_water),
-      DropKind.LEAVES to stringResource(R.string.drop_kind_leaves),
+      DropKind.BAMBOO to stringResource(R.string.drop_kind_bamboo),
+      DropKind.TENT to stringResource(R.string.drop_kind_tent),
       DropKind.TUNED to stringResource(R.string.drop_kind_tuned),
     ),
     settings.dropKind,
