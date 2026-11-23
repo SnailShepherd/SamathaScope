@@ -9,7 +9,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.ButtonDefaults
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -78,11 +77,11 @@ internal fun FittedLabel(text: String, modifier: Modifier = Modifier, style: Tex
 internal fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
   val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
   if (selected) {
-    Button(onClick = onClick, contentPadding = padding, modifier = modifier.height(40.dp)) {
+    Button(onClick = onClick, contentPadding = padding, modifier = modifier.height(44.dp)) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   } else {
-    OutlinedButton(onClick = onClick, contentPadding = padding, modifier = modifier.height(40.dp)) {
+    OutlinedButton(onClick = onClick, contentPadding = padding, modifier = modifier.height(44.dp)) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   }
@@ -90,15 +89,16 @@ internal fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit,
 
 @Composable
 internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
+  // No hard border: a softly raised surface card on the washed background, with roomy corners.
   Card(
     modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(4.dp),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    shape = RoundedCornerShape(16.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
   ) {
     Column(
-      modifier = Modifier.padding(12.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
+      modifier = Modifier.padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
       content = content,
     )
   }
@@ -120,7 +120,7 @@ internal fun CompactActionButton(
       enabled = enabled,
       contentPadding = padding,
       colors = legibleButtonColors(),
-      modifier = modifier.height(40.dp),
+      modifier = modifier.height(44.dp),
     ) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
@@ -130,7 +130,7 @@ internal fun CompactActionButton(
       enabled = enabled,
       contentPadding = padding,
       colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = disabledContent()),
-      modifier = modifier.height(40.dp),
+      modifier = modifier.height(44.dp),
     ) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
@@ -299,7 +299,8 @@ internal fun disabledContent(): Color = MaterialTheme.colorScheme.onSurface.copy
 
 @Composable
 internal fun legibleButtonColors() = ButtonDefaults.buttonColors(
-  disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+  // Opaque, so a disabled button on the sit card's ink wash never shows the ridges through it.
+  disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
   disabledContentColor = disabledContent(),
 )
 

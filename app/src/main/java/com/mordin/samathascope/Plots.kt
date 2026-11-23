@@ -59,8 +59,8 @@ internal fun WaveformPlot(
     modifier = Modifier
       .fillMaxWidth()
       .height(heightDp)
-      .background(colorScheme.surface)
-      .border(1.dp, colorScheme.outline, RoundedCornerShape(4.dp))
+      .background(colorScheme.surfaceVariant)
+      .border(1.dp, colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
       .pointerInput(pannable, windowSeconds) {
         if (!pannable) return@pointerInput
         // The trace follows the finger: the plot's width is one window of data.
@@ -110,8 +110,8 @@ internal fun MultiMetricPlot(
     modifier = Modifier
       .fillMaxWidth()
       .height(220.dp)
-      .background(colorScheme.surface)
-      .border(1.dp, colorScheme.outline, RoundedCornerShape(4.dp))
+      .background(colorScheme.surfaceVariant)
+      .border(1.dp, colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
       .pointerInput(pannable, windowSeconds) {
         if (!pannable) return@pointerInput
         // The trace follows the finger: the plot's width is one window of data.

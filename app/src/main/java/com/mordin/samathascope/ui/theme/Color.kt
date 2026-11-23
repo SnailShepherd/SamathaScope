@@ -23,3 +23,10 @@ val OnTeal = Color(0xFFFFFFFF)
 val SurfaceLight = Color(0xFFFFFFFF)
 val BackgroundLight = Teal50
 val OutlineLight = Color(0xFF6A8F8F)
+
+// The page background is a slow vertical wash, lighter at the top, so the flat palette gets a
+// little depth without any imagery. Dark theme: a near-black teal that sinks toward the bottom.
+val BackgroundLightTop = Color(0xFFC9E6E4)
+val BackgroundLightBottom = Color(0xFFA6D2D0)
+val BackgroundDarkTop = Color(0xFF081919)
+val BackgroundDarkBottom = Color(0xFF040D0D)

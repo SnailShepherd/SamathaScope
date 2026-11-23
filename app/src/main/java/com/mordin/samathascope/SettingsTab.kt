@@ -57,8 +57,8 @@ internal fun SettingsTab(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp)
+      .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp)
   ) {
     // What every sound and game follows comes first.
     Panel {

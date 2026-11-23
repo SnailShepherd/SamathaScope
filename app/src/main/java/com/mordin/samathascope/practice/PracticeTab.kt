@@ -88,10 +88,10 @@ internal fun PracticeTab(
   Column(
     modifier = Modifier
       .fillMaxSize()
-      .padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+      .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       PracticeSceneKind.entries.forEach { option ->
         ChoiceButton(
           label = stringResource(sceneLabel(option)),
@@ -117,7 +117,7 @@ internal fun PracticeTab(
         modifier = Modifier
           .weight(1f)
           .fillMaxWidth()
-          .clip(RoundedCornerShape(6.dp))
+          .clip(RoundedCornerShape(16.dp))
           .background(Color.Black),
       ) {
         SceneCanvas(
@@ -133,12 +133,12 @@ internal fun PracticeTab(
         Text(
           text = practiceStatus(ui),
           style = MaterialTheme.typography.bodySmall,
-          color = Color.White.copy(alpha = 0.9f),
+          color = Color.White.copy(alpha = 0.92f),
           modifier = Modifier
             .align(Alignment.TopStart)
-            .padding(10.dp)
-            .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(12.dp)
+            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         )
       }
     } else {
@@ -272,7 +272,7 @@ private fun PracticeGuide(
     modifier = modifier
       .fillMaxWidth()
       .verticalScroll(rememberScrollState()),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     Panel {
       GuideTitle(R.string.practice_guide_common_title)

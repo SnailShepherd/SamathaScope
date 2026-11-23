@@ -47,8 +47,8 @@ internal fun LearnTab() {
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+      .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       ChoiceButton(
@@ -213,17 +213,18 @@ private fun CardTitle(text: Int) {
   Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 
-/** A Learn card: the app's panel, or tinted with a full border for the one card to read first. */
+/** A Learn card: the app's raised surface panel, or tinted with a border for the one card to read first. */
 @Composable
 private fun LearnBox(highlighted: Boolean = false, content: @Composable () -> Unit) {
   val colors = MaterialTheme.colorScheme
   Card(
     modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surfaceVariant),
-    shape = RoundedCornerShape(4.dp),
-    border = BorderStroke(if (highlighted) 2.dp else 1.dp, if (highlighted) colors.primary else colors.outline),
+    colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surface),
+    shape = RoundedCornerShape(16.dp),
+    border = if (highlighted) BorderStroke(1.5.dp, colors.primary) else null,
+    elevation = CardDefaults.cardElevation(defaultElevation = if (highlighted) 0.dp else 1.dp),
   ) {
-    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       content()
     }
   }

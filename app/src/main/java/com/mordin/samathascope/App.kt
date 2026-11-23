@@ -1,9 +1,13 @@
 package com.mordin.samathascope
 
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import android.Manifest
 import android.content.ClipData
 import android.content.Intent
@@ -36,6 +40,10 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.mordin.samathascope.practice.PracticeTab
+import com.mordin.samathascope.ui.theme.BackgroundDarkBottom
+import com.mordin.samathascope.ui.theme.BackgroundDarkTop
+import com.mordin.samathascope.ui.theme.BackgroundLightBottom
+import com.mordin.samathascope.ui.theme.BackgroundLightTop
 
 // App root: tabs, permissions and app-level actions (sharing).
 
@@ -105,17 +113,29 @@ private fun MainScreen(vm: MainViewModel) {
   val snackbarHost = remember { SnackbarHostState() }
   CompositionLocalProvider(LocalSnackbarHost provides snackbarHost) {
     Scaffold(snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
+      // A slow vertical wash behind everything, so the flat palette gets a little depth.
+      val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+      val wash = if (dark) {
+        listOf(BackgroundDarkTop, BackgroundDarkBottom)
+      } else {
+        listOf(BackgroundLightTop, BackgroundLightBottom)
+      }
       Column(
         modifier = Modifier
           .padding(padding)
           .fillMaxSize()
+          .background(Brush.verticalGradient(wash))
       ) {
+        // The tab row sits straight on the wash, separated by a hairline rather than a filled strip.
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.background(TabRowDefaults.primaryContainerColor),
         ) {
           SignalDot(ui = ui, onClick = { vm.selectTab(AppTab.DASHBOARD) })
-          PrimaryTabRow(selectedTabIndex = ui.selectedTab.ordinal, modifier = Modifier.weight(1f)) {
+          PrimaryTabRow(
+            selectedTabIndex = ui.selectedTab.ordinal,
+            containerColor = Color.Transparent,
+            modifier = Modifier.weight(1f),
+          ) {
             AppTab.entries.forEach { tab ->
               // Content-slot tabs with slim side padding, so all four labels fit at one size (the
               // text slot's 16 dp padding squeezed "Dashboard" smaller than the rest). The label
@@ -124,11 +144,12 @@ private fun MainScreen(vm: MainViewModel) {
                 selected = ui.selectedTab == tab,
                 onClick = { vm.selectTab(tab) },
               ) {
-                FittedLabel(tabLabel(tab), modifier = Modifier.padding(horizontal = 2.dp, vertical = 14.dp))
+                FittedLabel(tabLabel(tab), modifier = Modifier.padding(horizontal = 2.dp, vertical = 16.dp))
               }
             }
           }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
 
         when (ui.selectedTab) {
           AppTab.DASHBOARD -> DashboardTab(

@@ -99,13 +99,13 @@ internal fun DashboardTab(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(12.dp)
+      .padding(16.dp)
   ) {
     val wide = maxWidth > 820.dp
 
     if (wide) {
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
           SitCard(
             ui = ui,
             onStartSession = onStartSession,
@@ -136,14 +136,14 @@ internal fun DashboardTab(
             onResetToLatest = onResetMetricPlot,
           )
         }
-        Column(modifier = Modifier.weight(0.95f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.weight(0.95f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
           SignalDetails(ui = ui, rawPreview = rawPreview, onPanRaw = onPanRawPlot, onResetRaw = onResetRawPlot)
         }
       }
     } else {
       // The sit first: it is what this screen is for. The headset folds to one line once it works,
       // and the technical readings wait behind "Signal details".
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SitCard(
           ui = ui,
           onStartSession = onStartSession,
@@ -806,9 +806,9 @@ private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
       ),
-      shape = RoundedCornerShape(10.dp),
+      shape = RoundedCornerShape(14.dp),
     ) {
-      Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+      Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.reliability_waiting_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(2.dp))
         Text(stringResource(R.string.reliability_waiting_message), style = MaterialTheme.typography.bodySmall)
@@ -852,9 +852,9 @@ private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
       containerColor = containerColor,
       contentColor = contentColor,
     ),
-    shape = RoundedCornerShape(10.dp),
+    shape = RoundedCornerShape(14.dp),
   ) {
-    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
       Text(
         text = stringResource(R.string.reliability_label, title, confidencePercent),
         style = MaterialTheme.typography.bodyMedium,
@@ -954,7 +954,7 @@ private fun MetricChipRow(
             shape = RoundedCornerShape(20.dp),
           )
           .background(
-            color = if (isVisible) metricColorFor(option).copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+            color = if (isVisible) metricColorFor(option).copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(20.dp),
           )
           .combinedClickable(
@@ -991,12 +991,17 @@ internal fun FeedbackSourceDropdown(
   Box(modifier = Modifier.fillMaxWidth()) {
     OutlinedButton(
       onClick = { expanded = true },
+      shape = RoundedCornerShape(12.dp),
       modifier = Modifier
         .fillMaxWidth()
-        .height(48.dp),
-      border = BorderStroke(2.dp, metricColorFor(selected)),
+        .height(52.dp),
+      border = BorderStroke(1.5.dp, if (expanded) metricColorFor(selected) else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
     ) {
-      // A trailing arrow, so it reads as a list to choose from rather than an action.
+      // A leading dot in the metric's own colour and a trailing arrow: a list to choose from, not an action.
+      Canvas(modifier = Modifier.width(10.dp).height(10.dp)) {
+        drawCircle(metricColorFor(selected))
+      }
+      Spacer(Modifier.width(8.dp))
       Text(stringResource(MetricGlossary.entryFor(selected).plainName), modifier = Modifier.weight(1f))
       DropdownArrow(MaterialTheme.colorScheme.primary)
     }
@@ -1041,11 +1046,14 @@ private fun DevicePicker(
     OutlinedButton(
       onClick = { if (enabled) expanded = true },
       enabled = enabled,
+      shape = RoundedCornerShape(12.dp),
+      border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (expanded) 1f else 0.7f)),
       modifier = Modifier
         .fillMaxWidth()
-        .height(40.dp)
+        .height(48.dp)
     ) {
-      Text(selectedName, maxLines = 1)
+      Text(selectedName, maxLines = 1, modifier = Modifier.weight(1f))
+      DropdownArrow(MaterialTheme.colorScheme.primary)
     }
 
     DropdownMenu(
