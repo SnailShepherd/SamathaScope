@@ -64,7 +64,7 @@
 
   <string name="section_live_plot">Metric explorer</string>
   <string name="metric_explain_action">Explain this metric</string>
-  <string name="metric_explorer_hint">Tap a name to show or hide its line and read what it means below. Drag the plot to look back in time.</string>
+  <string name="metric_explorer_hint">Tap a name to show or hide its line. Hold a name to read what it means below. Drag the plot to look back in time.</string>
   <string name="metric_source_eligible">Eligible as a dashboard audio feedback source.</string>
   <string name="metric_source_plot_only">Plot-only metric for context and diagnostics.</string>
 
@@ -445,7 +445,7 @@
   <string name="summary_settled">Settled for about %1$s</string>
   <plurals name="summary_returns">
     <item quantity="one">You came back %1$d time</item>
-    <item quantity="other">You came back ≈ %1$d times</item>
+    <item quantity="other">You came back about %1$d times</item>
   </plurals>
   <string name="summary_note">Each return is the practice.</string>
   <string name="summary_done">Done</string>

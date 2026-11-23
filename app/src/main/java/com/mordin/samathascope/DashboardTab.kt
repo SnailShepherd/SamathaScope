@@ -711,16 +711,12 @@ private fun MetricExplorerSection(
       }
     }
     Spacer(Modifier.height(8.dp))
-    // A tap shows or hides the line and explains that metric just below, so the meaning is never more
-    // than the one tap people already make. Holding a name explains it without changing the plot.
+    // A tap only shows or hides the line; holding a name explains it just below (the hint says so).
     MetricChipRow(
       options = MetricGlossary.dashboardMetrics(),
       visibleMetrics = ui.visibleMetrics,
       explained = ui.selectedMetricInfo,
-      onTap = {
-        onToggleMetric(it)
-        onFocusMetricInfo(it)
-      },
+      onTap = onToggleMetric,
       onLongPress = {
         onFocusMetricInfo(it)
         coroutineScope.launch { bringIntoViewRequester.bringIntoView() }

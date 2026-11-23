@@ -14,13 +14,13 @@ The Dashboard is the screen you practise from: one large action first, the instr
   - Eyes closed or open for the session (the ⓘ explains how calibration and switching work), and **Switch automatically**.
   - One large **Start session** button. It unlocks once a live stream has been confirmed: about 2 s of samples measured at 512 per second (±10%).
   - While calibrating: the countdown, the instruction and **Skip calibration**. While practising: the elapsed time as a clock, the calculated state and the average Meditation Proxy (dashes until the first scored window), with **Pause** and **Stop**.
-  - **After a session** of 30 seconds or more, a short closing card: how long you practised, how long you were settled, and about how many times you came back ("≈": a settled window after mind wandering or sinking). Lines with nothing to say are left out, and there is no score. **Done** closes it.
+  - **After a session** of 30 seconds or more, a short closing card: how long you practised, how long you were settled, and about how many times you came back (a settled window after mind wandering or sinking). Lines with nothing to say are left out, and there is no score. **Done** closes it.
   - A running session keeps going with the screen off; an ongoing notification shows while it runs.
 - **Headset**
   - Folds to one line ("Headset connected, live stream") once the signal flows; **Manage** opens it.
   - Open, it lists your paired devices, remembers the last one across restarts, shows the link and stream state (waiting, confirming, live, stalled, or an unexpected sample rate) and explains connection problems: Bluetooth off, connection failed, or connection lost.
 - **Metric explorer**
-  - Overlays any number of metric traces, each with a stable colour. Tap a name to show or hide its line and to read what it means just below the names; the window buttons under the plot pick 60, 180, 300 or 600 seconds, or the whole session.
+  - Overlays any number of metric traces, each with a stable colour. Tap a name to show or hide its line; hold a name to read what it means just below the names; the window buttons under the plot pick 60, 180, 300 or 600 seconds, or the whole session.
   - Drag the plot sideways to look back, also during a session.
 - **Signal details** (folded by default)
   - The live raw signal (draggable while paused or stopped) and the diagnostics: signal reliability, Settledness, Control, Alertness, Sinking and Quality confidence, the sinking evidence terms, the artefact breakdown, the personal blink and muscle references, battery, poor signal, samples per second and stall time, and the headset's own eSense values.
@@ -57,7 +57,7 @@ Flame and Fern sit on a teal background: deep in the dark theme, muted in the li
 A coloured dot at the left of the tab row shows the signal from every tab: green good, amber fair, red poor, grey no live signal. During a scored session it follows the reliability shown on the Dashboard; before that, the headset's own signal value. Tapping it opens the Dashboard. The feedback source (the metric that drives the sound and the scenes) is chosen in Settings → Session.
 
 ### Metric explorer
-Tap a name to show or hide its line; what that metric means appears right below the names (holding a name shows its meaning without changing the plot). The buttons under the plot pick its window: 60, 180, 300 or 600 seconds, or **Whole** (the session so far). Drag the plot sideways to look back, also during a session: the view then stays on that stretch until you tap **Back to live**.
+Tap a name to show or hide its line; hold a name to read what it means, right below the names. The buttons under the plot pick its window: 60, 180, 300 or 600 seconds, or **Whole** (the session so far). Drag the plot sideways to look back, also during a session: the view then stays on that stretch until you tap **Back to live**.
 
 ### Audio feedback
 The feedback is one fully synthesised, never-repeating soundscape for eyes open or closed. Any part can be switched off, so plain noise is the sea/wind bed alone:
