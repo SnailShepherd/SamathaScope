@@ -356,6 +356,8 @@
   <string name="guide_fern_return_why">A return: each time attention comes back, a soft light rises at the tip, a drop of gold ink blooms into the paper and dries, and a new pinna there flowers in gold: one golden flower for each return.</string>
   <string name="guide_fern_grey">Fading to grey, low mist</string>
   <string name="guide_fern_grey_why">Sinking: the mind dulling toward sleep.</string>
+  <string name="guide_tower_start">Mist lifting at the start</string>
+  <string name="guide_tower_start_why">Calibration: the scene waits in mist that lifts as your baseline is measured.</string>
   <string name="guide_tower_sway">Stone swinging on the rope</string>
   <string name="guide_tower_sway_why">Restlessness: calm hooks each stone more gently.</string>
   <string name="guide_tower_stones">Flatter, even stones</string>

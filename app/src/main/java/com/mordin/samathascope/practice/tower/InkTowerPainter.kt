@@ -27,6 +27,7 @@ import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -224,8 +225,10 @@ internal class VineField(seed: Long) {
 /**
  * Paints the tower scene as an ink-wash landscape, cheaply: everything textured is baked once into
  * bitmaps and only placed each frame.
- * - The backdrop (ridges, fog bands, the crag under the plinth) is baked per screen size and theme
- *   at a third of the screen's resolution (a soft wash loses nothing) and shifted for parallax.
+ * - The backdrop (ridges, fog bands) is baked per screen size and theme at a third of the screen's
+ *   resolution (a soft wash loses nothing) and shifted for parallax.
+ * - The base (a low slab, pebbles heaped about it, moss and small ferns; see [TowerBase]) is baked
+ *   once per size and theme at full resolution, its slab and pebbles brushed as the stones are.
  * - Each stone is baked once into a sprite (brushed shading, ink edge) and drawn rotated.
  * - Frozen stones never move, so they are baked together with their moss, seams, contact shadows
  *   and the climbing vines into one layer, refreshed about once a second while things still grow.
@@ -242,7 +245,8 @@ internal class InkTowerPainter(private val seed: Long) {
   private class Band(val bitmap: Bitmap, val topFrac: Float, val heightFrac: Float, val depth: Float, val phase: Double)
   private val ridges = ArrayList<Band>()
   private val fogs = ArrayList<Band>()
-  private var crag: Bitmap? = null
+  private var base: Bitmap? = null
+  private val baseShape = TowerBase(seed)
   private var groundFog: Bitmap? = null
   private var calmSky: Shader? = null
   private var restlessSky: Shader? = null
@@ -264,6 +268,8 @@ internal class InkTowerPainter(private val seed: Long) {
   private val path = Path()
 
   private var themeSet = false
+  /** Half the base bitmap's width, metres. */
+  private var baseHalf = 1.0
 
   fun setTheme(dark: Boolean) {
     if (themeSet && dark == this.dark) return
@@ -303,8 +309,8 @@ internal class InkTowerPainter(private val seed: Long) {
       val fh = 0.15f
       fogs += Band(fogBand(bw * 2, max(8, (h * fh * BACKDROP_RES).toInt()), p.fog, seed * 41 + i), l[0] + l[1] * 1.15f - fh * 0.2f, fh, l[3], i * 1.7)
     }
-    crag = paintCrag(p)
-    groundFog = fogBand(bw * 2, max(8, (h * 0.22f * BACKDROP_RES).toInt()), p.fog, seed * 43)
+    base = paintBase(p, w)
+    groundFog = fogBand(bw * 2, max(8, (h * 0.16f * BACKDROP_RES).toInt()), p.fog, seed * 43)
     calmSky = LinearGradient(0f, 0f, 0f, h * 0.62f, p.skyTop, p.skyBottom, Shader.TileMode.CLAMP)
     restlessSky = LinearGradient(0f, 0f, 0f, h * 0.62f, p.skyRestless, p.skyBottom, Shader.TileMode.CLAMP)
     veilShader = LinearGradient(0f, h * 0.1f, 0f, h.toFloat(), withAlpha(p.veil, p.veilTop), withAlpha(p.veil, p.veilBottom), Shader.TileMode.CLAMP)
@@ -363,51 +369,119 @@ internal class InkTowerPainter(private val seed: Long) {
     return bmp
   }
 
-  /** The crag under the plinth: a flat 0.6 m top, flaring sides, dark at the top, fading into fog below. */
-  private fun paintCrag(p: InkPalette): Bitmap {
-    val pxPerM = height / TowerGame.VIEW_HEIGHT.toFloat() * BACKDROP_RES
-    val bw = (CRAG_WIDTH * pxPerM).toInt().coerceAtLeast(8)
-    val bh = (CRAG_DEPTH * pxPerM).toInt().coerceAtLeast(8)
+  /**
+   * The base, baked at full resolution: the ground (a wash fading downward), the pebbles heaped about
+   * the slab with their contact shadows, the slab itself, small pebbles along its foot, moss between
+   * them and a few small ferns uncurling.
+   */
+  private fun paintBase(p: InkPalette, screenW: Int): Bitmap {
+    val pxPerM = height / TowerGame.VIEW_HEIGHT.toFloat()
+    baseHalf = min(TowerBase.SCATTER_REACH + TowerBase.SLAB_HALF_WIDTH, screenW / 2.0 / pxPerM + 0.1)
+    val bw = ((2 * baseHalf) * pxPerM).toInt().coerceAtLeast(8)
+    val bh = ((BASE_TOP - BASE_BOTTOM) * pxPerM).toInt().coerceAtLeast(8)
     val bmp = createBitmap(bw, bh)
     val c = Canvas(bmp)
-    val rnd = Random(seed * 53)
-    val cx = bw / 2f
-    val half = (TowerGame.PLINTH_WIDTH / 2 * pxPerM).toFloat()
+    fun lx(x: Double) = ((x + baseHalf) * pxPerM).toFloat()
+    fun ly(y: Double) = ((BASE_TOP - y) * pxPerM).toFloat()
+    val unit = max(1f, pxPerM / 300f)
+    val rnd = Random(seed * 67)
+
+    // The ground: a wash from a little below the surface, darkest at the top, fading into the fog.
     path.reset()
-    path.moveTo(cx - half, 0f)
-    path.lineTo(cx + half, 0f)
-    var y = 0f
-    var right = cx + half
-    var left = cx - half
-    val lefts = ArrayList<Float>()
-    val ys = ArrayList<Float>()
-    val step = 0.05f * pxPerM
-    while (y < bh) {
-      y += step
-      right += step * (0.1f + 0.7f * rnd.nextFloat())
-      left -= step * (0.05f + 0.6f * rnd.nextFloat())
-      path.lineTo(right + step * 0.3f * (rnd.nextFloat() - 0.5f), y)
-      lefts += left + step * 0.3f * (rnd.nextFloat() - 0.5f)
-      ys += y
+    path.moveTo(0f, ly(0.0))
+    var x = -baseHalf
+    while (x <= baseHalf) {
+      path.lineTo(lx(x), ly(0.004 * sin(x * 23.0) + 0.003 * sin(x * 61.0 + 1.0)))
+      x += 0.02
     }
-    for (i in lefts.indices.reversed()) path.lineTo(lefts[i], ys[i])
+    path.lineTo(bw.toFloat(), bh.toFloat())
+    path.lineTo(0f, bh.toFloat())
     path.close()
     paint.reset()
     paint.isAntiAlias = true
-    paint.shader = LinearGradient(0f, 0f, 0f, bh.toFloat(), p.cragTop, p.cragBottom, Shader.TileMode.CLAMP)
+    paint.shader = LinearGradient(0f, ly(0.0), 0f, ly(BASE_BOTTOM), withAlpha(mix(p.cragTop, p.cragBottom, 0.35f), 230), withAlpha(p.cragBottom, 0), Shader.TileMode.CLAMP)
     c.drawPath(path, paint)
-    // Fade into the fog below, and texture.
-    paint.reset()
-    paint.shader = LinearGradient(0f, bh * 0.1f, 0f, bh.toFloat(), argb(255, 0, 0, 0), argb(0, 0, 0, 0), Shader.TileMode.CLAMP)
-    paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-    c.drawRect(0f, 0f, bw.toFloat(), bh.toFloat(), paint)
-    multiplyAlpha(c, noise(bw, bh, 10, 4, seed * 59, 120, 255))
-    // The lip where the stones stand.
+    multiplyAlpha(c, noise(bw, bh, 14, 5, seed * 59, 140, 255))
+
+    fun pebble(pb: TowerBase.Pebble, k: Int) {
+      // A soft contact shadow, then the pebble brushed as a stone, lit from above.
+      paint.reset()
+      paint.isAntiAlias = true
+      paint.color = withAlpha(p.shadow, 70)
+      paint.maskFilter = BlurMaskFilter(max(1f, (pb.ry * 0.4 * pxPerM).toFloat()), BlurMaskFilter.Blur.NORMAL)
+      rect.set(lx(pb.x - pb.rx * 1.05), ly(pb.y - pb.ry * 0.55), lx(pb.x + pb.rx * 1.05), ly(pb.y - pb.ry * 1.15))
+      c.drawOval(rect, paint)
+      val sprite = bakeStone(PEBBLE_ID - k, StoneShape(pb.outline, pb.tone), pxPerM, pb.tone)
+      c.drawBitmap(sprite.bitmap, lx(0.0) - sprite.originX, ly(0.0) - sprite.originY, bitmapPaint)
+      sprite.bitmap.recycle()
+    }
+    baseShape.back.forEachIndexed { k, pb -> pebble(pb, k) }
+
+    // The slab: a broad flat rock, brushed like the stones.
+    val slab = bakeStone(SLAB_ID, StoneShape(baseShape.slab, 0.4f), pxPerM, 0.35f)
+    c.drawBitmap(slab.bitmap, lx(0.0) - slab.originX, ly(0.0) - slab.originY, bitmapPaint)
+    slab.bitmap.recycle()
+    baseShape.front.forEachIndexed { k, pb -> pebble(pb, k + 500) }
+
+    // Moss: cushions of small overlapping dabs in the moss greens.
     paint.reset()
     paint.isAntiAlias = true
-    paint.color = withAlpha(p.ink, 210)
-    paint.strokeWidth = max(1f, 0.01f * pxPerM)
-    c.drawLine(cx - half, 0.5f, cx + half, 0.5f, paint)
+    for (t in baseShape.tufts) {
+      val r = (t.r * pxPerM).toFloat()
+      repeat(7) { k ->
+        paint.color = withAlpha(p.moss[k % p.moss.size], 150 + rnd.nextInt(80))
+        val a = rnd.nextFloat() * 6.283f
+        val d = r * 0.7f * rnd.nextFloat()
+        c.drawCircle(lx(t.x) + cos(a) * d * 1.4f, ly(t.y) + sin(a) * d * 0.6f, r * (0.3f + 0.35f * rnd.nextFloat()), paint)
+      }
+    }
+
+    // Small ferns: a curved stem with pairs of leaflets, its tip still curled.
+    for (sprig in baseShape.sprigs) {
+      paint.reset()
+      paint.isAntiAlias = true
+      paint.style = Paint.Style.STROKE
+      paint.strokeCap = Paint.Cap.ROUND
+      paint.strokeWidth = 1.2f * unit
+      paint.color = withAlpha(p.vine, 210)
+      val steps = 12
+      val xs = FloatArray(steps + 1)
+      val ys = FloatArray(steps + 1)
+      val headings = FloatArray(steps + 1)
+      var px = sprig.x
+      var py = sprig.y
+      var heading = PI / 2 - sprig.lean
+      val stepLen = sprig.height / steps
+      for (k in 0..steps) {
+        xs[k] = lx(px)
+        ys[k] = ly(py)
+        headings[k] = heading.toFloat()
+        // Bending back as it rises, and curling at the tip.
+        val t = k.toDouble() / steps
+        heading += (sprig.lean * 0.18 + (if (t > 0.7) -sign(sprig.lean) * 0.55 * (t - 0.7) / 0.3 else 0.0))
+        px += cos(heading) * stepLen
+        py += sin(heading) * stepLen
+      }
+      path.reset()
+      path.moveTo(xs[0], ys[0])
+      for (k in 1..steps) path.lineTo(xs[k], ys[k])
+      c.drawPath(path, paint)
+      paint.style = Paint.Style.FILL
+      for (pair in 0 until sprig.pairs) {
+        val k = 2 + pair * (steps - 3) / sprig.pairs
+        val size = (sprig.height * pxPerM * (0.2 - 0.12 * pair / sprig.pairs)).toFloat()
+        for (side in intArrayOf(-1, 1)) {
+          paint.color = withAlpha(p.moss[(pair + side + 2) % p.moss.size], 200)
+          c.save()
+          c.translate(xs[k], ys[k])
+          // Screen y runs down: a leaflet leaves the stem at about 60 degrees, towards the tip.
+          c.rotate((-(headings[k] * 180 / PI) + side * 58.0).toFloat())
+          rect.set(0f, -size * 0.18f, size, size * 0.18f)
+          c.drawOval(rect, paint)
+          c.restore()
+        }
+      }
+    }
     return bmp
   }
 
@@ -462,10 +536,10 @@ internal class InkTowerPainter(private val seed: Long) {
   }
 
   /**
-   * Sky, sun or moon, birds, ridges and fog (parallax as the camera rises), the crag under the
-   * plinth and the fog at its foot. [restless] 0..1 thickens the fog and dulls the sky.
+   * Sky, sun or moon, the flock, ridges and fog (parallax as the camera rises), the base under the
+   * tower and the fog at its foot. [restless] 0..1 thickens the fog and dulls the sky.
    */
-  fun drawBackdrop(c: Canvas, w: Int, h: Int, cameraBottom: Double, scale: Float, restless: Float, time: Double, sx: (Double) -> Float, sy: (Double) -> Float) {
+  fun drawBackdrop(c: Canvas, w: Int, h: Int, cameraBottom: Double, scale: Float, restless: Float, time: Double, flock: Flock, sx: (Double) -> Float, sy: (Double) -> Float) {
     ensureBackdrop(w, h)
     val p = palette
     paint.reset()
@@ -484,7 +558,7 @@ internal class InkTowerPainter(private val seed: Long) {
     paint.isAntiAlias = true
     paint.color = withAlpha(p.sun, (235 - 90 * restless).toInt())
     c.drawCircle(w * 0.76f, h * 0.14f, h * 0.027f, paint)
-    drawBirds(c, w, h, time)
+    drawFlock(c, h, time, flock)
     // Ridges, each followed by the fog at its foot.
     val shiftPerDepth = (cameraBottom - TowerGame.CAMERA_MIN_BOTTOM) * scale
     for (i in ridges.indices) {
@@ -497,16 +571,14 @@ internal class InkTowerPainter(private val seed: Long) {
       val f = fogs[i]
       drawFog(c, f.bitmap, w, f.topFrac * h + (shiftPerDepth * f.depth).toFloat(), f.heightFrac * h * (1f + 0.7f * restless), p.fogAlpha + p.fogRestlessAlpha * restless, time, f.phase)
     }
-    // The crag, in the world: its top is the plinth's.
-    crag?.let {
-      val left = sx(-CRAG_WIDTH / 2)
-      val top = sy(TowerGame.PLINTH_TOP)
-      rect.set(left, top, sx(CRAG_WIDTH / 2), top + (CRAG_DEPTH * scale).toFloat())
+    // The base, in the world: the slab's top is the plinth's; then soft fog over the ground below.
+    base?.let {
+      rect.set(sx(-baseHalf), sy(BASE_TOP), sx(baseHalf), sy(BASE_BOTTOM))
       c.drawBitmap(it, null, rect, bitmapPaint)
     }
     groundFog?.let {
-      val fh = h * 0.22f * (1f + 0.6f * restless)
-      drawFog(c, it, w, sy(0.15) - fh / 2, fh, 200 + 55 * restless, time, 4.0)
+      val fh = h * 0.16f * (1f + 0.6f * restless)
+      drawFog(c, it, w, sy(-0.3) - fh / 2, fh, 200 + 55 * restless, time, 4.0)
     }
   }
 
@@ -520,33 +592,32 @@ internal class InkTowerPainter(private val seed: Long) {
     bitmapPaint.alpha = 255
   }
 
-  /** Three birds gliding slowly across the sky, wings beating now and then. */
-  private fun drawBirds(c: Canvas, w: Int, h: Int, time: Double) {
+  /** The flock: tiny dots, each twinkling a little with its wingbeat as the flock turns. */
+  private fun drawFlock(c: Canvas, h: Int, time: Double, flock: Flock) {
     paint.reset()
     paint.isAntiAlias = true
-    paint.style = Paint.Style.STROKE
-    paint.strokeWidth = max(1.2f, h * 0.0016f)
-    paint.color = withAlpha(palette.bird, 200)
-    val span = w * 1.4f
-    for (i in 0 until 3) {
-      val x = ((w * (0.15f + 0.08f * i) + time.toFloat() * w * 0.006f) % span) - w * 0.2f
-      val y = h * (0.3f + 0.012f * i) + h * 0.006f * sin(time * 0.3 + i).toFloat()
-      val s = h * (0.007f - 0.001f * i)
-      val flap = (0.35 + 0.25 * sin(time * 3.1 + i * 1.3)).toFloat()
-      path.reset()
-      path.moveTo(x - s, y - s * flap)
-      path.lineTo(x, y)
-      path.lineTo(x + s, y - s * (flap + 0.1f))
-      c.drawPath(path, paint)
+    paint.color = withAlpha(palette.bird, 215)
+    val r = max(1.1f, h * 0.0011f)
+    for (i in 0 until flock.count) {
+      val beat = (0.85 + 0.3 * (0.5 + 0.5 * sin(time * 9.0 + flock.phase[i]))).toFloat()
+      c.drawCircle((flock.x[i] * h).toFloat(), (flock.y[i] * h).toFloat(), r * beat, paint)
     }
   }
 
-  /** A veil over everything when restless, thickest low down; and the paper's grain. */
-  fun drawOverlay(c: Canvas, w: Int, h: Int, restless: Float) {
+  /**
+   * A veil over everything when restless, thickest low down; the mist of the session's start,
+   * [mist] 0..1, lifting as the baseline is calibrated; and the paper's grain.
+   */
+  fun drawOverlay(c: Canvas, w: Int, h: Int, restless: Float, mist: Float = 0f) {
     if (restless > 0.02f) {
       paint.reset()
       paint.shader = veilShader
       paint.alpha = (255 * restless).toInt()
+      c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+    }
+    if (mist > 0.01f) {
+      paint.reset()
+      paint.color = withAlpha(palette.mist, (255 * START_MIST_ALPHA * mist).toInt())
       c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
     }
     grain?.let { c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), it) }
@@ -601,7 +672,7 @@ internal class InkTowerPainter(private val seed: Long) {
    * shade and crisp dabs gathered low, a few flecks of bare paper high up, and an ink outline that
    * is heavier along the shaded underside.
    */
-  private fun bakeStone(id: Int, shape: StoneShape, scale: Float): Sprite {
+  private fun bakeStone(id: Int, shape: StoneShape, scale: Float, shade: Float = 0f): Sprite {
     val p = palette
     val v = shape.vertices
     val minX = v.minOf { it.x }
@@ -620,7 +691,9 @@ internal class InkTowerPainter(private val seed: Long) {
     val bottom = h - margin
     paint.reset()
     paint.isAntiAlias = true
-    paint.shader = LinearGradient(0f, top + 0.15f * (bottom - top), 0f, bottom, p.stoneLight, mix(p.stoneLight, p.stoneDark, 0.88f), Shader.TileMode.CLAMP)
+    // [shade] darkens the whole wash a little: pebbles vary from pale to dark.
+    val light = mix(p.stoneLight, p.stoneDark, shade * 0.55f)
+    paint.shader = LinearGradient(0f, top + 0.15f * (bottom - top), 0f, bottom, light, mix(p.stoneLight, p.stoneDark, 0.88f), Shader.TileMode.CLAMP)
     c.drawPath(outline, paint)
     val shade = mix(p.stoneLight, p.stoneDark, 0.6f)
     val cell = max(3, (0.05f * scale).toInt())
@@ -1003,10 +1076,16 @@ internal class InkTowerPainter(private val seed: Long) {
   internal companion object {
     /** The backdrop is baked at this share of the screen's resolution. */
     const val BACKDROP_RES = 0.34f
-    const val CRAG_WIDTH = 1.8
-    const val CRAG_DEPTH = 2.4
+    /** The base bitmap's extent, metres: from below the ground to above the tallest fern. */
+    const val BASE_TOP = 0.42
+    const val BASE_BOTTOM = -0.34
+    /** How thick the session's starting mist is at its thickest. */
+    const val START_MIST_ALPHA = 0.72f
     const val FOG_DRIFT = 0.012
     const val FROZEN_HALF_WIDTH = 0.6
+    /** Sprite ids for the base's slab and pebbles, clear of the stones' ids. */
+    const val SLAB_ID = -7
+    const val PEBBLE_ID = -100
     /** While moss or vines still grow, the frozen layer is re-baked this often (they grow slowly). */
     const val REBAKE_SEC = 2.0
     const val TAG = "InkTower"

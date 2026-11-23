@@ -18,7 +18,8 @@ import kotlin.math.sin
  * scale, 3.6 metres of world on screen (the tower top about half way up), as an ink-wash landscape
  * ([InkTowerPainter]): misty teal peaks under a red sun in the light theme, a teal night under the
  * moon in the dark one. Poses are interpolated between physics steps, so motion is smooth at any
- * frame rate. Restlessness thickens the mist; calm clears it.
+ * frame rate. Restlessness thickens the mist; calm clears it. Each session starts in a thick mist
+ * that lifts as the baseline is calibrated. A small flock of distant birds crosses the sky.
  */
 internal class TowerScene(seed: Long) : PracticeScene {
   override val stepSec: Float get() = Dyn4jStackPhysics.STEP_SEC.toFloat()
@@ -28,9 +29,26 @@ internal class TowerScene(seed: Long) : PracticeScene {
   private val game = TowerGame(seed = seed)
   private val painter = InkTowerPainter(seed)
   private val liveIds = HashSet<Int>()
+  private val flock = Flock(seed)
+  private var aspect = 0.5
+  /** Calibration progress, and the starting mist that lifts with it (thick until it begins). */
+  private var calibration = 1f
+  private var startMist = 1.0
 
   override fun step(dt: Float, input: NeuroInput) {
     game.step(Dyn4jStackPhysics.STEP_SEC, input)
+    flock.step(Dyn4jStackPhysics.STEP_SEC, aspect)
+    // The mist lifts a second or so behind the calibration, never faster than over [MIST_LIFT_SEC].
+    val target = 1.0 - calibration
+    val gap = startMist - target
+    if (gap > 0) {
+      val sec = Dyn4jStackPhysics.STEP_SEC
+      startMist -= minOf(gap, gap * (1.0 - kotlin.math.exp(-sec / MIST_FOLLOW_SEC)) + sec * 0.004, sec / MIST_LIFT_SEC)
+    }
+  }
+
+  override fun onCalibration(progress: Float) {
+    calibration = progress.coerceIn(0f, 1f)
   }
 
   override fun applyTheme(dark: Boolean) {
@@ -47,12 +65,15 @@ internal class TowerScene(seed: Long) : PracticeScene {
     val w = size.width.toInt()
     val h = size.height.toInt()
     if (w <= 0 || h <= 0) return
-    val restless = (1.0 - game.calmLevel).toFloat().coerceIn(0f, 1f)
+    aspect = (size.width / size.height).toDouble()
+    val mist = TowerGame.smoothstep(0.0, 1.0, startMist).toFloat()
+    // The starting mist also thickens the fog, as restlessness does.
+    val restless = maxOf((1.0 - game.calmLevel).toFloat().coerceIn(0f, 1f), mist)
     val p = painter.palette
 
     drawIntoCanvas { canvas ->
       val c = canvas.nativeCanvas
-      painter.drawBackdrop(c, w, h, bottom, scale, restless, game.time, ::sx, ::sy)
+      painter.drawBackdrop(c, w, h, bottom, scale, restless, game.time, flock, ::sx, ::sy)
 
       // Best height so far: a faint line, so progress is visible without text.
       if (game.bestHeight > 0.2) {
@@ -102,7 +123,7 @@ internal class TowerScene(seed: Long) : PracticeScene {
       painter.retainSprites(liveIds)
 
       painter.drawTowerFog(c, w, restless, game.time, ::sy, TowerGame.PLINTH_TOP + game.height)
-      painter.drawOverlay(c, w, h, restless)
+      painter.drawOverlay(c, w, h, restless, mist)
     }
   }
 
@@ -116,5 +137,7 @@ internal class TowerScene(seed: Long) : PracticeScene {
   private companion object {
     /** Visible length of the empty rope, metres. */
     const val EMPTY_ROPE = 1.0
+    const val MIST_FOLLOW_SEC = 1.5
+    const val MIST_LIFT_SEC = 6.0
   }
 }

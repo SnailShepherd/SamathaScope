@@ -183,7 +183,10 @@ internal class TowerGame(
     val iterator = stones.iterator()
     while (iterator.hasNext()) {
       val s = iterator.next()
-      if (!s.lost && !s.frozen && s.current.y < PLINTH_TOP - LOST_MARGIN) {
+      // Off the slab: below its top, or beside it and no higher than its top (the slab is low, so a
+      // thick stone lying on the ground beside it can sit higher than the slab top minus a margin).
+      val beside = kotlin.math.abs(s.current.x) > PLINTH_WIDTH / 2 + LOST_MARGIN && s.current.y < PLINTH_TOP + BESIDE_MARGIN
+      if (!s.lost && !s.frozen && (s.current.y < PLINTH_TOP - LOST_MARGIN || beside)) {
         s.lostAtSec = time
         lostCount++
         events += SceneEvent("stone_lost", height.toFloat())
@@ -286,7 +289,8 @@ internal class TowerGame(
     const val GROUND_WIDTH = 60.0
     /** Just wider than a stone (0.5 m), so an off-centre stone falls off instead of landing beside the tower. */
     const val PLINTH_WIDTH = 0.6
-    const val PLINTH_TOP = 0.45
+    /** The slab's top: a low rock, just off the ground. */
+    const val PLINTH_TOP = 0.15
     const val LIFT_CLEARANCE = 0.6
     /** Gap between the stone's underside and the tower top at release: a 0.12 m fall, ~1.5 m/s impact. */
     const val RELEASE_CLEARANCE = 0.12
@@ -303,6 +307,7 @@ internal class TowerGame(
     const val SETTLE_STILL_SEC = 1.0
     const val SETTLE_TIMEOUT_SEC = 10.0
     const val LOST_MARGIN = 0.05
+    const val BESIDE_MARGIN = 0.04
     const val LOST_FADE_SEC = 3.0
     /** Landed stones that stay live physics; all older ones are frozen into the tower. */
     const val LIVE_STONES = 1

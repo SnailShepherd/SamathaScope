@@ -308,6 +308,7 @@ private fun PracticeGuide(
     GuideScene(
       title = R.string.practice_scene_tower_long,
       rows = listOf(
+        R.string.guide_tower_start to R.string.guide_tower_start_why,
         R.string.guide_tower_sway to R.string.guide_tower_sway_why,
         R.string.guide_tower_stones to R.string.guide_tower_stones_why,
         R.string.guide_tower_sky to R.string.guide_tower_sky_why,
