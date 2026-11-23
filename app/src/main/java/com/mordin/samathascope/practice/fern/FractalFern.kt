@@ -43,6 +43,9 @@ internal class FractalFern(seed: Long) {
     val parentAngle: Double = angle,
     /** How many times the path from the root passed through the loop (the root's own copies). */
     val loopDepth: Int = 0,
+    /** The parent's key and loop depth, so a segment can name its parent (see [Segment.parentId]). */
+    val parentKey: Long = 0L,
+    val parentLoopDepth: Int = -1,
   ) {
     val endX: Double get() = startX + cos(angle) * length
     val endY: Double get() = startY + sin(angle) * length
@@ -69,6 +72,8 @@ internal class FractalFern(seed: Long) {
      * also through the seamless restart of the loop, so the scene can remember things about it.
      */
     val id: Long,
+    /** The [id] of the branch this one grows from, so things can flow on from parent to child. */
+    val parentId: Long = 0L,
   )
 
   private val rootKey: Long
@@ -210,6 +215,7 @@ internal class FractalFern(seed: Long) {
         // A branch n loops deep in cycle c is the same branch as one n + 1 deep in cycle c - 1 (the
         // loop restarts one copy further out), so loop depth plus cycles names it for good.
         id = mix(b.key, ((b.loopDepth + cycles).toLong() shl 2) + arm),
+        parentId = mix(b.parentKey, ((b.parentLoopDepth + cycles).toLong() shl 2) + arm),
       )
       for (i in 0 until childCount(b.key)) queue.addLast(child(swayed, i))
     }
@@ -282,7 +288,9 @@ internal class FractalFern(seed: Long) {
     @Suppress("UNUSED_PARAMETER")
     fun childCount(key: Long): Int = 3
 
-    private fun rootBranch(key: Long) = Branch(0.0, 0.0, PI / 2, 1.0, key, loopState = 0)
+    private fun rootBranch(key: Long) =
+      // The root is the loop grandchild of the copy one loop out: its parent is that copy's loop child.
+      Branch(0.0, 0.0, PI / 2, 1.0, key, loopState = 0, parentKey = mix(key, 0x5EED), parentLoopDepth = -1)
 
     /**
      * The child of [parent] at [index]. Keys follow the loop: after the pair (a, b) the key returns
@@ -320,6 +328,8 @@ internal class FractalFern(seed: Long) {
         },
         parentAngle = parent.angle,
         loopDepth = if (parent.loopState == 1 && childState == 0) parent.loopDepth + 1 else parent.loopDepth,
+        parentKey = parent.key,
+        parentLoopDepth = parent.loopDepth,
       )
     }
 

@@ -26,7 +26,7 @@ import kotlin.math.sin
  *
  * The signal moves what lives on the frond: restlessness stirs the small pinnae, sustained calm
  * builds blossom, sinking greys the colours. Each branch is also born with a character from the
- * state when it first appears: fuller, upright, deeper-toned leaflets when calm, slimmer, splayed,
+ * state when it first appears: broad, upright, deeper-toned pinnae when calm, narrow, deeply cut,
  * paler ones when restless. It keeps them as it drifts out, so the new growth shows the present and
  * the grown frond remembers the session.
  *
@@ -44,7 +44,7 @@ internal class FernScene(seed: Long) : PracticeScene {
   private val painter = FernPainter()
   private val paint = android.graphics.Paint().apply { isAntiAlias = true }
   /**
-   * The leaflet mesh takes its colours from its vertices: drawVertices multiplies them by the paint's
+   * The leaf mesh takes its colours from its vertices: drawVertices multiplies them by the paint's
    * colour, so the paint is opaque white.
    */
   private val meshPaint = android.graphics.Paint().apply {
@@ -59,6 +59,7 @@ internal class FernScene(seed: Long) : PracticeScene {
   private var ages = IntArray(0)
   private var golden = BooleanArray(0)
   private var lush = FloatArray(0)
+  private var parentLush = FloatArray(0)
   private val events = ArrayList<SceneEvent>()
   private val blossom = BlossomMeter()
   private var time = 0.0
@@ -128,7 +129,7 @@ internal class FernScene(seed: Long) : PracticeScene {
       val weight = 1.0 - FractalFern.smoothstep(swayFull, swayMax, lengthPx)
       if (weight <= 0.0) 0.0 else amp * weight * sin(t * (0.6 + 0.5 * FractalFern.unit(key, 21)) + 6.283 * FractalFern.unit(key, 22))
     }
-    // The visible tip: the zoom centre lies a little beyond the last painted leaflets, in the
+    // The visible tip: the zoom centre lies a little beyond the last painted pinnae, in the
     // finest part of the hook, so the light and the gold flowers gather at the painted tip instead.
     val (fx, fy) = fern.fixedPointOnScreen(size.width, size.height)
     val leafPx = FernPainter.LEAF_LO_DP * density
@@ -173,6 +174,7 @@ internal class FernScene(seed: Long) : PracticeScene {
       ages = IntArray(segments.size * 2)
       golden = BooleanArray(segments.size * 2)
       lush = FloatArray(segments.size * 2)
+      parentLush = FloatArray(segments.size * 2)
     }
     for (i in segments.indices) {
       val seg = segments[i]
@@ -187,13 +189,15 @@ internal class FernScene(seed: Long) : PracticeScene {
       }
       golden[i] = flowers.lastMarked
       lush[i] = flowers.lastTrait
+      // Parents come first in the list, so a visible parent's trait is already remembered.
+      parentLush[i] = flowers.traitOf(seg.parentId, lush[i])
     }
 
     for (k in 0 until FernPainter.LEAF_HUES) {
       painter.leafPale[k] = greyed(p.leafPale[k], desat).toArgb() and 0xFFFFFF
       painter.leafDeep[k] = greyed(p.leafDeep[k], desat).toArgb() and 0xFFFFFF
     }
-    painter.paint(segments, ages, golden, lush, density)
+    painter.paint(segments, ages, golden, lush, parentLush, density)
     for (k in 0 until InkBatches.COLORS) inks[k] = greyed(p.inks[k], if (k >= FernPainter.BLOOM) desat * 0.8f else desat)
     drawIntoCanvas { canvas ->
       val native = canvas.nativeCanvas
@@ -216,8 +220,13 @@ internal class FernScene(seed: Long) : PracticeScene {
     }
   }
 
-  /** The leaflets: triangles coloured per vertex, one drawVertices call per chunk. */
+  /**
+   * The leaves: triangles coloured per vertex, one drawVertices call per chunk, into one layer laid
+   * down at [FernPainter.LAYER_ALPHA], so overlapping lobes don't darken.
+   */
   private fun drawMesh(canvas: android.graphics.Canvas, mesh: InkMesh) {
+    if (mesh.vertexCount == 0) return
+    val layer = canvas.saveLayerAlpha(null, (FernPainter.LAYER_ALPHA * 255f).toInt())
     for (c in 0 until mesh.chunkCount) {
       val first = mesh.chunkFirstVertex(c)
       canvas.drawVertices(
@@ -229,6 +238,7 @@ internal class FernScene(seed: Long) : PracticeScene {
         meshPaint,
       )
     }
+    canvas.restoreToCount(layer)
   }
 
   /** Filled circles, drawn as round points: one call per (size, colour, alpha). */
@@ -252,7 +262,7 @@ internal class FernScene(seed: Long) : PracticeScene {
   }
 
   /**
-   * Colours for one theme. [inks] is indexed as in [FernPainter] (stem, reds, golds); leaves mix
+   * Colours for one theme. [inks] is indexed as in [FernPainter] (stem, blues, golds); leaves mix
    * [leafPale] and [leafDeep], each blue-teal, teal and sage.
    */
   internal class Palette(
@@ -318,9 +328,8 @@ internal class FernScene(seed: Long) : PracticeScene {
      * Light theme: deep teal ink on pale teal paper, like the indigo studies it is after. Dark theme:
      * soft sage-teal washes on deep teal, kept gentle so the contrast doesn't tire the eyes. Leaves
      * range from blue-teal through teal to sage, pale to deep (on the dark theme "deep" is the
-     * stronger, lighter wash). Flowers
-     * are drops of dark red ink (maroon, burgundy, cherry) around a brighter heart; a return's are
-     * bright golds. On the dark theme the reds are lifted a little, or they would vanish.
+     * stronger, lighter wash). Flowers are drops of deep blue and violet ink around a brighter heart; a
+     * return's are bright golds. On the dark theme the blues are lifted, or they would vanish.
      */
     val LIGHT = Palette(
       backgroundCentre = Color(0xFFEAF2F0),
@@ -329,7 +338,7 @@ internal class FernScene(seed: Long) : PracticeScene {
       leafDeep = listOf(Color(0xFF0F5170), Color(0xFF0B4E53), Color(0xFF235F40)),
       inks = listOf(
         Color(0xFF184A51),
-        Color(0xFF6E1A2B), Color(0xFF85193A), Color(0xFF9E1F3D), Color(0xFFC0394F),
+        Color(0xFF1F2E70), Color(0xFF2A3D93), Color(0xFF47307F), Color(0xFF6A6FD8),
         Color(0xFFE8A817), Color(0xFFF5C33B), Color(0xFFD9970F), Color(0xFFFFE08A),
       ),
       mist = Color(0xFFF2F7F6),
@@ -342,7 +351,7 @@ internal class FernScene(seed: Long) : PracticeScene {
       leafDeep = listOf(Color(0xFF9CCFE3), Color(0xFFA2D6C8), Color(0xFFBFDDA4)),
       inks = listOf(
         Color(0xFF8DB5AE),
-        Color(0xFFA8455A), Color(0xFFB8435F), Color(0xFFC94F63), Color(0xFFE48394),
+        Color(0xFF5B72C8), Color(0xFF6B66CC), Color(0xFF8A66C4), Color(0xFFB7B2F4),
         Color(0xFFE2BE6A), Color(0xFFF0CF7E), Color(0xFFD4AE55), Color(0xFFF8E3A8),
       ),
       mist = Color(0xFF5F7F7E),

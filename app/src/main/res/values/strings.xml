@@ -346,8 +346,8 @@
   <string name="guide_flame_unlit_why">No session running.</string>
   <string name="guide_fern_sway">Pinnae stirring in the wind</string>
   <string name="guide_fern_sway_why">Restlessness: the pinnae go still as you settle.</string>
-  <string name="guide_fern_leaves">Fuller, deeper leaflets</string>
-  <string name="guide_fern_leaves_why">Calm: new growth comes out fuller, more upright and deeper in colour; restless growth is slimmer and paler. Grown pinnae keep the leaflets they grew with.</string>
+  <string name="guide_fern_leaves">Broader, deeper pinnae</string>
+  <string name="guide_fern_leaves_why">Calm: new pinnae come out broader, more upright and deeper in colour; restless ones are narrower, more deeply cut and paler. Grown pinnae keep the shape they grew with.</string>
   <string name="guide_fern_blossom">Blossom</string>
   <string name="guide_fern_blossom_why">Builds while you stay above your usual level. New flowers open near the tip and stay.</string>
   <string name="guide_fern_return">Golden flowers</string>

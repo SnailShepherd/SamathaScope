@@ -18,10 +18,17 @@ import org.junit.Test
  */
 class FernPreviewTest {
 
-  /** Draws the mesh's triangles, colour and alpha interpolated per pixel, over [image] (source-over). */
+  /**
+   * Draws the mesh's triangles, colour and alpha interpolated per pixel, into a layer (premultiplied,
+   * source-over), then lays the layer over [image] at [FernPainter.LAYER_ALPHA], as the scene does.
+   */
   private fun mesh(image: BufferedImage, mesh: InkMesh) {
     val w = image.width
     val h = image.height
+    val la = FloatArray(w * h)
+    val lr = FloatArray(w * h)
+    val lg = FloatArray(w * h)
+    val lb = FloatArray(w * h)
     for (c in 0 until mesh.chunkCount) {
       val v0 = mesh.chunkFirstVertex(c)
       val i0 = mesh.chunkFirstIndex(c)
@@ -60,13 +67,24 @@ class FernPreviewTest {
             b += alpha * (col and 0xFF)
           }
           if (a <= 0f) continue
-          val dst = image.getRGB(x, y)
-          val nr = r + (1f - a) * (dst shr 16 and 0xFF)
-          val ng = g + (1f - a) * (dst shr 8 and 0xFF)
-          val nb = b + (1f - a) * (dst and 0xFF)
-          image.setRGB(x, y, (nr.toInt().coerceIn(0, 255) shl 16) or (ng.toInt().coerceIn(0, 255) shl 8) or nb.toInt().coerceIn(0, 255))
+          val p = y * w + x
+          la[p] = a + (1f - a) * la[p]
+          lr[p] = r + (1f - a) * lr[p]
+          lg[p] = g + (1f - a) * lg[p]
+          lb[p] = b + (1f - a) * lb[p]
         }
       }
+    }
+    val k = FernPainter.LAYER_ALPHA
+    for (y in 0 until h) for (x in 0 until w) {
+      val p = y * w + x
+      if (la[p] <= 0f) continue
+      val a = la[p] * k
+      val dst = image.getRGB(x, y)
+      val nr = lr[p] * k + (1f - a) * (dst shr 16 and 0xFF)
+      val ng = lg[p] * k + (1f - a) * (dst shr 8 and 0xFF)
+      val nb = lb[p] * k + (1f - a) * (dst and 0xFF)
+      image.setRGB(x, y, (nr.toInt().coerceIn(0, 255) shl 16) or (ng.toInt().coerceIn(0, 255) shl 8) or nb.toInt().coerceIn(0, 255))
     }
   }
 
@@ -92,13 +110,15 @@ class FernPreviewTest {
           val goldIds = segments.filter { it.lengthPx in 20f..60f }.map { it.id }.sortedBy { FractalFern.unit(it, 90) }.take(3).toSet()
           val golden = BooleanArray(n) { i -> segments[i].id in goldIds }
           for (i in 0 until n) if (golden[i]) ages[i] = 100
-          val lush = FloatArray(n) { i -> (lushness + (FractalFern.unit(segments[i].id, 31).toFloat() - 0.5f) * 0.3f).coerceIn(0f, 1f) }
+          fun lushOf(id: Long) = (lushness + (FractalFern.unit(id, 31).toFloat() - 0.5f) * 0.3f).coerceIn(0f, 1f)
+          val lush = FloatArray(n) { i -> lushOf(segments[i].id) }
+          val parentLush = FloatArray(n) { i -> lushOf(segments[i].parentId) }
           val painter = FernPainter()
           for (k in 0 until FernPainter.LEAF_HUES) {
             painter.leafPale[k] = palette.leafPale[k].toArgb() and 0xFFFFFF
             painter.leafDeep[k] = palette.leafDeep[k].toArgb() and 0xFFFFFF
           }
-          painter.paint(segments, ages, golden, lush, dp)
+          painter.paint(segments, ages, golden, lush, parentLush, dp)
 
           val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
           val g = image.createGraphics()

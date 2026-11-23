@@ -74,6 +74,16 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
     return if (lottery < chance) 0 else -1
   }
 
+  /** The trait branch [id] was born with, or [fallback] if it isn't remembered. */
+  fun traitOf(id: Long, fallback: Float): Float {
+    var i = slot(id)
+    while (used[i]) {
+      if (ids[i] == id) return traits[i]
+      i = (i + 1) and (ids.size - 1)
+    }
+    return fallback
+  }
+
   fun clear() {
     used.fill(false)
     size = 0
