@@ -50,6 +50,12 @@ interface PracticeScene {
   /** The app's light or dark theme; called before every draw, on the main thread. */
   fun applyTheme(dark: Boolean) {}
 
+  /**
+   * How far the session's baseline calibration has come, 0..1: 1 once it is done or skipped, and
+   * outside a session. Called on the main thread whenever it changes.
+   */
+  fun onCalibration(progress: Float) {}
+
   /** Events since the last call; the host records them. */
   fun drainEvents(): List<SceneEvent> = emptyList()
 }

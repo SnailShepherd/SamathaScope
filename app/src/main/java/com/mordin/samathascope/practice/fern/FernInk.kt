@@ -1,6 +1,7 @@
 package com.mordin.samathascope.practice.fern
 
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -154,6 +155,64 @@ internal class InkMesh {
     const val MAX_CHUNK_VERTICES = 32_000
     const val MAX_CHUNKS = 64
   }
+}
+
+/**
+ * A return's ink bloom: a drop of gold ink touching wet paper. It spreads fast, then slows, its edge
+ * wandering as wet pigment does; as it dries the pigment gathers at its rim into a faint tide line,
+ * and then it fades away. One mesh: a centre, a ring half way, the rim and a clear feather.
+ */
+internal object InkBloom {
+  /** The spread's time constant, and when it has dried away. */
+  const val SPREAD_SEC = 1.1f
+  const val DRY_FROM_SEC = 3f
+  const val LIFE_SEC = 10f
+  /** Full radius, as a share of the screen's short side. */
+  const val RADIUS = 0.12f
+  const val ALPHA = 0.42f
+  private const val POINTS = 64
+  const val VERTICES = 1 + POINTS * 3
+  const val INDICES = POINTS * 3 + POINTS * 12
+
+  /** Adds the bloom at ([x], [y]), [age] seconds old, to [mesh]; [seed] shapes its edge. */
+  fun paint(mesh: InkMesh, x: Float, y: Float, radius: Float, age: Float, seed: Long, rgb: Int, feather: Float) {
+    if (age < 0f || age >= LIFE_SEC) return
+    val spread = 1f - exp(-age / SPREAD_SEC)
+    val alpha = ALPHA * FernPainter.smooth(0f, 0.3f, age) * (1f - FernPainter.smooth(DRY_FROM_SEC, LIFE_SEC, age))
+    if (alpha < 0.005f) return
+    val first = mesh.begin(VERTICES, INDICES)
+    if (first < 0) return
+    // The tide line: the pigment gathers at the rim as the bloom dries.
+    val rim = 0.5f + 0.5f * FernPainter.smooth(0.6f, 3.5f, age)
+    val r0 = radius * (0.2f + 0.8f * spread)
+    val p1 = FernPainter.unit(seed, 1) * TAU
+    val p2 = FernPainter.unit(seed, 2) * TAU
+    val p3 = FernPainter.unit(seed, 3) * TAU
+    mesh.vertex(x, y, rgb, alpha * 0.26f)
+    for (k in 0 until POINTS) {
+      val a = k * TAU / POINTS
+      // Many small wanderings, none dominant, so the edge is irregular, as a wet bloom's is.
+      val wander = 1f + 0.05f * sin(2f * a + p1) + 0.06f * sin(5f * a + p2 + age * 0.1f) +
+        0.045f * sin(7f * a + p3) + 0.035f * sin(11f * a + p1 * 1.7f) + 0.025f * sin(17f * a + p2 * 2.3f)
+      val r = r0 * wander
+      val c = cos(a)
+      val s = sin(a)
+      mesh.vertex(x + c * r * 0.72f, y + s * r * 0.72f, rgb, alpha * 0.34f)
+      mesh.vertex(x + c * r, y + s * r, rgb, alpha * rim)
+      mesh.vertex(x + c * (r + feather), y + s * (r + feather), rgb, 0f)
+    }
+    for (k in 0 until POINTS) {
+      val a = first + 1 + 3 * k
+      val b = first + 1 + 3 * ((k + 1) % POINTS)
+      mesh.triangle(first, a, b)
+      for (o in 0..1) {
+        mesh.triangle(a + o, a + o + 1, b + o + 1)
+        mesh.triangle(a + o, b + o + 1, b + o)
+      }
+    }
+  }
+
+  private const val TAU = (2.0 * Math.PI).toFloat()
 }
 
 /**

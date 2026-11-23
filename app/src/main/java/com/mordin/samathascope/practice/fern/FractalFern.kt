@@ -24,6 +24,10 @@ import kotlin.math.sin
  * a seamless loop: zoom and rotation run over one cycle and start again, like a Mandelbrot zoom
  * video. There is no rebasing, nothing jumps, and the numbers never grow.
  *
+ * Before the zoom begins the frond can be coiled into a fiddlehead ([unfurl] below 1): its main
+ * stems curl tightly and its pinnae fold in, and it opens from the base outward, the smallest parts
+ * last, exactly into the zoom's starting picture.
+ *
  * The signal never changes the geometry: it only drives sway, blossom and colour in the scene.
  */
 internal class FractalFern(seed: Long) {
@@ -99,6 +103,15 @@ internal class FractalFern(seed: Long) {
   var cycles: Int = 0
     private set
 
+  /**
+   * How far the frond has unfurled, 0 (a tight fiddlehead) to 1 (open: the zoom's frond, exactly).
+   * The scene holds the zoom at its start while this is below 1.
+   */
+  var unfurl: Double = 1.0
+    set(value) {
+      field = value.coerceIn(0.0, 1.0)
+    }
+
   init {
     // Pick the first seed whose loop is well clear of the rest of the fern, so the start of the
     // cycle can be zoomed in far enough to hide branches that only exist "above" the picture.
@@ -136,6 +149,30 @@ internal class FractalFern(seed: Long) {
   internal val cameraZoom: Double get() = baseZoom / Math.pow(loopScale, cyclePhase)
   private val cameraRotation: Double get() = baseRotation - loopAngle * cyclePhase
 
+  /** Branches shorter than this on screen (px) are still coiled; zero once the frond is open. */
+  private fun coilPx(widthPx: Float, heightPx: Float): Double =
+    if (unfurl >= 1.0) 0.0 else minOf(widthPx, heightPx) * COIL_FROM * Math.pow(1.0 - unfurl, COIL_POWER)
+
+  /**
+   * Where the camera looks (world) and where that lands on screen (share of width and height): the
+   * zoom's fixed point at the anchor once open; while coiled, the centre of the coil, framed nearer
+   * the middle of the screen, moving smoothly to the anchor as the frond opens.
+   */
+  private fun view(widthPx: Float, heightPx: Float): DoubleArray {
+    if (unfurl >= 1.0) return doubleArrayOf(fixedX, fixedY, ANCHOR_X, ANCHOR_Y)
+    val scale = cameraZoom * minOf(widthPx, heightPx)
+    val coil = coilPx(widthPx, heightPx)
+    var b = root
+    repeat(COIL_WALK) { b = coiled(childOf(b, LOOP_A, rootKey), b, LOOP_A, scale, coil) }
+    val e = smoothstep(0.0, 1.0, unfurl)
+    return doubleArrayOf(
+      b.endX + (fixedX - b.endX) * e,
+      b.endY + (fixedY - b.endY) * e,
+      COIL_ANCHOR_X + (ANCHOR_X - COIL_ANCHOR_X) * e,
+      COIL_ANCHOR_Y + (ANCHOR_Y - COIL_ANCHOR_Y) * e,
+    )
+  }
+
   /**
    * Collects the branches to draw, coarse to fine, until branches are smaller than the detail limit
    * on screen or [maxSegments] is reached. Subtrees that can't reach the screen are skipped.
@@ -152,20 +189,24 @@ internal class FractalFern(seed: Long) {
   ) {
     out.clear()
     val unit = minOf(widthPx, heightPx).toDouble()
-    val anchorX = widthPx * ANCHOR_X
-    val anchorY = heightPx * ANCHOR_Y
+    val view = view(widthPx, heightPx)
+    val focusX = view[0]
+    val focusY = view[1]
+    val anchorX = widthPx * view[2]
+    val anchorY = heightPx * view[3]
     val scale = cameraZoom * unit
+    val coil = coilPx(widthPx, heightPx)
     // One frond (ARMS = 1), its tip at the anchor. More arms would be copies turned about the tip.
     val queue = ArrayDeque<Branch>()
     for (arm in 0 until ARMS) {
       val rotation = cameraRotation + arm * 2 * PI / ARMS
       val cr = cos(rotation)
       val sr = sin(rotation)
-      fun sx(x: Double, y: Double) = anchorX + scale * (cr * (x - fixedX) - sr * (y - fixedY))
-      fun sy(x: Double, y: Double) = anchorY - scale * (sr * (x - fixedX) + cr * (y - fixedY))
+      fun sx(x: Double, y: Double) = anchorX + scale * (cr * (x - focusX) - sr * (y - focusY))
+      fun sy(x: Double, y: Double) = anchorY - scale * (sr * (x - focusX) + cr * (y - focusY))
       queue.clear()
       queue.addLast(root)
-      collect(queue, out, arm, maxSegments, minSegmentPx, widthPx, heightPx, scale, ::sx, ::sy, swayAt)
+      collect(queue, out, arm, maxSegments, minSegmentPx, widthPx, heightPx, scale, coil, ::sx, ::sy, swayAt)
     }
   }
 
@@ -178,6 +219,7 @@ internal class FractalFern(seed: Long) {
     widthPx: Float,
     heightPx: Float,
     scale: Double,
+    coil: Double,
     sx: (Double, Double) -> Double,
     sy: (Double, Double) -> Double,
     swayAt: (lengthPx: Double, key: Long) -> Double,
@@ -217,7 +259,10 @@ internal class FractalFern(seed: Long) {
         id = mix(b.key, ((b.loopDepth + cycles).toLong() shl 2) + arm),
         parentId = mix(b.parentKey, ((b.parentLoopDepth + cycles).toLong() shl 2) + arm),
       )
-      for (i in 0 until childCount(b.key)) queue.addLast(child(swayed, i))
+      for (i in 0 until childCount(b.key)) {
+        val c = child(swayed, i)
+        queue.addLast(if (coil > 0.0) coiled(c, swayed, i, scale, coil) else c)
+      }
     }
   }
 
@@ -228,15 +273,29 @@ internal class FractalFern(seed: Long) {
   internal fun worldToScreen(x: Double, y: Double, widthPx: Float, heightPx: Float): Pair<Double, Double> {
     val scale = cameraZoom * minOf(widthPx, heightPx)
     val r = cameraRotation
-    val dx = x - fixedX
-    val dy = y - fixedY
+    val view = view(widthPx, heightPx)
+    val dx = x - view[0]
+    val dy = y - view[1]
     return Pair(
-      widthPx * ANCHOR_X + scale * (cos(r) * dx - sin(r) * dy),
-      heightPx * ANCHOR_Y - scale * (sin(r) * dx + cos(r) * dy),
+      widthPx * view[2] + scale * (cos(r) * dx - sin(r) * dy),
+      heightPx * view[3] - scale * (sin(r) * dx + cos(r) * dy),
     )
   }
 
   private fun child(parent: Branch, index: Int): Branch = childOf(parent, index, rootKey)
+
+  /**
+   * [c], the child at [index] of [parent], coiled as much as its on-screen length (at [scale]) is
+   * below [coilPx]: a main stem curls further the way it already bends, a pinna folds in towards its
+   * parent. Branches open gradually over a few nodes, so the coil unrolls rather than snaps.
+   */
+  private fun coiled(c: Branch, parent: Branch, index: Int, scale: Double, coilPx: Double): Branch {
+    if (coilPx <= 0.0) return c
+    val closed = 1.0 - smoothstep(-COIL_SOFT, COIL_SOFT, ln(c.length * scale / coilPx))
+    if (closed <= 0.0) return c
+    val extra = if (index == LOOP_A) parent.curl * COIL_TURN * closed else -(c.angle - parent.angle) * COIL_FOLD * closed
+    return c.copy(angle = c.angle + extra)
+  }
 
   /** Geometry of the loop: the map T and how far the rest of the fern stays from its fixed point. */
   private class Layout(
@@ -277,6 +336,22 @@ internal class FractalFern(seed: Long) {
     const val ZOOM_MARGIN = 1.1
     const val MIN_CLEARANCE = 0.25
     val DEFAULT_ZOOM_PER_SEC = ln(2.0) / 20.0
+
+    /** Fully coiled, branches shorter than this share of the short side curl up. */
+    const val COIL_FROM = 0.14
+    /** How the coil's reach shrinks as the frond opens: (1 - unfurl) to this power. */
+    const val COIL_POWER = 2.0
+    /** Extra turn per node of a coiled main stem, radians: about six nodes to a turn. */
+    const val COIL_TURN = 0.95
+    /** How far a coiled pinna folds in towards its parent (share of its angle). */
+    const val COIL_FOLD = 0.9
+    /** Width of the opening front, in ln(length): a branch opens over a few nodes. */
+    const val COIL_SOFT = 0.9
+    /** Main-stem nodes walked to find the coil's centre. */
+    const val COIL_WALK = 70
+    /** Where the coil's centre sits on screen while coiled. */
+    const val COIL_ANCHOR_X = 0.5
+    const val COIL_ANCHOR_Y = 0.4
 
     /** The loop follows the main shoot twice: child [LOOP_A], then its child [LOOP_A] again. */
     const val LOOP_A = 0

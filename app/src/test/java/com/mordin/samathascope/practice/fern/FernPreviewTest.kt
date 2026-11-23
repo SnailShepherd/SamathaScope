@@ -22,7 +22,7 @@ class FernPreviewTest {
    * Draws the mesh's triangles, colour and alpha interpolated per pixel, into a layer (premultiplied,
    * source-over), then lays the layer over [image] at [FernPainter.LAYER_ALPHA], as the scene does.
    */
-  private fun mesh(image: BufferedImage, mesh: InkMesh) {
+  private fun mesh(image: BufferedImage, mesh: InkMesh, layerAlpha: Float = FernPainter.LAYER_ALPHA) {
     val w = image.width
     val h = image.height
     val la = FloatArray(w * h)
@@ -75,7 +75,7 @@ class FernPreviewTest {
         }
       }
     }
-    val k = FernPainter.LAYER_ALPHA
+    val k = layerAlpha
     for (y in 0 until h) for (x in 0 until w) {
       val p = y * w + x
       if (la[p] <= 0f) continue
@@ -89,6 +89,27 @@ class FernPreviewTest {
   }
 
   @Test
+  fun renderBloomPreviews() {
+    val outDir = System.getenv("RENDER_FERN")
+    assumeTrue(outDir != null)
+    val dir = File(outDir!!).apply { mkdirs() }
+    for ((themeName, palette) in listOf("light" to FernScene.LIGHT, "dark" to FernScene.DARK)) {
+      val ages = listOf(0.3f, 1.2f, 3f, 6f, 8.5f)
+      val image = BufferedImage(300 * ages.size, 300, BufferedImage.TYPE_INT_RGB)
+      val g = image.createGraphics()
+      g.color = AwtColor(palette.backgroundCentre.toArgb())
+      g.fillRect(0, 0, image.width, image.height)
+      g.dispose()
+      val ink = InkMesh()
+      for ((i, age) in ages.withIndex()) {
+        InkBloom.paint(ink, 150f + 300f * i, 150f, 1000f * InkBloom.RADIUS, age, 7L, palette.bloomInk.toArgb() and 0xFFFFFF, 8f)
+      }
+      mesh(image, ink, layerAlpha = 1f)
+      ImageIO.write(image, "png", File(dir, "bloom_$themeName.png"))
+    }
+  }
+
+  @Test
   fun renderFernPreviews() {
     val outDir = System.getenv("RENDER_FERN")
     assumeTrue(outDir != null)
@@ -98,9 +119,10 @@ class FernPreviewTest {
     val dp = 2.75f
     for ((themeName, palette) in listOf("light" to FernScene.LIGHT, "dark" to FernScene.DARK)) {
       for ((mood, lushness) in listOf("calm" to 0.9f, "restless" to 0.1f)) {
-        for (phase in listOf(0.0, 0.5)) {
+        for (phase in listOf(0.0, 0.5)) for (unfurl in if (themeName == "light" && mood == "calm" && phase == 0.0) listOf(1.0, 0.0, 0.3, 0.6, 0.85) else listOf(1.0)) {
           val fern = FractalFern(FractalFern.mix(1L, 0x7EE))
           fern.setPhase(phase)
+          fern.unfurl = unfurl
           val segments = ArrayList<FractalFern.Segment>()
           fern.visibleSegments(width.toFloat(), height.toFloat(), segments, minSegmentPx = FernScene.DETAIL_DP * dp)
           val n = segments.size
@@ -157,7 +179,7 @@ class FernPreviewTest {
             }
           }
           g2.dispose()
-          val name = "fern_${themeName}_${mood}_${(phase * 10).toInt()}.png"
+          val name = "fern_${themeName}_${mood}_${(phase * 10).toInt()}" + (if (unfurl < 1.0) "_unfurl${(unfurl * 100).toInt()}" else "") + ".png"
           ImageIO.write(image, "png", File(dir, name))
           println("$name: segments=$n leafVertices=${painter.leaves.vertexCount} chunks=${painter.leaves.chunkCount}")
         }

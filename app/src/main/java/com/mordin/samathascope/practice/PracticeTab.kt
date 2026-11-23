@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mordin.samathascope.ARTEFACT_PROMPT_SECONDS
+import com.mordin.samathascope.CALIBRATION_SECONDS
 import com.mordin.samathascope.ChoiceButton
 import com.mordin.samathascope.CompactActionButton
 import com.mordin.samathascope.Panel
@@ -104,6 +106,13 @@ internal fun PracticeTab(
 
     if (kind.isScene) {
       val scene = remember(kind, generationValue, resetCount) { scenes.get(kind, generationValue) }
+      // The fern unfurls while the baseline is calibrated.
+      val calibration = if (ui.sessionRunning && ui.calibrating) {
+        (CALIBRATION_SECONDS - ui.calibrationRemainingSec).coerceIn(0, CALIBRATION_SECONDS) / CALIBRATION_SECONDS.toFloat()
+      } else {
+        1f
+      }
+      SideEffect { scene.onCalibration(calibration) }
       Box(
         modifier = Modifier
           .weight(1f)
@@ -287,6 +296,7 @@ private fun PracticeGuide(
     GuideScene(
       title = R.string.practice_scene_fern_long,
       rows = listOf(
+        R.string.guide_fern_unfurl to R.string.guide_fern_unfurl_why,
         R.string.guide_fern_sway to R.string.guide_fern_sway_why,
         R.string.guide_fern_leaves to R.string.guide_fern_leaves_why,
         R.string.guide_fern_blossom to R.string.guide_fern_blossom_why,

@@ -344,6 +344,8 @@
   <string name="guide_flame_resting_why">No usable signal yet, for example while calibrating.</string>
   <string name="guide_flame_unlit">Unlit candle</string>
   <string name="guide_flame_unlit_why">No session running.</string>
+  <string name="guide_fern_unfurl">A fiddlehead unrolling</string>
+  <string name="guide_fern_unfurl_why">Calibration: the frond unrolls from its base while your baseline is measured; the journey into its tip begins once it is open.</string>
   <string name="guide_fern_sway">Pinnae stirring in the wind</string>
   <string name="guide_fern_sway_why">Restlessness: the pinnae go still as you settle.</string>
   <string name="guide_fern_leaves">Broader, deeper pinnae</string>
@@ -351,8 +353,8 @@
   <string name="guide_fern_blossom">Blossom</string>
   <string name="guide_fern_blossom_why">Builds while you stay above your usual level. New flowers open near the tip and stay.</string>
   <string name="guide_fern_return">Golden flowers</string>
-  <string name="guide_fern_return_why">A return: each time attention comes back, a soft light rises at the tip and a new pinna there flowers in gold: one golden flower for each return.</string>
-  <string name="guide_fern_grey">Fading to grey</string>
+  <string name="guide_fern_return_why">A return: each time attention comes back, a soft light rises at the tip, a drop of gold ink blooms into the paper and dries, and a new pinna there flowers in gold: one golden flower for each return.</string>
+  <string name="guide_fern_grey">Fading to grey, low mist</string>
   <string name="guide_fern_grey_why">Sinking: the mind dulling toward sleep.</string>
   <string name="guide_tower_sway">Stone swinging on the rope</string>
   <string name="guide_tower_sway_why">Restlessness: calm hooks each stone more gently.</string>
