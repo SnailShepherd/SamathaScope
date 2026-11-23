@@ -25,7 +25,7 @@ enum class DroneRoot(val storageValue: String, val noteName: String, val hz: Dou
 enum class DropKind(val storageValue: String) {
   // Storage values keep the first names ("water", "leaves"), so saved choices survive the renames.
 
-  /** Short plips, like bamboo sticks. */
+  /** Hollow wooden knocks, like a struck bamboo tube. */
   BAMBOO("water"),
 
   /** Very short, soft, dry ticks with almost no ring: light rain on a tent. */
@@ -122,7 +122,7 @@ internal class SoundscapeEngine : PcmStreamEngine(sampleRate = SAMPLE_RATE, fram
  *
  * - Noise bed: brown, pink or white noise with the highs cut, shaped as steady hush, wind or waves.
  *   Restless → louder and busier; settled → soft and slow.
- * - Drops: short plucked sounds ([Drops]): bamboo, tent rain or tuned chimes. Restless → many; settled → a few.
+ * - Drops ([Drops]): hollow bamboo knocks, rain on a tent or tuned chimes. Restless → many; settled → a few.
  * - Drone: a root, fifth and octave. Restless → detuned, slowly beating; settled → a pure fifth.
  *
  * Pure and single-threaded (the audio thread), so it is tested on the JVM.
@@ -265,7 +265,7 @@ internal class SoundscapeSynth(
  * (a gliding sine is what makes synthesised drops sound like lasers). The sum goes through a gentle
  * low-pass, so nothing reaches the bright range that tires the ear.
  *
- * - [DropKind.BAMBOO]: 500-1600 Hz, a short ring: bamboo plips.
+ * - [DropKind.BAMBOO]: 420-800 Hz with a mode near three times higher: a struck hollow bamboo tube.
  * - [DropKind.TENT]: 300-900 Hz, almost no ring, a dry tap: light rain on a tent.
  * - [DropKind.TUNED]: rings for about half a second on a note of the drone's chord (3, 4, 6 or 8
  *   times its root: fifths and octaves), like a soft kalimba, so it is always in tune.
@@ -293,17 +293,19 @@ internal class Drops(private val sampleRate: Int, private val random: Random) {
     val burstSec: Float
     val seconds: Float
     when (kind) {
+      // A hollow bamboo tube, struck: the air column rings, closed at one end, so its next mode is
+      // near three times the first. A short wooden click starts it; it rings about a third of a second.
       DropKind.BAMBOO -> {
-        val body = DROP_MIN_HZ + random.nextDouble() * (DROP_MAX_HZ - DROP_MIN_HZ)
-        voice.body.set(body, 18.0 + random.nextDouble() * 14.0, sampleRate)
-        voice.upper.set(minOf(body * (2.2 + random.nextDouble() * 0.5), UPPER_MAX_HZ), 9.0, sampleRate)
-        voice.tap.set(1_400.0, 0.7, sampleRate)
+        val body = BAMBOO_MIN_HZ + random.nextDouble() * (BAMBOO_MAX_HZ - BAMBOO_MIN_HZ)
+        voice.body.set(body, 30.0 + random.nextDouble() * 10.0, sampleRate)
+        voice.upper.set(minOf(body * (2.95 + random.nextDouble() * 0.1), UPPER_MAX_HZ), 18.0, sampleRate)
+        voice.tap.set(2_400.0, 0.7, sampleRate)
         voice.bodyGain = 1f
         voice.upperGain = 0.3f
-        voice.tapGain = 0.12f
+        voice.tapGain = 0.18f
         voice.gain = BAMBOO_GAIN
-        burstSec = 0.002f + random.nextFloat() * 0.003f
-        seconds = 0.18f
+        burstSec = 0.0008f + random.nextFloat() * 0.0006f
+        seconds = 0.35f
       }
       DropKind.TENT -> {
         val body = 300.0 + random.nextDouble() * 600.0
@@ -383,15 +385,15 @@ internal class Drops(private val sampleRate: Int, private val random: Random) {
 
   internal companion object {
     const val MAX_VOICES = 12
-    /** Bamboo pitches, at least an octave below the old 1.8-6 kHz pings. */
-    const val DROP_MIN_HZ = 500.0
-    const val DROP_MAX_HZ = 1_600.0
+    /** Bamboo tube pitches. */
+    const val BAMBOO_MIN_HZ = 420.0
+    const val BAMBOO_MAX_HZ = 800.0
     const val UPPER_MAX_HZ = 2_600.0
     const val OUTPUT_CUT_HZ = 2_800.0
     /** Tuned drops: fifths and octaves of the drone root, consonant with the drone. */
     val TUNED_RATIOS = doubleArrayOf(3.0, 4.0, 6.0, 8.0)
     // Per-kind loudness so switching kind keeps the drops about equally loud (see SoundscapeSynthTest).
-    const val BAMBOO_GAIN = 1.1f
+    const val BAMBOO_GAIN = 1.05f
     const val TENT_GAIN = 0.55f
     const val TUNED_GAIN = 5.2f
   }

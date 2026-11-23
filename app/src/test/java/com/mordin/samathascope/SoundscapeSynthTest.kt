@@ -65,8 +65,8 @@ class SoundscapeSynthTest {
   @Test
   fun drops_areAtLeastAnOctaveBelowTheOldPings() {
     // The old drops were 1.8-6 kHz sine pings.
-    assertThat(Drops.DROP_MIN_HZ).isAtMost(1_800.0 / 2)
-    assertThat(Drops.DROP_MAX_HZ).isAtMost(6_000.0 / 2)
+    assertThat(Drops.BAMBOO_MIN_HZ).isAtMost(1_800.0 / 2)
+    assertThat(Drops.BAMBOO_MAX_HZ).isAtMost(6_000.0 / 2)
   }
 
   @Test

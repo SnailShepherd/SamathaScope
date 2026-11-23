@@ -422,7 +422,7 @@
   <string name="drop_kind_bamboo">Bamboo</string>
   <string name="drop_kind_tent">Tent</string>
   <string name="drop_kind_tuned">Tuned</string>
-  <string name="drop_kind_bamboo_helper">Short plips of bamboo sticks.</string>
+  <string name="drop_kind_bamboo_helper">Hollow wooden knocks, like a struck bamboo tube.</string>
   <string name="drop_kind_tent_helper">Dry ticks, like a light rain on a tent.</string>
   <string name="drop_kind_tuned_helper">Soft notes tuned to the drone\'s chord, like wind chimes.</string>
   <string name="signal_dot_high">Signal good. Opens the Dashboard.</string>
