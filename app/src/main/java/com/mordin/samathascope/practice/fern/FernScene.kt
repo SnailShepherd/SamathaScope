@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import com.mordin.samathascope.StateLabel
 import com.mordin.samathascope.practice.NeuroInput
 import com.mordin.samathascope.practice.PracticeScene
 import com.mordin.samathascope.practice.SceneEvent
@@ -25,6 +26,11 @@ import kotlin.math.sin
  * A fern the view drifts into forever, like a Mandelbrot zoom: the same slow, steady zoom towards
  * the centre, and the fern's shape never changes. The signal only moves what lives on the fern:
  * restlessness stirs the small twigs, sustained calm builds blossom, sinking greys the colours.
+ *
+ * And it greets every return. When attention comes back (a settled window after mind wandering or
+ * sinking, counted as on the closing card), a soft light rises at the fern's heart and the newest
+ * twigs flower in gold. Those flowers drift outward with the zoom, so the spiral keeps a quiet record
+ * of each return: the app rewards coming back, not only staying.
  */
 internal class FernScene(seed: Long) : PracticeScene {
   override val maxFps: Int get() = 30
@@ -72,6 +78,8 @@ internal class FernScene(seed: Long) : PracticeScene {
   private var desaturation = 0.0
   private var lastCycles = 0
   private var palette = DARK
+  private val returns = ReturnWatch()
+  private var sinceReturnSec = Double.MAX_VALUE
 
   /** 0..1, for the guide and tests. */
   internal val blossomLevel: Float get() = blossom.level
@@ -86,12 +94,20 @@ internal class FernScene(seed: Long) : PracticeScene {
     val targetDesat = if (input.quality == SignalQuality.LOST) 0.0 else sinkingGrey(input.sinking).toDouble()
     desaturation += (targetDesat - desaturation) * (1.0 - exp(-dt / CALM_EASE_SEC))
     blossom.update(dt, input)
+    sinceReturnSec += dt
+    if (returns.update(input)) greetReturn()
 
     fern.advance(dt.toDouble())
     if (fern.cycles != lastCycles) {
       lastCycles = fern.cycles
       events += SceneEvent("fern_cycle", blossom.level)
     }
+  }
+
+  /** Attention came back: light at the heart, and gold flowers on the twigs that appear next. */
+  internal fun greetReturn() {
+    sinceReturnSec = 0.0
+    events += SceneEvent("fern_return", blossom.level)
   }
 
   override fun applyTheme(dark: Boolean) {
@@ -110,6 +126,22 @@ internal class FernScene(seed: Long) : PracticeScene {
         radius = max(size.width, size.height) * 0.7f,
       ),
     )
+
+    // The light of a return: rises in under a second, then fades over a few, behind the fern.
+    val glow = returnGlow(sinceReturnSec)
+    if (glow > 0.01f) {
+      val (gx, gy) = fern.fixedPointOnScreen(size.width, size.height)
+      val radius = minOf(size.width, size.height) * GLOW_RADIUS
+      drawCircle(
+        brush = Brush.radialGradient(
+          colors = listOf(greyed(p.returnGlow, desat).copy(alpha = GLOW_ALPHA * glow), Color.Transparent),
+          center = Offset(gx.toFloat(), gy.toFloat()),
+          radius = radius,
+        ),
+        radius = radius,
+        center = Offset(gx.toFloat(), gy.toFloat()),
+      )
+    }
 
     val amp = swayAmplitude
     val t = time
@@ -190,18 +222,31 @@ internal class FernScene(seed: Long) : PracticeScene {
     // it grows, and drift outward with the zoom: the older spiral keeps the flowers it earned.
     flowers.beginFrame()
     val budPx = (FLOWER_BUD_DP * dp).toFloat()
+    val returning = sinceReturnSec < RETURN_FLOWERS_SEC
+    val gold = greyed(p.returnBloom, desat * 0.8f)
     val fullPx = (FLOWER_FULL_DP * dp).toFloat()
     val openAtPx = (FLOWER_OPEN_AT_DP * dp).toFloat()
     for (s in segments) {
-      val age = flowers.flowerAge(s.id, FractalFern.unit(s.id, 11), share)
+      // Just after a return, nearly every new twig flowers, in gold.
+      val chance = if (returning) max(share, RETURN_FLOWER_CHANCE) else share
+      val age = flowers.flowerAge(s.id, FractalFern.unit(s.id, 11), chance, mark = returning)
       if (age < 0) continue
+      val isReturn = flowers.lastMarked
       val open = (s.lengthPx / openAtPx).coerceIn(0f, 1f)
-      val radius = budPx + (fullPx - budPx) * open * (0.8f + 0.4f * FractalFern.unit(s.id, 12).toFloat())
+      var radius = budPx + (fullPx - budPx) * open * (0.8f + 0.4f * FractalFern.unit(s.id, 12).toFloat())
       // A bud fades in with its twig (the newest twigs are barely drawn yet), and over a second for
       // flowers first seen already large, on the first frame of a session.
       val alpha = 0.9f * minOf(1f, age / 30f) * s.growth
       if (alpha < 0.02f) continue
-      drawCircle(color = bloom.copy(alpha = alpha), radius = radius, center = Offset(s.x1, s.y1))
+      val centre = Offset(s.x1, s.y1)
+      if (isReturn) {
+        radius *= RETURN_FLOWER_SCALE
+        // A faint halo, so the gold reads as light rather than paint.
+        drawCircle(color = gold.copy(alpha = alpha * 0.22f), radius = radius * 2.4f, center = centre)
+        drawCircle(color = gold.copy(alpha = alpha), radius = radius, center = centre)
+      } else {
+        drawCircle(color = bloom.copy(alpha = alpha), radius = radius, center = centre)
+      }
     }
   }
 
@@ -219,11 +264,38 @@ internal class FernScene(seed: Long) : PracticeScene {
     val ink: Color,
     val blossom: Color,
     val mist: Color,
+    /** The flowers of a return, and the light that rises with them. */
+    val returnBloom: Color,
+    val returnGlow: Color,
   )
 
   internal companion object {
     /** Chance that a newly appearing twig flowers, for a blossom level 0..1. */
     fun blossomDensity(level: Double): Double = MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * level.coerceIn(0.0, 1.0)
+
+    /**
+     * The light of a return, 0..1: rises over about [GLOW_RISE_SEC], peaks near 0.8 s, then fades
+     * over a few seconds ([GLOW_FADE_SEC]).
+     */
+    fun returnGlow(sinceSec: Double): Float {
+      if (sinceSec > GLOW_FADE_SEC * 5) return 0f
+      val raw = (1.0 - exp(-sinceSec / GLOW_RISE_SEC)) * exp(-sinceSec / GLOW_FADE_SEC)
+      return (raw / GLOW_PEAK).toFloat().coerceIn(0f, 1f)
+    }
+
+    const val GLOW_RISE_SEC = 0.35
+    const val GLOW_FADE_SEC = 3.0
+    /** The peak of the raw envelope, so [returnGlow] reaches 1. */
+    val GLOW_PEAK = run {
+      val tPeak = GLOW_RISE_SEC * kotlin.math.ln(1.0 + GLOW_FADE_SEC / GLOW_RISE_SEC)
+      (1.0 - exp(-tPeak / GLOW_RISE_SEC)) * exp(-tPeak / GLOW_FADE_SEC)
+    }
+    const val GLOW_RADIUS = 0.3f
+    const val GLOW_ALPHA = 0.3f
+    /** For this long after a return, new twigs flower in gold, with this chance and size. */
+    const val RETURN_FLOWERS_SEC = 3.0
+    const val RETURN_FLOWER_CHANCE = 0.8
+    const val RETURN_FLOWER_SCALE = 1.25f
 
     const val MIN_BLOSSOM = 0.01
     const val MAX_BLOSSOM = 0.35
@@ -258,6 +330,9 @@ internal class FernScene(seed: Long) : PracticeScene {
       ink = Color(0xFF94B8B1),
       blossom = Color(0xFFC995A6),
       mist = Color(0xFF5F7F7E),
+      // A muted, warm gold: it should read as light on the teal, not glare on a long sit.
+      returnBloom = Color(0xFFD9C08A),
+      returnGlow = Color(0xFFD9C08A),
     )
     val LIGHT = Palette(
       backgroundCentre = Color(0xFFA7CAC5),
@@ -265,6 +340,8 @@ internal class FernScene(seed: Long) : PracticeScene {
       ink = Color(0xFF10292C),
       blossom = Color(0xFFC24F76),
       mist = Color(0xFFDCE8E6),
+      returnBloom = Color(0xFFA8731C),
+      returnGlow = Color(0xFFF6E3B0),
     )
 
     /** [color] moved towards a grey of the same lightness by [amount]. */
@@ -300,5 +377,29 @@ internal class BlossomMeter {
     /** How far above typical counts as "well above": full build speed from 0.7 up. */
     const val DRIVE_SPAN = 0.2f
     const val FADE_SLOWER = 2f
+  }
+}
+
+/**
+ * Spots a return: a settled window after mind wandering or sinking, the same rule as the session's
+ * closing card. Each scored window counts once, however many simulation steps it spans.
+ */
+internal class ReturnWatch {
+  private var lastWindowAtMs = Long.MIN_VALUE
+  private var drifted = false
+
+  /** True on the step whose new window is a return. */
+  fun update(input: NeuroInput): Boolean {
+    if (input.atMs == 0L || input.atMs == lastWindowAtMs) return false
+    lastWindowAtMs = input.atMs
+    when (input.state) {
+      StateLabel.SETTLED -> if (drifted) {
+        drifted = false
+        return true
+      }
+      StateLabel.MIND_WANDERING, StateLabel.SINKING -> drifted = true
+      else -> Unit
+    }
+    return false
   }
 }

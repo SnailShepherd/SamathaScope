@@ -348,6 +348,8 @@
   <string name="guide_fern_sway_why">Restlessness: the twigs go still as you settle.</string>
   <string name="guide_fern_blossom">Blossom</string>
   <string name="guide_fern_blossom_why">Builds while you stay above your usual level. New flowers open at the centre and stay.</string>
+  <string name="guide_fern_return">Golden flowers</string>
+  <string name="guide_fern_return_why">A return: each time attention comes back, a soft light rises and the newest twigs flower in gold.</string>
   <string name="guide_fern_grey">Fading to grey</string>
   <string name="guide_fern_grey_why">Sinking: the mind dulling toward sleep.</string>
   <string name="guide_tower_sway">Stone swinging on the rope</string>

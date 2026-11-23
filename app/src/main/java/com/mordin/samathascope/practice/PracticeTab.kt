@@ -289,6 +289,7 @@ private fun PracticeGuide(
       rows = listOf(
         R.string.guide_fern_sway to R.string.guide_fern_sway_why,
         R.string.guide_fern_blossom to R.string.guide_fern_blossom_why,
+        R.string.guide_fern_return to R.string.guide_fern_return_why,
         R.string.guide_fern_grey to R.string.guide_fern_grey_why,
         R.string.guide_mist to R.string.guide_mist_why,
       ),
