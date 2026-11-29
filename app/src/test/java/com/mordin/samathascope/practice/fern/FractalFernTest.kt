@@ -128,6 +128,64 @@ class FractalFernTest {
   }
 
   @Test
+  fun fixedPoint_isTheAnchorOnlyOnceTheFrondIsOpen() {
+    for (seed in listOf(1L, 42L, 0x7EEL, 2026L)) {
+      val fern = FractalFern(seed)
+      fern.setPhase(0.0)
+      // Coiled: the coil's centre is framed near the middle of the screen, not at the fixed point.
+      fern.unfurl = 0.0
+      val (cx, cy) = fern.focusOnScreen(width, height)
+      assertThat(cx).isWithin(1e-6).of(width * FractalFern.COIL_ANCHOR_X)
+      assertThat(cy).isWithin(1e-6).of(height * FractalFern.COIL_ANCHOR_Y)
+      // Open: the zoom's fixed point sits at the anchor.
+      fern.unfurl = 1.0
+      val (x, y) = fern.focusOnScreen(width, height)
+      assertThat(x).isWithin(1e-6).of(width * FractalFern.ANCHOR_X)
+      assertThat(y).isWithin(1e-6).of(height * FractalFern.ANCHOR_Y)
+    }
+  }
+
+  @Test
+  fun fiddlehead_uncurlsInPlaceAroundItsOwnCentre() {
+    for (seed in listOf(1L, 42L, 0x7EEL, 2026L)) {
+      val fern = FractalFern(seed)
+      fern.setPhase(0.0)
+      for (step in 0..10) {
+        fern.unfurl = step / 10.0
+        val segments = ArrayList<FractalFern.Segment>()
+        fern.visibleSegments(width, height, segments)
+        assertThat(segments.size).isGreaterThan(50)
+        assertThat(segments.size).isLessThan(FractalFern.MAX_SEGMENTS)
+        for (s in segments) {
+          assertThat(s.x0.isFinite() && s.y0.isFinite() && s.x1.isFinite() && s.y1.isFinite()).isTrue()
+        }
+        // The painted frond keeps reaching the view's focus: the coil uncurls around it, in place.
+        val (fx, fy) = fern.focusOnScreen(width, height)
+        val nearest = segments.minOf { s ->
+          kotlin.math.hypot(s.x1.toDouble() - fx, s.y1.toDouble() - fy)
+        }
+        assertThat(nearest).isLessThan(0.2 * minOf(width, height))
+      }
+    }
+  }
+
+  @Test
+  fun fullyCoiled_isACompactFiddleheadAtTheCoilCentre() {
+    for (seed in listOf(1L, 42L, 0x7EEL, 2026L)) {
+      val fern = FractalFern(seed)
+      fern.setPhase(0.0)
+      fern.unfurl = 0.0
+      val segments = ArrayList<FractalFern.Segment>()
+      fern.visibleSegments(width, height, segments)
+      assertThat(segments.size).isGreaterThan(100)
+      val (fx, fy) = fern.focusOnScreen(width, height)
+      for (s in segments) {
+        assertThat(kotlin.math.hypot(s.x0.toDouble() - fx, s.y0.toDouble() - fy)).isLessThan(0.65 * minOf(width, height))
+      }
+    }
+  }
+
+  @Test
   fun branchIds_stayTheSameAsTheZoomRuns() {
     val fern = FractalFern(13L)
     val before = segmentsAt(fern, fern.cyclePhase).associateBy { it.id }

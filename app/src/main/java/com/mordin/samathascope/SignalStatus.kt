@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,8 @@ internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Mo
   Box(
     contentAlignment = Alignment.Center,
     modifier = modifier
+      // A full 48 dp touch target around the small dot.
+      .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
       .clickable(onClick = onClick)
       .padding(horizontal = 14.dp, vertical = 12.dp)
       .semantics { contentDescription = description },

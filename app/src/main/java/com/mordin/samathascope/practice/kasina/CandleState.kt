@@ -71,6 +71,16 @@ internal class CandleState {
     flameAtSnuff = flame
   }
 
+  /** Out at once, with no snuffing: for a session that ended while nobody watched the flame. */
+  fun extinguish() {
+    snuffAge = -1f
+    flame = 0f
+    ember = 0f
+    swell = 0f
+    halo = 0f
+    wisp = 0f
+  }
+
   /** One step after the session ended, while [snuffing]. */
   fun settle(dt: Float) {
     if (snuffAge < 0f) return

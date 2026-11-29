@@ -31,20 +31,27 @@ import kotlin.math.sin
  * the grown frond remembers the session.
  *
  * And it greets every return. When attention comes back (a settled window after mind wandering or
- * sinking, counted as on the closing card), a soft light rises at the tip, a drop of gold ink blooms
- * into the paper there and dries away, and a new pinna flowers in gold: one golden flower per return.
+ * sinking, counted as on the closing card), a soft light rises at the tip and a new pinna there
+ * flowers in gold: one golden flower per return.
  * They drift outward too, a quiet record of each return: the app rewards coming back, not only
  * staying. While the mind sinks, besides the greying, a low mist gathers and clears again.
  *
- * Each session begins with a fiddlehead: the frond unrolls while the baseline is calibrated (or over
- * a few seconds without one), from the base outward, and only then does the zoom begin, easing in.
+ * Each session begins with a fiddlehead, slightly uncoiled already: the frond unrolls while the
+ * baseline is calibrated (or over a few seconds without one), from the base outward, framed near
+ * the middle of the screen, and only then does the zoom begin, easing in towards the zoom centre.
+ * Only once the calibration is done does the frond have a fixed point: a small fixed mark at the
+ * zoom centre, as the background's glow settles on it, so the gaze can rest there while the view
+ * drifts into the tip. While the fiddlehead uncurls there is no mark.
  */
 internal class FernScene(seed: Long) : PracticeScene {
-  override val maxFps: Int get() = 30
+  // 20 frames a second: the zoom and sway are slow, and on a 60 Hz screen every frame still lasts
+  // the same three refreshes, so it moves evenly; a third less work than 30.
+  override val maxFps: Int get() = 20
   override val mistColor: Color get() = palette.mist
 
-  // Coiled from the start, so before a session the page shows the fiddlehead waiting to open.
-  private val fern = FractalFern(seed = FractalFern.mix(seed, 0x7EE)).apply { unfurl = 0.0 }
+  // Slightly uncoiled from the start, so before a session the page shows a young fiddlehead
+  // waiting to open, not a tight ball.
+  private val fern = FractalFern(seed = FractalFern.mix(seed, 0x7EE)).apply { unfurl = START_UNFURL }
   private val segments = ArrayList<FractalFern.Segment>(FractalFern.MAX_SEGMENTS)
   private val painter = FernPainter()
   private val paint = android.graphics.Paint().apply { isAntiAlias = true }
@@ -76,18 +83,11 @@ internal class FernScene(seed: Long) : PracticeScene {
   private val returns = ReturnWatch()
   /** Calibration progress, and how far the fiddlehead has unrolled towards it. */
   private var calibration = 1f
-  private var unfurled = 0.0
+  private var unfurled = START_UNFURL
   /** 0..1 as the zoom eases in after the frond has opened. */
   private var zoomIn = 0.0
   /** The low mist of sinking, 0..1. */
   private var mist = 0.0
-  // A few ink blooms on the paper, newest last: where, how old, and their shape's seed.
-  private val bloomX = FloatArray(MAX_BLOOMS)
-  private val bloomY = FloatArray(MAX_BLOOMS)
-  private val bloomAge = FloatArray(MAX_BLOOMS) { Float.MAX_VALUE }
-  private var bloomCount = 0
-  private var bloomPending = false
-  private val paperInk = InkMesh()
   private val mistPaint = android.graphics.Paint().apply { isAntiAlias = true }
   private var mistShaderColor = 0
   private var sinceReturnSec = Double.MAX_VALUE
@@ -112,7 +112,6 @@ internal class FernScene(seed: Long) : PracticeScene {
     mist += (mistTarget - mist) * (1.0 - exp(-dt / if (mistTarget > mist) MIST_RISE_SEC else MIST_CLEAR_SEC))
     blossom.update(dt, input)
     sinceReturnSec += dt
-    for (k in 0 until bloomCount) bloomAge[k] += dt
     if (returns.update(input)) greetReturn()
 
     // The fiddlehead unrolls after the calibration, a second or so behind it, and never faster than
@@ -137,7 +136,6 @@ internal class FernScene(seed: Long) : PracticeScene {
     sinceReturnSec = 0.0
     goldLeft = RETURN_FLOWERS
     lastGoldAt = Double.NEGATIVE_INFINITY
-    bloomPending = true
     events += SceneEvent("fern_return", blossom.level)
   }
 
@@ -152,13 +150,40 @@ internal class FernScene(seed: Long) : PracticeScene {
   override fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean) {
     val desat = desaturation.toFloat()
     val p = palette
+    // The paper's light is centred on the view's focus — under the fiddlehead while it uncurls,
+    // settling on the zoom centre (the fixed point) once the frond has opened.
+    val (focusX, focusY) = fern.focusOnScreen(size.width, size.height)
+    val anchor = Offset(focusX.toFloat(), focusY.toFloat())
     drawRect(
       brush = Brush.radialGradient(
         colors = listOf(greyed(p.backgroundCentre, desat), greyed(p.backgroundEdge, desat)),
-        center = Offset(size.width / 2, size.height * FractalFern.ANCHOR_Y.toFloat()),
+        center = anchor,
         radius = max(size.width, size.height) * 0.8f,
       ),
     )
+    // The still point itself, only once the calibration is done and the frond has opened: a small
+    // fixed mark at the zoom centre (where the frond's tip sits and the camera is anchored), fading
+    // in with the zoom, so the gaze can rest there while the view drifts into the tip. A warm halo,
+    // and a dot in the stem ink so it reads on the pale paper as on the dark. While the fiddlehead
+    // is still uncurling there is no mark — the uncurling is the thing to watch.
+    if (zoomIn > 0.01) {
+      val fade = zoomIn.toFloat()
+      val mark = greyed(p.returnGlow, desat)
+      drawCircle(
+        brush = Brush.radialGradient(
+          colors = listOf(mark.copy(alpha = STILL_HALO_ALPHA * fade), Color.Transparent),
+          center = anchor,
+          radius = STILL_HALO_DP * density,
+        ),
+        radius = STILL_HALO_DP * density,
+        center = anchor,
+      )
+      drawCircle(
+        color = greyed(p.inks[FernPainter.STEM], desat).copy(alpha = STILL_DOT_ALPHA * fade),
+        radius = STILL_DOT_DP * density,
+        center = anchor,
+      )
+    }
 
     val amp = swayAmplitude
     val t = time
@@ -169,9 +194,10 @@ internal class FernScene(seed: Long) : PracticeScene {
       val weight = 1.0 - FractalFern.smoothstep(swayFull, swayMax, lengthPx)
       if (weight <= 0.0) 0.0 else amp * weight * sin(t * (0.6 + 0.5 * FractalFern.unit(key, 21)) + 6.283 * FractalFern.unit(key, 22))
     }
-    // The visible tip: the zoom centre lies a little beyond the last painted pinnae, in the
+    // The visible tip: the view's focus lies a little beyond the last painted pinnae, in the
     // finest part of the hook, so the light and the gold flowers gather at the painted tip instead.
-    val (fx, fy) = fern.fixedPointOnScreen(size.width, size.height)
+    val fx = focusX
+    val fy = focusY
     val leafPx = FernPainter.LEAF_LO_DP * density
     var hx = fx.toFloat()
     var hy = fy.toFloat()
@@ -185,30 +211,6 @@ internal class FernScene(seed: Long) : PracticeScene {
         hy = seg.y1
       }
     }
-
-    // A return's ink bloom, on the paper under everything else.
-    if (bloomPending) {
-      bloomPending = false
-      if (bloomCount == MAX_BLOOMS) {
-        for (k in 1 until MAX_BLOOMS) {
-          bloomX[k - 1] = bloomX[k]
-          bloomY[k - 1] = bloomY[k]
-          bloomAge[k - 1] = bloomAge[k]
-        }
-        bloomCount--
-      }
-      bloomX[bloomCount] = hx
-      bloomY[bloomCount] = hy
-      bloomAge[bloomCount] = 0f
-      bloomCount++
-    }
-    paperInk.clear()
-    val bloomRgb = greyed(p.bloomInk, desat).toArgb() and 0xFFFFFF
-    val bloomRadius = minOf(size.width, size.height) * InkBloom.RADIUS
-    for (k in 0 until bloomCount) {
-      InkBloom.paint(paperInk, bloomX[k], bloomY[k], bloomRadius, bloomAge[k], k + 31L * fern.cycles + (bloomX[k] * 7).toLong(), bloomRgb, 3f * density)
-    }
-    if (paperInk.vertexCount > 0) drawIntoCanvas { drawMesh(it.nativeCanvas, paperInk, layerAlpha = 1f) }
 
     // The light of a return: rises in under a second, then fades over a few, behind the frond.
     val glow = returnGlow(sinceReturnSec)
@@ -245,7 +247,7 @@ internal class FernScene(seed: Long) : PracticeScene {
       val dx = seg.x1 - hx
       val dy = seg.y1 - hy
       val giveGold = goldLeft > 0 && time - lastGoldAt >= GOLD_INTERVAL_SEC && dx * dx + dy * dy < heartPx * heartPx
-      val trait = (lushNow + (FractalFern.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER).coerceIn(0f, 1f)
+      val trait = clamp01(lushNow + (FractalFern.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER)
       ages[i] = flowers.flowerAge(seg.id, FractalFern.unit(seg.id, 11), if (giveGold) 1.0 else share, mark = giveGold, trait = trait)
       if (giveGold && flowers.lastWasNew) {
         goldLeft--
@@ -390,8 +392,6 @@ internal class FernScene(seed: Long) : PracticeScene {
     val inks: List<Color>,
     val mist: Color,
     val returnGlow: Color,
-    /** The gold of a return's ink bloom on the paper. */
-    val bloomInk: Color,
   )
 
   internal companion object {
@@ -410,6 +410,11 @@ internal class FernScene(seed: Long) : PracticeScene {
 
     const val GLOW_RISE_SEC = 0.35
     const val GLOW_FADE_SEC = 3.0
+    /** The still mark at the zoom centre: a halo and a dot, in dp and alpha. */
+    const val STILL_HALO_DP = 7.0f
+    const val STILL_HALO_ALPHA = 0.30f
+    const val STILL_DOT_DP = 1.8f
+    const val STILL_DOT_ALPHA = 0.85f
     /** The peak of the raw envelope, so [returnGlow] reaches 1. */
     val GLOW_PEAK = run {
       val tPeak = GLOW_RISE_SEC * kotlin.math.ln(1.0 + GLOW_FADE_SEC / GLOW_RISE_SEC)
@@ -429,8 +434,11 @@ internal class FernScene(seed: Long) : PracticeScene {
 
     const val MIN_BLOSSOM = 0.025
     const val MAX_BLOSSOM = 0.34
-    /** Branches shorter than this (dp) are not drawn at all; see [FernPainter.LEAF_LO_DP]. */
-    const val DETAIL_DP = 3.5
+    /**
+     * Branches shorter than this (dp) are not drawn at all; see [FernPainter.LEAF_LO_DP]. 6.5 rather
+     * than the 3.5 it was: about a third of the vertices, for a lighter, airier frond.
+     */
+    const val DETAIL_DP = 6.5
     /** Lushness follows calm from [LUSH_FROM] to [LUSH_TO] (0.5 is typical), ± half [LUSH_JITTER]. */
     const val LUSH_FROM = 0.3
     const val LUSH_TO = 0.8
@@ -439,8 +447,9 @@ internal class FernScene(seed: Long) : PracticeScene {
     /** The fiddlehead follows the calibration this far behind, and never opens faster than this. */
     const val UNFURL_FOLLOW_SEC = 1.2
     const val UNFURL_MIN_SEC = 6.0
+    /** How far uncurled the fiddlehead starts: a young crozier, not a tight ball. */
+    const val START_UNFURL = 0.3
     const val ZOOM_EASE_IN_SEC = 4.0
-    const val MAX_BLOOMS = 4
     const val MIST_RISE_SEC = 5.0
     const val MIST_CLEAR_SEC = 7.0
     const val MIST_ALPHA = 0.5f
@@ -481,7 +490,6 @@ internal class FernScene(seed: Long) : PracticeScene {
       ),
       mist = Color(0xFFF2F7F6),
       returnGlow = Color(0xFFF6E3B0),
-      bloomInk = Color(0xFFD9A93E),
     )
     val DARK = Palette(
       backgroundCentre = Color(0xFF1B474B),
@@ -495,7 +503,6 @@ internal class FernScene(seed: Long) : PracticeScene {
       ),
       mist = Color(0xFF5F7F7E),
       returnGlow = Color(0xFFD9C08A),
-      bloomInk = Color(0xFFE6C36E),
     )
 
     /** [color] moved towards a grey of the same lightness by [amount]. */

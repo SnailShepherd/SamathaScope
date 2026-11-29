@@ -17,6 +17,20 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
+  buildTypes {
+    // The app as a release build runs it (not debuggable, so ART compiles and inlines fully), for
+    // measuring performance: signed with the debug key, installed beside the normal app, and
+    // profileable from the shell (src/benchmark/AndroidManifest.xml). Instrumented tests run against
+    // it with -Psamathascope.testBuildType=benchmark; see PerformanceProbeTest.
+    create("benchmark") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("debug")
+      applicationIdSuffix = ".benchmark"
+      matchingFallbacks += listOf("release")
+    }
+  }
+  testBuildType = providers.gradleProperty("samathascope.testBuildType").getOrElse("debug")
+
   buildFeatures {
     compose = true
   }

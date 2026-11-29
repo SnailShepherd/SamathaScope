@@ -29,8 +29,12 @@ internal class PracticeSceneCache {
     return scenes.remove(kind)
   }
 
-  /** Puts back a scene a [reset] removed. */
-  fun restore(kind: PracticeSceneKind, scene: PracticeScene) {
+  /**
+   * Puts back a scene a [reset] removed, made for session [generation]; ignored once a newer session
+   * has begun, so an old session's scene never replaces a fresh one.
+   */
+  fun restore(kind: PracticeSceneKind, scene: PracticeScene, generation: Int) {
+    if (generation != this.generation) return
     scenes[kind] = scene
   }
 }

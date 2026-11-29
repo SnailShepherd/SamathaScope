@@ -73,6 +73,14 @@ internal class KasinaScene : PracticeScene {
     candle.calibration = progress.coerceIn(0f, 1f)
   }
 
+  override fun onShown(active: Boolean) {
+    // The session ended while the flame was off screen: it went out then, so show it unlit, not snuffed now.
+    if (wasActive && !active) {
+      candle.extinguish()
+      wasActive = false
+    }
+  }
+
   override fun step(dt: Float, input: NeuroInput) {
     // Wrapped so the shader's noise inputs stay small; the jump every hour is lost in the flicker.
     time = (time + dt) % TIME_WRAP_SEC

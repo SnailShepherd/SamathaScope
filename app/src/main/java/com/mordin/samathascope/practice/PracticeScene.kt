@@ -3,13 +3,17 @@ package com.mordin.samathascope.practice
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -62,6 +66,12 @@ interface PracticeScene {
    */
   fun onCalibration(progress: Float) {}
 
+  /**
+   * The host has just put the scene on screen; [active] says whether a session runs. A session that
+   * ended while the scene was off screen ended long ago, so its scene should not play the ending now.
+   */
+  fun onShown(active: Boolean) {}
+
   /** Events since the last call; the host records them. */
   fun drainEvents(): List<SceneEvent> = emptyList()
 }
@@ -93,6 +103,12 @@ fun SceneCanvas(
   val isRunning by rememberUpdatedState(running)
   val isActive by rememberUpdatedState(active)
 
+  // Runs once the scene is on screen, before it is first drawn.
+  DisposableEffect(scene) {
+    scene.onShown(active)
+    onDispose {}
+  }
+
   val eventSink by rememberUpdatedState(onEvents)
   val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -102,8 +118,17 @@ fun SceneCanvas(
     var lastSubmitted: NeuroInput? = null
     // A still scene needs one redraw whenever its state changes (start, pause, stop), none otherwise.
     var lastDrawnState: Pair<Boolean, Boolean>? = null
-    val minDrawIntervalNs = (1_000_000_000L / scene.maxFps) * 9 / 10
+    val drawIntervalNs = 1_000_000_000L / scene.maxFps
+    val minDrawIntervalNs = drawIntervalNs * 9 / 10
+    // The display's frame period, from the shortest gap seen between two frames.
+    var vsyncNs = 16_666_667L
     while (coroutineContext.isActive) {
+      // Nothing moves outside a session (once the still picture for the current state is drawn):
+      // sleep until a session starts, pauses or stops, instead of waking at every display frame.
+      if (!isRunning && !scene.animating && lastDrawnState == (isActive to isRunning)) {
+        snapshotFlow { isActive to isRunning }.first { it != lastDrawnState }
+        lastFrameNs = 0L
+      }
       withFrameNanos { nowNs ->
         val nowMs = nowNs / 1_000_000L
         val latest = input.value ?: NeuroInput.IDLE
@@ -112,6 +137,7 @@ fun SceneCanvas(
           lastSubmitted = latest
         }
         val frameDt = if (lastFrameNs == 0L) 0f else (nowNs - lastFrameNs) / 1e9f
+        if (lastFrameNs != 0L && nowNs - lastFrameNs in 4_000_000L until vsyncNs) vsyncNs = nowNs - lastFrameNs
         lastFrameNs = nowNs
         val sample = interpolator.current(nowMs)
         val settling = !isRunning && scene.animating
@@ -134,6 +160,14 @@ fun SceneCanvas(
         }
         val events = scene.drainEvents()
         if (events.isNotEmpty()) eventSink(events)
+      }
+      // A scene capped below the display's rate draws on every second or third display frame. Each
+      // wake-up is a whole Compose frame, so it sleeps through the ones in between, until half a
+      // display frame before the next one it draws on: it then wakes on that frame, every time.
+      if ((isRunning || scene.animating) && drawIntervalNs >= vsyncNs * 3 / 2) {
+        val wakeNs = lastDrawNs + drawIntervalNs - vsyncNs / 2
+        val sleepMs = (wakeNs - System.nanoTime()) / 1_000_000L
+        if (sleepMs > 1) delay(sleepMs)
       }
     }
   }

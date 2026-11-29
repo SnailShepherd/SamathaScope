@@ -43,11 +43,13 @@ internal fun LearnTab() {
   var viewMode by rememberSaveable { mutableStateOf(LearnViewMode.METRICS) }
 
   // No wrapping panel: the cards sit straight on the page, as on Settings and the Practice guide.
+  // At a reading width on a tablet or a phone on its side, rather than lines across the screen.
   Column(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(16.dp),
+      .padding(16.dp)
+      .cappedWidth(COLUMN_MAX_WIDTH),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

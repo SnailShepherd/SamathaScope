@@ -87,7 +87,8 @@ class TowerGameTest {
       maxDynamic = maxOf(maxDynamic, game.dynamicBodyCount())
       maxBodies = maxOf(maxBodies, game.bodyCount())
     }
-    assertThat(game.droppedCount).isAtLeast(180)
+    // A stone hooked after a slow settle hangs a moment longer before release, so a few drops slip.
+    assertThat(game.droppedCount).isAtLeast(170)
     // The live top, the hanging and the falling stone, and a few lost ones fading out.
     assertThat(maxDynamic).isAtMost(TowerGame.LIVE_STONES + 6)
     // Ground, plinth, the stones in and just below view; far-below frozen stones are pruned.

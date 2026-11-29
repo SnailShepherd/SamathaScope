@@ -131,7 +131,7 @@ internal class TowerGame(
     val stone = held ?: return
     val sling = bridle ?: return
     physics.movePivot(stone.id, pivot)
-    val releaseAt = lastDropSec + dropIntervalSec
+    val releaseAt = releaseAtSec()
     val progress = ((time - hookedAtSec) / (releaseAt - hookedAtSec).coerceAtLeast(0.5)).coerceIn(0.0, 1.0)
     val lowering = smoothstep(0.1, 0.85, progress)
     val clearance = LIFT_CLEARANCE + (RELEASE_CLEARANCE - LIFT_CLEARANCE) * lowering
@@ -251,7 +251,7 @@ internal class TowerGame(
 
   private fun maybeDrop(input: NeuroInput) {
     if (active != null || input.quality == SignalQuality.LOST) return
-    if (time - lastDropSec < dropIntervalSec) return
+    if (time < releaseAtSec()) return
     val stone = held ?: return
     physics.release(stone.id)
     held = null
@@ -267,6 +267,14 @@ internal class TowerGame(
     droppedCount++
     events += SceneEvent("stone_dropped", calm.toFloat())
   }
+
+  /**
+   * When the held stone may be released: the drop interval after the last drop, but never before it
+   * has hung [MIN_HANG_SEC] (less for a faster cadence), so a stone hooked late (after a slow
+   * settle) is still lowered first.
+   */
+  private fun releaseAtSec(): Double =
+    maxOf(lastDropSec + dropIntervalSec, hookedAtSec + minOf(MIN_HANG_SEC, dropIntervalSec * MIN_HANG_SHARE))
 
   /** Stones to draw, oldest first. */
   fun stones(): List<Stone> = stones
@@ -286,6 +294,10 @@ internal class TowerGame(
   internal companion object {
     const val NOT_YET = -1.0
     const val FIRST_DROP_AT_SEC = 3.0
+    /** Shortest time a stone hangs before release: long enough for the rope to lower it. */
+    const val MIN_HANG_SEC = 3.0
+    /** With a short drop interval, the shortest hang is this share of it instead. */
+    const val MIN_HANG_SHARE = 0.3
     const val GROUND_WIDTH = 60.0
     /** Just wider than a stone (0.5 m), so an off-centre stone falls off instead of landing beside the tower. */
     const val PLINTH_WIDTH = 0.6

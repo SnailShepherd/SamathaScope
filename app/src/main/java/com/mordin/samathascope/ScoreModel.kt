@@ -118,6 +118,11 @@ class ScoreModel {
     this.calibration = calibration
   }
 
+  /** Back to uncalibrated (neutral z-scores), keeping the artefact profile. */
+  fun clearCalibration() {
+    calibration = null
+  }
+
   fun setArtefactCalibrationProfile(profile: ArtefactCalibrationProfile) {
     artefactCalibrationProfile = profile
   }

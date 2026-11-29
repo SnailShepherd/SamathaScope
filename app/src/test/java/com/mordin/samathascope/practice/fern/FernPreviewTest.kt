@@ -14,7 +14,8 @@ import org.junit.Test
 
 /**
  * Renders the frond to PNGs with the scene's own painter, for judging the look without a phone.
- * Runs only when the RENDER_FERN environment variable names an output folder.
+ * Runs only when the RENDER_FERN environment variable names an output folder. FERN_DETAIL (dp)
+ * overrides the scene's detail limit, to compare densities.
  */
 class FernPreviewTest {
 
@@ -89,27 +90,6 @@ class FernPreviewTest {
   }
 
   @Test
-  fun renderBloomPreviews() {
-    val outDir = System.getenv("RENDER_FERN")
-    assumeTrue(outDir != null)
-    val dir = File(outDir!!).apply { mkdirs() }
-    for ((themeName, palette) in listOf("light" to FernScene.LIGHT, "dark" to FernScene.DARK)) {
-      val ages = listOf(0.3f, 1.2f, 3f, 6f, 8.5f)
-      val image = BufferedImage(300 * ages.size, 300, BufferedImage.TYPE_INT_RGB)
-      val g = image.createGraphics()
-      g.color = AwtColor(palette.backgroundCentre.toArgb())
-      g.fillRect(0, 0, image.width, image.height)
-      g.dispose()
-      val ink = InkMesh()
-      for ((i, age) in ages.withIndex()) {
-        InkBloom.paint(ink, 150f + 300f * i, 150f, 1000f * InkBloom.RADIUS, age, 7L, palette.bloomInk.toArgb() and 0xFFFFFF, 8f)
-      }
-      mesh(image, ink, layerAlpha = 1f)
-      ImageIO.write(image, "png", File(dir, "bloom_$themeName.png"))
-    }
-  }
-
-  @Test
   fun renderFernPreviews() {
     val outDir = System.getenv("RENDER_FERN")
     assumeTrue(outDir != null)
@@ -124,7 +104,7 @@ class FernPreviewTest {
           fern.setPhase(phase)
           fern.unfurl = unfurl
           val segments = ArrayList<FractalFern.Segment>()
-          fern.visibleSegments(width.toFloat(), height.toFloat(), segments, minSegmentPx = FernScene.DETAIL_DP * dp)
+          fern.visibleSegments(width.toFloat(), height.toFloat(), segments, minSegmentPx = (System.getenv("FERN_DETAIL")?.toDouble() ?: FernScene.DETAIL_DP) * dp)
           val n = segments.size
           // Blossom at 70%, by the scene's own rule; and three returns' gold flowers.
           val share = FernScene.blossomDensity(0.7)

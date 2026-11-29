@@ -21,7 +21,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -95,85 +94,85 @@ internal fun DashboardTab(
   onSkipArtefactCalibration: () -> Unit,
   onDismissSummary: () -> Unit,
 ) {
-  BoxWithConstraints(
+  val layout = LocalLayoutClass.current
+  val sitCard: @Composable () -> Unit = {
+    SitCard(
+      ui = ui,
+      onStartSession = onStartSession,
+      onSessionModeChange = onSessionModeChange,
+      onAutoEyesModeChange = onAutoEyesModeChange,
+      onSkipCalibration = onSkipCalibration,
+      onTogglePause = onTogglePause,
+      onStopSession = onStopSession,
+      onStartArtefactCalibration = onStartArtefactCalibration,
+      onLaterArtefactCalibration = onLaterArtefactCalibration,
+      onSkipArtefactCalibration = onSkipArtefactCalibration,
+      onDismissSummary = onDismissSummary,
+    )
+  }
+  val headset: @Composable () -> Unit = {
+    HeadsetSection(
+      ui = ui,
+      onGrantPermissions = onGrantPermissions,
+      onRefreshDevices = onRefreshDevices,
+      onSelectDevice = onSelectDevice,
+      onConnectToggle = onConnectToggle,
+      onDebugRawLoopEnabledChange = onDebugRawLoopEnabledChange,
+    )
+  }
+  val metrics: @Composable () -> Unit = {
+    MetricExplorerSection(
+      ui = ui,
+      onToggleMetric = onToggleMetric,
+      onFocusMetricInfo = onFocusMetricInfo,
+      onPanPlot = onPanMetricPlot,
+      onWindowChange = onMetricWindowChange,
+      onResetToLatest = onResetMetricPlot,
+    )
+  }
+  val signal: @Composable () -> Unit = {
+    SignalDetails(ui = ui, rawPreview = rawPreview, onPanRaw = onPanRawPlot, onResetRaw = onResetRawPlot)
+  }
+
+  Box(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
       .padding(16.dp)
   ) {
-    val wide = maxWidth > 820.dp
-
-    if (wide) {
-      Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    if (layout.shortHeight) {
+      // A phone on its side: the sit and the headset on the left, the plot on the right, so Start,
+      // Pause and Stop stay in view beside what the session is showing.
+      Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          sitCard()
+          headset()
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          metrics()
+          signal()
+        }
+      }
+    } else if (layout.width == WidthClass.EXPANDED) {
+      Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          SitCard(
-            ui = ui,
-            onStartSession = onStartSession,
-            onSessionModeChange = onSessionModeChange,
-            onAutoEyesModeChange = onAutoEyesModeChange,
-            onSkipCalibration = onSkipCalibration,
-            onTogglePause = onTogglePause,
-            onStopSession = onStopSession,
-            onStartArtefactCalibration = onStartArtefactCalibration,
-            onLaterArtefactCalibration = onLaterArtefactCalibration,
-            onSkipArtefactCalibration = onSkipArtefactCalibration,
-            onDismissSummary = onDismissSummary,
-          )
-          HeadsetSection(
-            ui = ui,
-            onGrantPermissions = onGrantPermissions,
-            onRefreshDevices = onRefreshDevices,
-            onSelectDevice = onSelectDevice,
-            onConnectToggle = onConnectToggle,
-            onDebugRawLoopEnabledChange = onDebugRawLoopEnabledChange,
-          )
-          MetricExplorerSection(
-            ui = ui,
-            onToggleMetric = onToggleMetric,
-            onFocusMetricInfo = onFocusMetricInfo,
-            onPanPlot = onPanMetricPlot,
-            onWindowChange = onMetricWindowChange,
-            onResetToLatest = onResetMetricPlot,
-          )
+          sitCard()
+          headset()
+          metrics()
         }
         Column(modifier = Modifier.weight(0.95f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          SignalDetails(ui = ui, rawPreview = rawPreview, onPanRaw = onPanRawPlot, onResetRaw = onResetRawPlot)
+          signal()
         }
       }
     } else {
       // The sit first: it is what this screen is for. The headset folds to one line once it works,
-      // and the technical readings wait behind "Signal details".
-      Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SitCard(
-          ui = ui,
-          onStartSession = onStartSession,
-          onSessionModeChange = onSessionModeChange,
-          onAutoEyesModeChange = onAutoEyesModeChange,
-          onSkipCalibration = onSkipCalibration,
-          onTogglePause = onTogglePause,
-          onStopSession = onStopSession,
-          onStartArtefactCalibration = onStartArtefactCalibration,
-          onLaterArtefactCalibration = onLaterArtefactCalibration,
-          onSkipArtefactCalibration = onSkipArtefactCalibration,
-          onDismissSummary = onDismissSummary,
-        )
-        HeadsetSection(
-          ui = ui,
-          onGrantPermissions = onGrantPermissions,
-          onRefreshDevices = onRefreshDevices,
-          onSelectDevice = onSelectDevice,
-          onConnectToggle = onConnectToggle,
-          onDebugRawLoopEnabledChange = onDebugRawLoopEnabledChange,
-        )
-        MetricExplorerSection(
-          ui = ui,
-          onToggleMetric = onToggleMetric,
-          onFocusMetricInfo = onFocusMetricInfo,
-          onPanPlot = onPanMetricPlot,
-          onWindowChange = onMetricWindowChange,
-          onResetToLatest = onResetMetricPlot,
-        )
-        SignalDetails(ui = ui, rawPreview = rawPreview, onPanRaw = onPanRawPlot, onResetRaw = onResetRawPlot)
+      // and the technical readings wait behind "Signal details". On a tablet held upright the
+      // column keeps a readable width instead of stretching.
+      Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
+        sitCard()
+        headset()
+        metrics()
+        signal()
       }
     }
   }
@@ -694,15 +693,14 @@ private fun MetricExplorerSection(
     Spacer(Modifier.height(6.dp))
     // How much of the session the plot shows, right where it matters.
     val window = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-      METRIC_WINDOW_OPTIONS.forEach { seconds ->
-        ChoiceButton(
-          label = plotWindowLabel(seconds),
-          selected = seconds == window,
-          onClick = { onWindowChange(seconds) },
-          modifier = Modifier.weight(1f).testTag("dashboard_plot_window_$seconds"),
-        )
-      }
+    // Five choices: on a narrow phone or with large text they wrap to a second row.
+    ChoiceRow(METRIC_WINDOW_OPTIONS, spacing = 4.dp) { seconds, itemModifier ->
+      ChoiceButton(
+        label = plotWindowLabel(seconds),
+        selected = seconds == window,
+        onClick = { onWindowChange(seconds) },
+        modifier = itemModifier.testTag("dashboard_plot_window_$seconds"),
+      )
     }
     Spacer(Modifier.height(8.dp))
     if (ui.metricPlotOffsetSeconds > 0) {

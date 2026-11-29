@@ -1,4 +1,4 @@
-package com.mordin.samathascope.practice.fern
+﻿package com.mordin.samathascope.practice.fern
 
 import kotlin.math.cos
 import kotlin.math.exp
@@ -135,7 +135,7 @@ internal class InkMesh {
   fun vertex(x: Float, y: Float, rgb: Int, alpha: Float) {
     xy[vertexCount * 2] = x
     xy[vertexCount * 2 + 1] = y
-    colors[vertexCount] = ((alpha * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or rgb
+    colors[vertexCount] = (clampByte((alpha * 255f + 0.5f).toInt()) shl 24) or rgb
     vertexCount++
   }
 
@@ -155,64 +155,6 @@ internal class InkMesh {
     const val MAX_CHUNK_VERTICES = 32_000
     const val MAX_CHUNKS = 64
   }
-}
-
-/**
- * A return's ink bloom: a drop of gold ink touching wet paper. It spreads fast, then slows, its edge
- * wandering as wet pigment does; as it dries the pigment gathers at its rim into a faint tide line,
- * and then it fades away. One mesh: a centre, a ring half way, the rim and a clear feather.
- */
-internal object InkBloom {
-  /** The spread's time constant, and when it has dried away. */
-  const val SPREAD_SEC = 1.1f
-  const val DRY_FROM_SEC = 3f
-  const val LIFE_SEC = 10f
-  /** Full radius, as a share of the screen's short side. */
-  const val RADIUS = 0.12f
-  const val ALPHA = 0.42f
-  private const val POINTS = 64
-  const val VERTICES = 1 + POINTS * 3
-  const val INDICES = POINTS * 3 + POINTS * 12
-
-  /** Adds the bloom at ([x], [y]), [age] seconds old, to [mesh]; [seed] shapes its edge. */
-  fun paint(mesh: InkMesh, x: Float, y: Float, radius: Float, age: Float, seed: Long, rgb: Int, feather: Float) {
-    if (age < 0f || age >= LIFE_SEC) return
-    val spread = 1f - exp(-age / SPREAD_SEC)
-    val alpha = ALPHA * FernPainter.smooth(0f, 0.3f, age) * (1f - FernPainter.smooth(DRY_FROM_SEC, LIFE_SEC, age))
-    if (alpha < 0.005f) return
-    val first = mesh.begin(VERTICES, INDICES)
-    if (first < 0) return
-    // The tide line: the pigment gathers at the rim as the bloom dries.
-    val rim = 0.5f + 0.5f * FernPainter.smooth(0.6f, 3.5f, age)
-    val r0 = radius * (0.2f + 0.8f * spread)
-    val p1 = FernPainter.unit(seed, 1) * TAU
-    val p2 = FernPainter.unit(seed, 2) * TAU
-    val p3 = FernPainter.unit(seed, 3) * TAU
-    mesh.vertex(x, y, rgb, alpha * 0.26f)
-    for (k in 0 until POINTS) {
-      val a = k * TAU / POINTS
-      // Many small wanderings, none dominant, so the edge is irregular, as a wet bloom's is.
-      val wander = 1f + 0.05f * sin(2f * a + p1) + 0.06f * sin(5f * a + p2 + age * 0.1f) +
-        0.045f * sin(7f * a + p3) + 0.035f * sin(11f * a + p1 * 1.7f) + 0.025f * sin(17f * a + p2 * 2.3f)
-      val r = r0 * wander
-      val c = cos(a)
-      val s = sin(a)
-      mesh.vertex(x + c * r * 0.72f, y + s * r * 0.72f, rgb, alpha * 0.34f)
-      mesh.vertex(x + c * r, y + s * r, rgb, alpha * rim)
-      mesh.vertex(x + c * (r + feather), y + s * (r + feather), rgb, 0f)
-    }
-    for (k in 0 until POINTS) {
-      val a = first + 1 + 3 * k
-      val b = first + 1 + 3 * ((k + 1) % POINTS)
-      mesh.triangle(first, a, b)
-      for (o in 0..1) {
-        mesh.triangle(a + o, a + o + 1, b + o + 1)
-        mesh.triangle(a + o, b + o + 1, b + o)
-      }
-    }
-  }
-
-  private const val TAU = (2.0 * Math.PI).toFloat()
 }
 
 /**
@@ -297,7 +239,8 @@ internal class FernPainter {
       }
 
       // A link of a pinna's blade, for branches in the leaf range (see [blade]).
-      if (length >= lo * 0.3f && length * MAIN_RATIO_GUESS <= hi) blade(s, lo, hi, lush[i], parentLush[i])
+      // A coiled branch (a fiddlehead) is leafy at any size: its folded pinnae make a thick lobed coil.
+      if (length >= lo * 0.3f && (length * MAIN_RATIO_GUESS <= hi || s.coil > 0.3f)) blade(s, lo, hi, lush[i], parentLush[i])
 
       // Flowers: bright ink drops overlapping into a denser heart, blooming as their branch grows.
       val age = ages[i]
@@ -344,7 +287,11 @@ internal class FernPainter {
    */
   private fun blade(s: FractalFern.Segment, lo: Float, hi: Float, l1: Float, l0: Float) {
     val length = s.lengthPx
-    val first = leaves.begin(BLADE_VERTICES, BLADE_INDICES)
+    // Most pinnae on screen are small, and there a lobe's first rising point and the wash's middle
+    // ring change nothing visible: a lighter mesh draws them alike at 40% fewer vertices (see
+    // [BladeProfile]).
+    val profile = if (length < lo * LIGHT_BELOW_LO) BladeProfile.LIGHT else BladeProfile.FULL
+    val first = leaves.begin(profile.vertices, profile.indices)
     if (first < 0) return
     val feather = maxOf(FEATHER_MIN_PX, length * FEATHER_RATIO)
     val id0 = s.parentId
@@ -359,9 +306,14 @@ internal class FernPainter {
     val skew1 = (unit(id1, 46L) - 0.5f) * SKEW
     val logLo = ln(lo * 0.5f)
     val logSpan = ln(hi * 2f) - logLo
-    val last = BLADE_T.size - 1
+    // Each lobe's own size (two lobes, two sides), hashed once per blade rather than once per row.
+    for (lobe in 0..1) {
+      for (k in 0..1) lobeSize[lobe * 2 + k] = LOBE_MIN + LOBE_RANGE * unit(id1, 90L + lobe * 2 + k)
+    }
+    val rows = profile.t
+    val last = rows.size - 1
     for (j in 0..last) {
-      val t = BLADE_T[j]
+      val t = rows[j]
       val u = 1f - t
       val x = u * u * s.x0 + 2f * u * t * s.cx + t * t * s.x1
       val y = u * u * s.y0 + 2f * u * t * s.cy + t * t * s.y1
@@ -377,9 +329,12 @@ internal class FernPainter {
       ty /= tl
       val nx = -ty
       val ny = tx
-      val scale = length * BLADE_SCALE[j]
+      val natural = length * profile.scale[j]
+      // Coiled, a branch keeps its leafy blade however large it is, no wider than a leaf-sized one.
+      val leafy = smooth(0.3f, 0.85f, s.coil)
+      val scale = natural + (minOf(natural, hi * COIL_BLADE) - natural) * leafy
       val l = l0 + (l1 - l0) * t
-      val alpha = smooth(lo * 0.3f, lo * 0.7f, scale) * (1f - smooth(hi * 0.5f, hi, scale)) * s.growth *
+      val alpha = maxOf(smooth(lo * 0.3f, lo * 0.7f, natural) * (1f - smooth(hi * 0.5f, hi, natural)), leafy) * s.growth *
         (0.86f + 0.14f * (ink0 + (ink1 - ink0) * t))
       // Lobes lean towards the tip, more upright when calm: the further out, the further forward.
       val lean = LEAN_SPLAYED + (LEAN_UPRIGHT - LEAN_SPLAYED) * l
@@ -389,33 +344,39 @@ internal class FernPainter {
       val reach = REACH_SPARSE + (REACH_LUSH - REACH_SPARSE) * l
       val skew = skew0 + (skew1 - skew0) * t
       // Deeper where the pinna is broad, paler and greener towards its tip.
-      val broad = ((ln(scale) - logLo) / logSpan).coerceIn(0f, 1f)
+      val broad = clamp01((ln(scale) - logLo) / logSpan)
       val hue = hue0 + (hue1 - hue0) * t + TIP_GREENER * (1f - broad)
       val depth = depth0 + (depth1 - depth0) * t + BASE_DEEPER * broad - TIP_PALER * (1f - broad)
       // A lobe's point: its feather runs on past it, towards the tip.
-      val ahead = if (BLADE_P[j] == 1f) feather * 0.8f else 0f
-      val lobe = BLADE_LOBE[j]
-      leaves.vertex(x, y, leafColor(hue, depth - SIDE_PALER * 0.5f), alpha * CENTRE_ALPHA)
+      val ahead = if (profile.p[j] == 1f) feather * 0.8f else 0f
+      val lobe = profile.lobe[j]
+      // The row's hue is the same for its three colours: blend the pale and deep ends once.
+      setHue(hue)
+      leaves.vertex(x, y, depthColor(depth - SIDE_PALER * 0.5f), alpha * CENTRE_ALPHA)
       for (side in SIDES) {
         // Each lobe a little different: only the lobe is scaled, so links still meet at the lamina.
-        val own = LOBE_MIN + LOBE_RANGE * unit(id1, 90L + lobe * 2 + (side + 1) / 2)
-        val ws = scale * (valley + (reach - valley) * BLADE_P[j] * own) * taper * (1f + skew * side)
-        val rgb = leafColor(hue, if (side > 0) depth - SIDE_PALER else depth)
-        val wm = ws * 0.6f
-        leaves.vertex(x + nx * side * wm + tx * wm * lean, y + ny * side * wm + ty * wm * lean, rgb, alpha * MID_ALPHA)
+        val own = lobeSize[lobe * 2 + (side + 1) / 2]
+        val ws = scale * (valley + (reach - valley) * profile.p[j] * own) * taper * (1f + skew * side)
+        val rgb = depthColor(if (side > 0) depth - SIDE_PALER else depth)
+        if (profile.middleRing) {
+          val wm = ws * 0.6f
+          leaves.vertex(x + nx * side * wm + tx * wm * lean, y + ny * side * wm + ty * wm * lean, rgb, alpha * MID_ALPHA)
+        }
         leaves.vertex(x + nx * side * ws + tx * ws * lean, y + ny * side * ws + ty * ws * lean, rgb, alpha * EDGE_ALPHA)
         val wf = ws + feather
         val af = wf * lean + ahead
         leaves.vertex(x + nx * side * wf + tx * af, y + ny * side * wf + ty * af, rgb, 0f)
       }
     }
-    // Each row is the midrib vertex, then (middle, edge, feather) for one side, then for the other.
+    // Each row is the midrib vertex, then (middle, edge, feather) for one side, then for the other
+    // (without the middle in the light profile).
+    val ring = profile.ring
     for (j in 0 until last) {
-      val a = first + j * ROW
-      val b = a + ROW
-      for (o in RING_OFFSETS) {
+      val a = first + j * profile.row
+      val b = a + profile.row
+      for (o in 0..ring step ring) {
         var inner = 0
-        for (outer in (1 + o)..(3 + o)) {
+        for (outer in (1 + o)..(ring + o)) {
           leaves.triangle(a + inner, a + outer, b + outer)
           leaves.triangle(a + inner, b + outer, b + inner)
           inner = outer
@@ -430,15 +391,22 @@ internal class FernPainter {
   /** A branch's depth, 0 (pale) to 1 (deep): its own, leaning deeper when it grew in calm. */
   private fun depthOf(id: Long, lushness: Float): Float = 0.5f * unit(id, 47L) + 0.55f * lushness - 0.03f
 
-  /** The colour (RGB) at [hue] 0..2 between the leaf hues and [depth] 0..1 from pale to deep. */
-  private fun leafColor(hue: Float, depth: Float): Int {
-    val h = hue.coerceIn(0f, (LEAF_HUES - 1).toFloat())
+  // A leaf colour (RGB) is a hue 0..2 between the leaf hues ([setHue]) and a depth 0..1 from pale
+  // to deep ([depthColor]). The pale and deep ends at the hue last given to [setHue]:
+  private var huePale = 0
+  private var hueDeep = 0
+  private val lobeSize = FloatArray(4)
+
+  private fun setHue(hue: Float) {
+    val h = clamp(hue, 0f, (LEAF_HUES - 1).toFloat())
     val i = minOf(h.toInt(), LEAF_HUES - 2)
     val f = h - i
-    val pale = mix(leafPale[i], leafPale[i + 1], f)
-    val deep = mix(leafDeep[i], leafDeep[i + 1], f)
-    return mix(pale, deep, depth.coerceIn(0f, 1f))
+    huePale = mix(leafPale[i], leafPale[i + 1], f)
+    hueDeep = mix(leafDeep[i], leafDeep[i + 1], f)
   }
+
+  /** The colour at [depth] 0..1 from pale to deep, at the hue last given to [setHue]. */
+  private fun depthColor(depth: Float): Int = mix(huePale, hueDeep, clamp01(depth))
 
   companion object {
     // Ink colour indices; the scene maps them to its theme's colours.
@@ -456,6 +424,8 @@ internal class FernPainter {
     const val LEAF_LO_DP = 7f
     /** Where a branch's side pinnae (about 0.33 of it) reach [LEAF_LO_DP] and take over. */
     const val LEAF_HI_DP = 21f
+    /** A coiled branch's blade is drawn as wide as a branch this share of [LEAF_HI_DP] long. */
+    const val COIL_BLADE = 0.7f
     const val STEM_RATIO = 0.03f
     const val STEM_MAX_DP = 2.2f
     const val STEM_PIECE_PX = 10f
@@ -499,18 +469,14 @@ internal class FernPainter {
      * at a lobe's point): two lobes, each rising along its lower edge (with a small notch) to a point
      * near its end, then dropping back to the lamina.
      */
-    private val LOBE_T = floatArrayOf(0f, 0.1f, 0.2f, 0.23f, 0.34f, 0.43f, 0.47f)
-    private val LOBE_P = floatArrayOf(0f, 0.3f, 0.52f, 0.47f, 0.8f, 1f, 0.72f)
-    private val BLADE_T = FloatArray(LOBE_T.size * 2 + 1) { j -> if (j == LOBE_T.size * 2) 1f else LOBE_T[j % LOBE_T.size] + 0.5f * (j / LOBE_T.size) }
-    private val BLADE_P = FloatArray(LOBE_T.size * 2 + 1) { j -> if (j == LOBE_T.size * 2) 0f else LOBE_P[j % LOBE_T.size] }
-    /** Which lobe (0, 1) a row belongs to, for each lobe's own size. */
-    private val BLADE_LOBE = IntArray(LOBE_T.size * 2 + 1) { j -> minOf(j / LOBE_T.size, 1) }
-    /** The local scale along a link, shrinking towards its main stem's length. */
-    private val BLADE_SCALE = FloatArray(BLADE_T.size) { j -> Math.pow(0.82, BLADE_T[j].toDouble()).toFloat() }
-    private const val ROW = 7
-    private val RING_OFFSETS = intArrayOf(0, 3)
-    private val BLADE_VERTICES = BLADE_T.size * ROW
-    private val BLADE_INDICES = (BLADE_T.size - 1) * 2 * 3 * 6
+    internal val LOBE_T = floatArrayOf(0f, 0.1f, 0.2f, 0.23f, 0.34f, 0.43f, 0.47f)
+    internal val LOBE_P = floatArrayOf(0f, 0.3f, 0.52f, 0.47f, 0.8f, 1f, 0.72f)
+    /**
+     * Blades shorter than this many times [LEAF_LO_DP] use the light profile. Up to there a lobe is a
+     * few pixels across: its first rising point (within a pixel of the straight edge) and the middle
+     * ring (between two rings of nearly the same colour and alpha) don't show.
+     */
+    const val LIGHT_BELOW_LO = 2f
     /** Roughly how long a branch's main stem is relative to it (see FractalFern.childOf). */
     const val MAIN_RATIO_GUESS = 0.86f
     const val FLOWER_MIN_DP = 2.4f
@@ -524,18 +490,69 @@ internal class FernPainter {
     fun unit(id: Long, salt: Long): Float = FractalFern.unit(id, salt).toFloat()
 
     /** RGB [a] to [b] by [f]. */
-    fun mix(a: Int, b: Int, f: Float): Int {
-      fun ch(shift: Int): Int {
-        val x = a shr shift and 0xFF
-        val y = b shr shift and 0xFF
-        return (x + (y - x) * f + 0.5f).toInt().coerceIn(0, 255) shl shift
-      }
-      return ch(16) or ch(8) or ch(0)
+    fun mix(a: Int, b: Int, f: Float): Int =
+      mixChannel(a, b, f, 16) or mixChannel(a, b, f, 8) or mixChannel(a, b, f, 0)
+
+    private fun mixChannel(a: Int, b: Int, f: Float, shift: Int): Int {
+      val x = a shr shift and 0xFF
+      val y = b shr shift and 0xFF
+      return clampByte((x + (y - x) * f + 0.5f).toInt()) shl shift
     }
 
     fun smooth(edge0: Float, edge1: Float, x: Float): Float {
-      val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+      val t = clamp01((x - edge0) / (edge1 - edge0))
       return t * t * (3f - 2f * t)
     }
   }
 }
+
+/**
+ * The rows of a blade link and the rings of each row. [FULL]: both lobes' outlines point by point
+ * (with the notch), and three rings a side (middle, edge, feather). [LIGHT], for small pinnae: each
+ * lobe without its first rising point (nearly on the line to the next), and two rings a side (edge,
+ * feather).
+ */
+internal class BladeProfile private constructor(lobePoints: IntArray, val middleRing: Boolean) {
+  /** Position along the link (0..1), outline (0 at the lamina, 1 at a lobe's point) and lobe (0, 1) per row. */
+  val t: FloatArray
+  val p: FloatArray
+  val lobe: IntArray
+  /** The local scale along the link, shrinking towards its main stem's length. */
+  val scale: FloatArray
+  /** Rings a side, vertices per row (the midrib and both sides), and the mesh's size. */
+  val ring = if (middleRing) 3 else 2
+  val row = 1 + 2 * ring
+  val vertices: Int
+  val indices: Int
+
+  init {
+    val per = lobePoints.size
+    val n = per * 2 + 1
+    t = FloatArray(n) { j -> if (j == per * 2) 1f else FernPainter.LOBE_T[lobePoints[j % per]] + 0.5f * (j / per) }
+    p = FloatArray(n) { j -> if (j == per * 2) 0f else FernPainter.LOBE_P[lobePoints[j % per]] }
+    lobe = IntArray(n) { j -> minOf(j / per, 1) }
+    scale = FloatArray(n) { j -> Math.pow(0.82, t[j].toDouble()).toFloat() }
+    vertices = n * row
+    indices = (n - 1) * 2 * ring * 6
+  }
+
+  companion object {
+    val FULL = BladeProfile(intArrayOf(0, 1, 2, 3, 4, 5, 6), middleRing = true)
+    val LIGHT = BladeProfile(intArrayOf(0, 2, 3, 4, 5, 6), middleRing = false)
+  }
+}
+
+// Clamps for the per-vertex paths, where they run hundreds of thousands of times a second: the
+// library's coerceIn is a call ART does not inline here (it also checks its range), and it cost about
+// a sixth of the fern's frame. Same results as coerceIn for every input, NaN included.
+@Suppress("NOTHING_TO_INLINE")
+internal inline fun clamp(x: Float, lo: Float, hi: Float): Float = if (x < lo) lo else if (x > hi) hi else x
+
+@Suppress("NOTHING_TO_INLINE")
+internal inline fun clamp01(x: Float): Float = if (x < 0f) 0f else if (x > 1f) 1f else x
+
+@Suppress("NOTHING_TO_INLINE")
+internal inline fun clamp(x: Double, lo: Double, hi: Double): Double = if (x < lo) lo else if (x > hi) hi else x
+
+@Suppress("NOTHING_TO_INLINE")
+internal inline fun clampByte(x: Int): Int = if (x < 0) 0 else if (x > 255) 255 else x

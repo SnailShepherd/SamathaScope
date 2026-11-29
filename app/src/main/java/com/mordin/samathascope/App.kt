@@ -15,9 +15,22 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.unit.dp
@@ -89,68 +102,33 @@ private fun MainScreen(vm: MainViewModel) {
 
   // Android 13+ hides the "Session running" notification without this permission. It is asked for
   // when a session starts, where the reason is obvious, and the session starts whatever the answer.
+  // The eyes state asked for by the start that is waiting on the permission answer (null: the remembered one).
+  val pendingStartMode = remember { arrayOfNulls<SessionMode>(1) }
   val notificationPermissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission()
-  ) { _ -> vm.startSession() }
-  val startSession: () -> Unit = {
+  ) { _ -> vm.startSession(pendingStartMode[0]) }
+  val startSessionIn: (SessionMode?) -> Unit = { mode ->
     val needsNotificationPermission =
       ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
       PackageManager.PERMISSION_GRANTED
     if (needsNotificationPermission) {
+      pendingStartMode[0] = mode
       // After a permanent denial the system answers at once, so this never blocks starting.
       notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     } else {
-      vm.startSession()
+      vm.startSession(mode)
     }
   }
-  // Practice scenes are watched with open eyes, so their sessions use the eyes-open baseline.
-  val startPracticeSession: () -> Unit = {
-    vm.setSessionMode(SessionMode.EYES_OPEN)
-    startSession()
-  }
+  val startSession: () -> Unit = { startSessionIn(null) }
+  // Practice scenes are watched with open eyes, so their sessions use the eyes-open baseline, for
+  // this session only: the remembered eyes state is left as it is.
+  val startPracticeSession: () -> Unit = { startSessionIn(SessionMode.EYES_OPEN) }
 
-  // No title bar: the screen goes to content. The signal dot in the tab row shows quality from every tab.
-  val snackbarHost = remember { SnackbarHostState() }
-  CompositionLocalProvider(LocalSnackbarHost provides snackbarHost) {
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
-      // A slow vertical wash behind everything, so the flat palette gets a little depth.
-      val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-      val wash = if (dark) {
-        listOf(BackgroundDarkTop, BackgroundDarkBottom)
-      } else {
-        listOf(BackgroundLightTop, BackgroundLightBottom)
-      }
-      Column(
-        modifier = Modifier
-          .padding(padding)
-          .fillMaxSize()
-          .background(Brush.verticalGradient(wash))
-      ) {
-        // The tab row sits straight on the wash, separated by a hairline rather than a filled strip.
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          SignalDot(ui = ui, onClick = { vm.selectTab(AppTab.DASHBOARD) })
-          PrimaryTabRow(
-            selectedTabIndex = ui.selectedTab.ordinal,
-            containerColor = Color.Transparent,
-            modifier = Modifier.weight(1f),
-          ) {
-            AppTab.entries.forEach { tab ->
-              // Content-slot tabs with slim side padding, so all four labels fit at one size (the
-              // text slot's 16 dp padding squeezed "Dashboard" smaller than the rest). The label
-              // still shrinks to fit at large font sizes.
-              Tab(
-                selected = ui.selectedTab == tab,
-                onClick = { vm.selectTab(tab) },
-              ) {
-                FittedLabel(tabLabel(tab), modifier = Modifier.padding(horizontal = 2.dp, vertical = 16.dp))
-              }
-            }
-          }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-
+  // The selected tab, laid out for the area it gets (beside the rail, or under the tab row).
+  val tabContent: @Composable (Modifier) -> Unit = { modifier ->
+    BoxWithConstraints(modifier = modifier) {
+      val layout = LayoutClass.of(maxWidth, maxHeight, LocalDensity.current.fontScale)
+      CompositionLocalProvider(LocalLayoutClass provides layout) {
         when (ui.selectedTab) {
           AppTab.DASHBOARD -> DashboardTab(
             ui = ui,
@@ -214,6 +192,115 @@ private fun MainScreen(vm: MainViewModel) {
           AppTab.LEARN -> LearnTab()
         }
       }
+    }
+  }
+
+  // No title bar: the screen goes to content. The signal dot beside the tabs shows quality from every tab.
+  val snackbarHost = remember { SnackbarHostState() }
+  CompositionLocalProvider(LocalSnackbarHost provides snackbarHost) {
+    // Safe drawing, not just the system bars: on a phone held sideways the camera cutout sits at
+    // one side, and nothing may hide under it.
+    Scaffold(
+      snackbarHost = { SnackbarHost(snackbarHost) },
+      contentWindowInsets = WindowInsets.safeDrawing,
+    ) { padding ->
+      // A slow vertical wash behind everything, so the flat palette gets a little depth.
+      val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+      val wash = if (dark) {
+        listOf(BackgroundDarkTop, BackgroundDarkBottom)
+      } else {
+        listOf(BackgroundLightTop, BackgroundLightBottom)
+      }
+      val divider = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+      BoxWithConstraints(
+        modifier = Modifier
+          .padding(padding)
+          .fillMaxSize()
+          .background(Brush.verticalGradient(wash))
+      ) {
+        val window = LayoutClass.of(maxWidth, maxHeight, LocalDensity.current.fontScale)
+        if (usesNavigationRail(window)) {
+          // Tablets, unfolded foldables and phones on their side: a rail at the side gives the
+          // content the full height, which a sideways phone cannot spare for a tab row.
+          Row(modifier = Modifier.fillMaxSize()) {
+            AppRail(ui = ui, onSelect = vm::selectTab)
+            VerticalDivider(color = divider)
+            tabContent(Modifier.weight(1f).fillMaxHeight())
+          }
+        } else {
+          Column(modifier = Modifier.fillMaxSize()) {
+            // The tab row sits straight on the wash, separated by a hairline rather than a filled strip.
+            AppTabRow(ui = ui, largeFont = window.largeFont, onSelect = vm::selectTab)
+            HorizontalDivider(color = divider)
+            tabContent(Modifier.weight(1f).fillMaxWidth())
+          }
+        }
+      }
+    }
+  }
+}
+
+/** The top tabs of a phone held upright, with the signal dot before them. */
+@Composable
+private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Unit) {
+  val tabs: @Composable () -> Unit = {
+    AppTab.entries.forEach { tab ->
+      // Content-slot tabs with slim side padding, so all four labels fit at one size (the text
+      // slot's 16 dp padding squeezed "Dashboard" smaller than the rest).
+      Tab(
+        selected = ui.selectedTab == tab,
+        onClick = { onSelect(tab) },
+        modifier = Modifier.testTag("tab_${tab.name.lowercase()}"),
+      ) {
+        FittedLabel(
+          tabLabel(tab),
+          modifier = Modifier.padding(horizontal = if (largeFont) 12.dp else 2.dp, vertical = 16.dp),
+        )
+      }
+    }
+  }
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    SignalDot(ui = ui, onClick = { onSelect(AppTab.DASHBOARD) })
+    if (largeFont) {
+      // With large text the four labels no longer fit side by side at a readable size: they keep
+      // their size and the row scrolls instead.
+      PrimaryScrollableTabRow(
+        selectedTabIndex = ui.selectedTab.ordinal,
+        containerColor = Color.Transparent,
+        edgePadding = 0.dp,
+        modifier = Modifier.weight(1f),
+        tabs = tabs,
+      )
+    } else {
+      PrimaryTabRow(
+        selectedTabIndex = ui.selectedTab.ordinal,
+        containerColor = Color.Transparent,
+        modifier = Modifier.weight(1f),
+        tabs = tabs,
+      )
+    }
+  }
+}
+
+/** The side rail of wider and shorter windows: the signal dot, then the four tabs. */
+@Composable
+private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit) {
+  NavigationRail(
+    containerColor = Color.Transparent,
+    // The scaffold has already applied the window insets.
+    windowInsets = WindowInsets(0, 0, 0, 0),
+    header = { SignalDot(ui = ui, onClick = { onSelect(AppTab.DASHBOARD) }) },
+    // A sideways phone with large text may be shorter than the rail.
+    modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+  ) {
+    AppTab.entries.forEach { tab ->
+      NavigationRailItem(
+        selected = ui.selectedTab == tab,
+        onClick = { onSelect(tab) },
+        icon = { TabIcon(tab) },
+        label = { FittedLabel(tabLabel(tab), style = MaterialTheme.typography.labelMedium) },
+        modifier = Modifier.testTag("tab_${tab.name.lowercase()}"),
+      )
     }
   }
 }

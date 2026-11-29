@@ -1,6 +1,7 @@
 package com.mordin.samathascope
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,13 +54,9 @@ internal fun SettingsTab(
   onStartDebugRawLoopCapture: () -> Unit,
   onCancelDebugRawLoopCapture: () -> Unit,
 ) {
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp)
-  ) {
+  val layout = LocalLayoutClass.current
+  // What the session listens to and how it sounds.
+  val soundPanels: @Composable () -> Unit = {
     // What every sound and game follows comes first.
     Panel {
       PanelTitle(R.string.settings_session_title, info = infoOf(R.string.section_feedback_source to R.string.feedback_source_helper))
@@ -101,7 +98,9 @@ internal fun SettingsTab(
       }
       SoundReset(ui.soundscape, onSoundscapeChange)
     }
-
+  }
+  // Recording, appearance and developer options.
+  val otherPanels: @Composable () -> Unit = {
     Panel {
       PanelTitle(R.string.settings_data_title, info = infoOf(R.string.share_last_session to R.string.share_last_session_helper, R.string.notch_50_enabled to R.string.notch_50_helper))
       // Recording, when it was last made, and sharing it read as one sequence; the filter follows.
@@ -138,22 +137,20 @@ internal fun SettingsTab(
 
     Panel {
       PanelTitle(R.string.settings_appearance_title)
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeMode.entries.forEach { mode ->
-          CompactActionButton(
-            label = stringResource(
-              when (mode) {
-                ThemeMode.SYSTEM -> R.string.theme_system
-                ThemeMode.LIGHT -> R.string.theme_light
-                ThemeMode.DARK -> R.string.theme_dark
-              }
-            ),
-            enabled = true,
-            filled = ui.themeMode == mode,
-            onClick = { onThemeModeChange(mode) },
-            modifier = Modifier.weight(1f),
-          )
-        }
+      ChoiceRow(ThemeMode.entries) { mode, itemModifier ->
+        CompactActionButton(
+          label = stringResource(
+            when (mode) {
+              ThemeMode.SYSTEM -> R.string.theme_system
+              ThemeMode.LIGHT -> R.string.theme_light
+              ThemeMode.DARK -> R.string.theme_dark
+            }
+          ),
+          enabled = true,
+          filled = ui.themeMode == mode,
+          onClick = { onThemeModeChange(mode) },
+          modifier = itemModifier,
+        )
       }
     }
 
@@ -171,6 +168,26 @@ internal fun SettingsTab(
           onStartDebugRawLoopCapture = onStartDebugRawLoopCapture,
           onCancelDebugRawLoopCapture = onCancelDebugRawLoopCapture,
         )
+      }
+    }
+  }
+
+  val spacing = Arrangement.spacedBy(16.dp)
+  val scroll = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
+  if (layout.width == WidthClass.EXPANDED) {
+    // A tablet: sound on the left, everything else on the right.
+    Box(modifier = scroll) {
+      Row(horizontalArrangement = spacing, modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
+        Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
+        Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { otherPanels() }
+      }
+    }
+  } else {
+    // One column, at a readable width on a tablet held upright or a phone on its side.
+    Box(modifier = scroll) {
+      Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
+        soundPanels()
+        otherPanels()
       }
     }
   }

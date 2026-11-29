@@ -38,15 +38,46 @@ object BellSoundPlayer {
    * loudness): a short tick per movement, a held tone for a held tension.
    */
   fun playTask(level: Float, marks: List<Mark>) {
+    stopTask()
     if (level <= 0f) return
+    val token = synchronized(taskLock) { taskToken }
     val end = marks.maxOfOrNull { if (it is Mark.Hold) it.until + 0.4 else (it as Mark.Tick).at + 0.5 } ?: 0.45
     Thread {
       try {
         val pcm = renderTask(SAMPLE_RATE, maxOf(0.45, end), level.coerceAtMost(2f), marks)
-        playPcm(pcm, pcm.size.toDouble() / SAMPLE_RATE)
+        // Register the track so stopTask can cut it; a stop that came while rendering cancels it.
+        playPcm(pcm, pcm.size.toDouble() / SAMPLE_RATE) { track ->
+          synchronized(taskLock) {
+            if (token != taskToken) {
+              false
+            } else {
+              taskTrack = track
+              true
+            }
+          }
+        }
       } catch (_: Throwable) {
+      } finally {
+        synchronized(taskLock) { if (token == taskToken) taskTrack = null }
       }
     }.start()
+  }
+
+  private val taskLock = Any()
+  private var taskTrack: AudioTrack? = null
+  /** Bumped by every stop, so a task rendered before it never starts. */
+  private var taskToken = 0
+
+  /**
+   * Cuts the current artefact task's sounds short (the task was stopped, skipped or paused). Safe
+   * from any thread; does nothing when none is playing.
+   */
+  fun stopTask() {
+    val track = synchronized(taskLock) {
+      taskToken++
+      taskTrack.also { taskTrack = null }
+    }
+    try { track?.stop() } catch (_: Throwable) {}
   }
 
   /** Renders the chime plus [marks]; pure, so it is tested on the JVM. */
@@ -123,8 +154,11 @@ object BellSoundPlayer {
     }.start()
   }
 
-  /** Plays [pcm] once and waits for it to finish; call off the main thread. */
-  private fun playPcm(pcm: ShortArray, durationSeconds: Double) {
+  /**
+   * Plays [pcm] once and waits for it to finish; call off the main thread. [register] sees the track
+   * before it plays and may cancel it by returning false.
+   */
+  private fun playPcm(pcm: ShortArray, durationSeconds: Double, register: (AudioTrack) -> Boolean = { true }) {
     val track = AudioTrack.Builder()
       .setAudioAttributes(
         AudioAttributes.Builder()
@@ -142,10 +176,15 @@ object BellSoundPlayer {
       .setBufferSizeInBytes(pcm.size * 2)
       .setTransferMode(AudioTrack.MODE_STATIC)
       .build()
-    track.write(pcm, 0, pcm.size)
-    track.play()
-    Thread.sleep((durationSeconds * 1000).toLong() + 150L)
-    track.stop()
-    track.release()
+    try {
+      track.write(pcm, 0, pcm.size)
+      if (!register(track)) return
+      track.play()
+      Thread.sleep((durationSeconds * 1000).toLong() + 150L)
+      // A stopTask may have stopped it already.
+      try { track.stop() } catch (_: IllegalStateException) {}
+    } finally {
+      track.release()
+    }
   }
 }

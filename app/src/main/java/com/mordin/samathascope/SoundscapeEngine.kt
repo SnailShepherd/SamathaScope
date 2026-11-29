@@ -466,7 +466,15 @@ internal class NoiseBed(private val sampleRate: Int, private val random: Random)
 
   /** Advances the modulators by one block of [blockSec] and sets the filters for it. */
   fun prepare(blockSec: Float, calm: Float, color: NoiseColor, texture: NoiseTexture) {
-    if (texture != this.texture || color != this.color) primed = false // Re-measure for the new sound.
+    if (texture != this.texture || color != this.color) {
+      // Re-measure for the new sound: the block just rendered is the old one, so it must not prime it.
+      primed = false
+      blockSumL = 0.0
+      blockSumR = 0.0
+      flatSumL = 0.0
+      flatSumR = 0.0
+      blockCount = 0
+    }
     this.color = color
     this.texture = texture
     updateLevel(blockSec)

@@ -331,7 +331,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     if (!ui.sessionRunning || ui.calibrating || ui.sessionMode == mode) return
     sessionBaseline = calibration.baselineFor(mode)
     val baseline = calibration.buildAdaptiveCalibration(prior = sessionBaseline, mode = mode) ?: sessionBaseline
-    baseline?.let { scorer.setCalibration(it) }
+    // No baseline for this state yet: score uncalibrated (neutral) rather than against the other state's.
+    if (baseline != null) scorer.setCalibration(baseline) else scorer.clearCalibration()
     _ui.update { it.copy(sessionMode = mode, baselineProvisional = baseline == null) }
     writeRecorderSafely {
       it.appendMeta(
@@ -348,12 +349,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   /** Writes what the current Practice scene reported to practice_events.csv, if recording. */
-  fun recordPracticeEvents(kind: PracticeSceneKind, events: List<SceneEvent>) = synchronized(lock) {
+  fun recordPracticeEvents(kind: PracticeSceneKind, events: List<SceneEvent>) {
+    // Called from a scene's frame loop: the file write (and the lock the Bluetooth reader holds per
+    // window) stay off the main thread. One writer at a time keeps the rows in order.
     val atWallMs = System.currentTimeMillis()
-    writeRecorderSafely { recorder ->
-      events.forEach { recorder.appendPracticeEvent(atWallMs, kind.storageValue, it.name, it.value) }
+    val generation = _practiceGeneration.value
+    viewModelScope.launch(practiceEventsDispatcher) {
+      synchronized(lock) {
+        // Events from a session that has since ended belong to no recording.
+        if (_practiceGeneration.value != generation || !_ui.value.sessionRunning) return@synchronized
+        writeRecorderSafely { recorder ->
+          events.forEach { recorder.appendPracticeEvent(atWallMs, kind.storageValue, it.name, it.value) }
+        }
+      }
     }
   }
+
+  private val practiceEventsDispatcher = Dispatchers.IO.limitedParallelism(1)
 
   fun selectTab(tab: AppTab) {
     if (tab != AppTab.SETTINGS) stopSoundPreview()
@@ -506,7 +518,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
-  fun startSession() {
+  /**
+   * [mode] is the eyes state for this session only (Practice uses eyes open); null uses automatic
+   * eyes mode's eyes open, or the remembered state. It is never saved.
+   */
+  fun startSession(mode: SessionMode? = null) {
     stopSoundPreview()
     synchronized(lock) {
       if (_ui.value.sessionRunning || !_ui.value.eegStreamReady) return
@@ -514,7 +530,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       eegProcessor.reset()
       eegProcessor.setNotchEnabled(_ui.value.notch50Enabled)
       // Calibrate the eyes state the session will use first, so a skip after that half is enough.
-      val firstHalf = if (_ui.value.autoEyesMode) SessionMode.EYES_OPEN else _ui.value.sessionMode
+      // The session starts in that state too, so calibration finishes with its baseline.
+      val firstHalf = mode ?: if (_ui.value.autoEyesMode) SessionMode.EYES_OPEN else _ui.value.sessionMode
       calibration.reset(firstHalf)
       val firstPhase = calibrationPhaseOf(firstHalf)
       scorer.reset()
@@ -566,6 +583,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(
           sessionRunning = true,
           sessionPaused = false,
+          sessionMode = firstHalf,
           calibrating = true,
           calibrationPhase = firstPhase,
           calibrationInstruction = calibrationInstructionFor(firstPhase, calibration.calibrationSeconds),
@@ -663,7 +681,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // The closing card, for a sit long enough to have one.
     val ran = _ui.value.sessionRunning
     val elapsed = _ui.value.sessionElapsedSec
-    val summary = if (ran && elapsed >= SUMMARY_MIN_SECONDS) {
+    // Only for a sit that got past calibration to at least one scored window.
+    val summary = if (ran && elapsed >= SUMMARY_MIN_SECONDS && _ui.value.hasScore) {
       SessionSummary(durationSec = elapsed, settledSec = sessionStats.secondsSettled, returns = sessionStats.returns)
     } else {
       null
@@ -672,6 +691,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     sessionJob = null
     if (_ui.value.sessionRunning) SessionKeepAliveService.stop(ctx)
 
+    BellSoundPlayer.stopTask()
     shutdownAudioEngine()
 
     if (recorder != null) {
@@ -729,6 +749,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     pausedAtMs = nowMs()
     // Calibration and the artefact prompts are timed tasks; their clocks stop while paused.
     calibration.pause()
+    // An artefact task's ticks or held tone must not run on while its clock is stopped.
+    BellSoundPlayer.stopTask()
     _ui.update { it.copy(sessionPaused = true, audioMuted = true) }
     syncFeedbackAudioState()
   }
@@ -1006,6 +1028,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun skipArtefactCalibration() = synchronized(lock) {
+    BellSoundPlayer.stopTask()
     _ui.update {
       it.copy(
         artefactCalibrationState = it.artefactCalibrationState.copy(

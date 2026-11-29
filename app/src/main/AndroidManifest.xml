@@ -22,8 +22,7 @@
         android:name=".MainActivity"
         android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
         android:exported="true"
-        android:hardwareAccelerated="true"
-        android:screenOrientation="portrait">
+        android:hardwareAccelerated="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />

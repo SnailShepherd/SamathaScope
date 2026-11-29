@@ -60,8 +60,7 @@ class PracticeTabUiTest {
     // Driven through the ViewModel on the main thread, the way the Practice tab's buttons call it.
     scenario.onActivity {
       vm.selectTab(AppTab.PRACTICE)
-      vm.setSessionMode(SessionMode.EYES_OPEN)
-      vm.startSession()
+      vm.startSession(SessionMode.EYES_OPEN)
     }
     poll(5_000) { vm.ui.value.sessionRunning }
     assertEquals(SessionMode.EYES_OPEN, vm.ui.value.sessionMode)

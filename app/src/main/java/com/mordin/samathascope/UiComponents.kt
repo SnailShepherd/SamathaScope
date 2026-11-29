@@ -31,6 +31,13 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -59,33 +66,74 @@ import kotlin.math.roundToInt
 
 // Small building blocks shared by the tabs.
 
-/** A single-line label that shrinks its font to fit instead of wrapping or clipping. */
+/**
+ * A single-line label that shrinks its font to fit instead of wrapping or clipping, but never below
+ * [MIN_FITTED_FONT]: shrinking further would undo the user's text size. Rows that might not fit at
+ * that size wrap instead (see [ChoiceRow]).
+ */
 @Composable
 internal fun FittedLabel(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleSmall) {
+  val max = style.fontSize
+  val min = if (max.isSpecified && max.value < MIN_FITTED_FONT.value) max else MIN_FITTED_FONT
   BasicText(
     text = text,
     style = style.copy(color = LocalContentColor.current),
     maxLines = 1,
     softWrap = false,
-    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+    autoSize = TextAutoSize.StepBased(minFontSize = min, maxFontSize = max, stepSize = 0.5.sp),
     modifier = modifier,
   )
 }
+
+private val MIN_FITTED_FONT = 12.sp
 
 /** A compact one-of-several choice button whose label always fits on one line. */
 @Composable
 internal fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
   val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
   if (selected) {
-    Button(onClick = onClick, contentPadding = padding, modifier = modifier.height(44.dp)) {
+    Button(onClick = onClick, contentPadding = padding, modifier = modifier.heightIn(min = MIN_TOUCH)) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   } else {
-    OutlinedButton(onClick = onClick, contentPadding = padding, modifier = modifier.height(44.dp)) {
+    OutlinedButton(onClick = onClick, contentPadding = padding, modifier = modifier.heightIn(min = MIN_TOUCH)) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   }
 }
+
+/**
+ * Equal-width choices in one row while each gets at least [minItemWidth] (scaled with the text
+ * size), otherwise in balanced rows (five become three and two, not four and one). [item] gets the
+ * modifier that shares out the row's width.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun <T> ChoiceRow(
+  options: List<T>,
+  modifier: Modifier = Modifier,
+  minItemWidth: Dp = 64.dp,
+  spacing: Dp = 8.dp,
+  item: @Composable (option: T, itemModifier: Modifier) -> Unit,
+) {
+  BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    val minWidth = minItemWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val fit = ((maxWidth + spacing) / (minWidth + spacing)).toInt().coerceIn(1, options.size.coerceAtLeast(1))
+    val rows = (options.size + fit - 1) / fit
+    val perRow = (options.size + rows - 1) / rows.coerceAtLeast(1)
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(spacing),
+      verticalArrangement = Arrangement.spacedBy(spacing),
+      maxItemsInEachRow = perRow.coerceAtLeast(1),
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      options.forEach { option -> item(option, Modifier.weight(1f)) }
+    }
+  }
+}
+
+/** Material's minimum touch target. */
+internal val MIN_TOUCH = 48.dp
 
 @Composable
 internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
@@ -120,7 +168,7 @@ internal fun CompactActionButton(
       enabled = enabled,
       contentPadding = padding,
       colors = legibleButtonColors(),
-      modifier = modifier.height(44.dp),
+      modifier = modifier.heightIn(min = MIN_TOUCH),
     ) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
@@ -130,7 +178,7 @@ internal fun CompactActionButton(
       enabled = enabled,
       contentPadding = padding,
       colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = disabledContent()),
-      modifier = modifier.height(44.dp),
+      modifier = modifier.heightIn(min = MIN_TOUCH),
     ) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }

@@ -3,6 +3,14 @@ package com.mordin.samathascope.practice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import com.mordin.samathascope.COLUMN_MAX_WIDTH
+import com.mordin.samathascope.ChoiceRow
+import com.mordin.samathascope.LocalLayoutClass
+import com.mordin.samathascope.WidthClass
+import com.mordin.samathascope.cappedWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,25 +93,22 @@ internal fun PracticeTab(
     onDispose { view.keepScreenOn = false }
   }
 
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-      PracticeSceneKind.entries.forEach { option ->
-        ChoiceButton(
-          label = stringResource(sceneLabel(option)),
-          selected = option == kind,
-          onClick = { onSelectScene(option) },
-          modifier = Modifier
-            .weight(1f)
-            .testTag("practice_scene_${option.storageValue}"),
-        )
-      }
-    }
+  val layout = LocalLayoutClass.current
 
+  // The page picker: four choices, two by two when the space is narrow or the text large.
+  val picker: @Composable () -> Unit = {
+    ChoiceRow(PracticeSceneKind.entries) { option, itemModifier ->
+      ChoiceButton(
+        label = stringResource(sceneLabel(option)),
+        selected = option == kind,
+        onClick = { onSelectScene(option) },
+        modifier = itemModifier.testTag("practice_scene_${option.storageValue}"),
+      )
+    }
+  }
+
+  // The scene (or the guide), filling whatever room [modifier] gives it.
+  val page: @Composable (Modifier) -> Unit = { modifier ->
     if (kind.isScene) {
       val scene = remember(kind, generationValue, resetCount) { scenes.get(kind, generationValue) }
       // The fern unfurls while the baseline is calibrated.
@@ -114,9 +119,7 @@ internal fun PracticeTab(
       }
       SideEffect { scene.onCalibration(calibration) }
       Box(
-        modifier = Modifier
-          .weight(1f)
-          .fillMaxWidth()
+        modifier = modifier
           .clip(RoundedCornerShape(16.dp))
           .background(Color.Black),
       ) {
@@ -142,18 +145,11 @@ internal fun PracticeTab(
         )
       }
     } else {
-      PracticeGuide(
-        modifier = Modifier.weight(1f),
-      )
+      PracticeGuide(modifier = modifier)
     }
+  }
 
-    CalibrationControls(
-      ui = ui,
-      onSkipCalibration = onSkipCalibration,
-      onStartArtefactCalibration = onStartArtefactCalibration,
-      onSkipArtefactCalibration = onSkipArtefactCalibration,
-    )
-
+  val sessionButtons: @Composable () -> Unit = {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       if (!ui.sessionRunning) {
         CompactActionButton(
@@ -188,14 +184,18 @@ internal fun PracticeTab(
         filled = false,
         onClick = {
           val previous = scenes.reset(kind)
+          val resetGeneration = generationValue
           resetCount++
           if (ui.sessionRunning) onSceneEvents(kind, listOf(SceneEvent("scene_reset")))
           // A tall tower can be lost to a stray tap, so the reset can be taken back.
           if (previous != null) {
             scope.launch {
               if (snackbar?.showSnackbar(resetDone, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-                scenes.restore(kind, previous)
-                resetCount++
+                // The generation is read now, at Undo: a session started meanwhile wins.
+                if (generation.value == resetGeneration) {
+                  scenes.restore(kind, previous, resetGeneration)
+                  resetCount++
+                }
               }
             }
           }
@@ -205,6 +205,58 @@ internal fun PracticeTab(
           .height(48.dp)
           .testTag("practice_reset_scene"),
       )
+    }
+  }
+
+  val calibrationControls: @Composable () -> Unit = {
+    CalibrationControls(
+      ui = ui,
+      onSkipCalibration = onSkipCalibration,
+      onStartArtefactCalibration = onStartArtefactCalibration,
+      onSkipArtefactCalibration = onSkipArtefactCalibration,
+    )
+  }
+
+  if (layout.sideBySide) {
+    // A phone on its side, or a tablet: the scene takes the full height, with the picker and the
+    // session controls in a column beside it, so neither squeezes the other.
+    Row(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(16.dp),
+      horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      page(Modifier.weight(1f).fillMaxHeight())
+      Column(
+        modifier = Modifier
+          .width(if (layout.width == WidthClass.EXPANDED) SIDE_PANEL_WIDE else SIDE_PANEL_NARROW)
+          .fillMaxHeight()
+          .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        picker()
+        calibrationControls()
+        sessionButtons()
+      }
+    }
+  } else {
+    // A phone held upright (or a tablet held upright): the scene fills the width; the controls
+    // around it keep a phone's width on a tablet.
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      Box(modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) { picker() }
+      page(Modifier.weight(1f).fillMaxWidth())
+      Column(
+        modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        calibrationControls()
+        sessionButtons()
+      }
     }
   }
 }
@@ -268,12 +320,7 @@ private fun CalibrationControls(
 private fun PracticeGuide(
   modifier: Modifier = Modifier,
 ) {
-  Column(
-    modifier = modifier
-      .fillMaxWidth()
-      .verticalScroll(rememberScrollState()),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
+  val intro: @Composable () -> Unit = {
     Panel {
       GuideTitle(R.string.practice_guide_common_title)
       Text(stringResource(R.string.practice_guide_common_body), style = MaterialTheme.typography.bodySmall)
@@ -282,6 +329,8 @@ private fun PracticeGuide(
       GuideTitle(R.string.insight_return_title)
       Text(stringResource(R.string.insight_return_short), style = MaterialTheme.typography.bodySmall)
     }
+  }
+  val kasina: @Composable () -> Unit = {
     GuideScene(
       title = R.string.practice_scene_kasina_long,
       rows = listOf(
@@ -296,6 +345,8 @@ private fun PracticeGuide(
         R.string.guide_flame_unlit to R.string.guide_flame_unlit_why,
       ),
     )
+  }
+  val fern: @Composable () -> Unit = {
     GuideScene(
       title = R.string.practice_scene_fern_long,
       rows = listOf(
@@ -308,6 +359,8 @@ private fun PracticeGuide(
         R.string.guide_mist to R.string.guide_mist_why,
       ),
     )
+  }
+  val tower: @Composable () -> Unit = {
     GuideScene(
       title = R.string.practice_scene_tower_long,
       rows = listOf(
@@ -321,7 +374,39 @@ private fun PracticeGuide(
       ),
     )
   }
+
+  BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    val spacing = Arrangement.spacedBy(16.dp)
+    val scroll = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    if (maxWidth >= GUIDE_TWO_COLUMNS) {
+      // On a tablet, two columns: the introduction and the flame, then the fern and the tower.
+      Row(horizontalArrangement = spacing, modifier = scroll) {
+        Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) {
+          intro()
+          kasina()
+        }
+        Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) {
+          fern()
+          tower()
+        }
+      }
+    } else {
+      Column(verticalArrangement = spacing, modifier = scroll) {
+        intro()
+        kasina()
+        fern()
+        tower()
+      }
+    }
+  }
 }
+
+/** Width of the controls column beside a scene: a phone on its side, and a tablet. */
+private val SIDE_PANEL_NARROW = 264.dp
+private val SIDE_PANEL_WIDE = 320.dp
+
+/** The guide splits into two columns from this width. */
+private val GUIDE_TWO_COLUMNS = 720.dp
 
 @Composable
 private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composable () -> Unit = {}) {
