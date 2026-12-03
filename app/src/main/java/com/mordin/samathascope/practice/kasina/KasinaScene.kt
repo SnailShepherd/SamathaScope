@@ -112,7 +112,8 @@ internal class KasinaScene : PracticeScene {
     shader.setFloatUniform("smoke", if (active) smoke else 0f)
     shader.setFloatUniform("resolution", size.width, size.height)
     shader.setFloatUniform("time", time)
-    shader.setFloatUniform("steadiness", steadiness)
+    // A flame that has just caught flickers more, whatever the signal says.
+    shader.setFloatUniform("steadiness", steadiness * (1f - UNSETTLED_FLICKER * candle.unsettled))
     shader.setFloatUniform("brightness", brightness)
     shader.setFloatUniform("desaturation", desaturation)
     shader.setFloatUniform("background", background[0], background[1], background[2])
@@ -126,6 +127,8 @@ internal class KasinaScene : PracticeScene {
     const val PARAM_EASE_SEC = 1.5f
     const val TIME_WRAP_SEC = 3_600f
     const val SMOKE_EASE_SEC = 1.2f
+    /** How much of the steadiness a just-caught flame loses: it flickers more until it settles. */
+    const val UNSETTLED_FLICKER = 0.6f
     /** Centre then edge colour, RGB 0..1. Deep teal in the dark theme, muted teal in the light. */
     // The dark theme's teal is lifted a little and the flame softened, for less contrast on long sits.
     val DARK_BACKGROUND = floatArrayOf(0.12f, 0.27f, 0.285f, 0.065f, 0.165f, 0.18f)
@@ -203,29 +206,33 @@ half4 main(float2 fragCoord) {
 
   // Contamination makes the flame gutter: lower and more agitated.
   float flicker = mix(mix(0.24, 0.025, steadiness), 0.32, smoke * 0.6);
-  // Igniting: the flame grows from the wick, so an unlit candle (flame = 0) shows no fire at all.
-  float lit = smoothstep(0.0, 1.0, flame);
-  float height = (0.24 + 0.09 * brightness + 0.015 * swell) * mix(0.15, 1.0, lit) * (1.0 - 0.3 * smoke);
+  // Igniting: the flame grows from the wick as a whole, a small round bead first, taller as it
+  // grows; an unlit candle (flame = 0) shows no fire at all. Its light comes up with it.
+  float lit = smoothstep(0.0, 0.7, flame);
+  float grow = mix(0.15, 1.0, flame);
+  float wide = mix(0.4, 1.0, flame);
+  float height = (0.24 + 0.09 * brightness + 0.015 * swell) * grow * (1.0 - 0.3 * smoke);
   float rise = max(uv.y, 0.0) / height;
 
-  // Noise rising through the flame bends it; the whole flame sways slowly. The noise only matters
-  // in the band the flame can reach (below it the body is cut off, above it the tip), so it isn't
-  // evaluated elsewhere: most of the screen skips it, which roughly quarters the GPU work.
+  // Noise rising through the flame bends it; the whole flame sways slowly. The noise is laid out in
+  // the flame's own proportions, so a growing flame keeps its shape. It only matters in the band the
+  // flame can reach (below it the body is cut off, above it the tip), so it isn't evaluated
+  // elsewhere: most of the screen skips it, which roughly quarters the GPU work.
   float n = 0.5;
   if (uv.y > -0.3 * height && uv.y < (1.0 + flicker * 1.25) * height) {
-    n = fbm(float2(uv.x * 7.0, uv.y * 5.0 - time * 2.4));
+    n = fbm(float2(uv.x * 7.0 / wide, uv.y * 5.0 / grow - time * 2.4));
   }
   float sway = (swayNoise - 0.5) * flicker * 2.2 * rise;
   float2 p = uv;
-  p.x += sway + (n - 0.5) * flicker * 1.4 * rise;
+  p.x += (sway + (n - 0.5) * flicker * 1.4 * rise) * wide;
 
   float y = p.y / height;
   float tip = 1.0 + (n - 0.5) * flicker * 2.5;
-  float halfWidth = 0.07 * (1.0 - smoothstep(0.0, tip, y)) * smoothstep(-0.3, 0.05, y) + 0.001;
+  float halfWidth = 0.07 * wide * (1.0 - smoothstep(0.0, tip, y)) * smoothstep(-0.3, 0.05, y) + 0.001;
   float body = (1.0 - smoothstep(halfWidth * 0.35, halfWidth, abs(p.x)));
   body *= smoothstep(-0.28, 0.0, y) * (1.0 - smoothstep(tip * 0.8, tip, y));
-  // A catching flame is small but already bright: its light comes up faster than its size.
-  body *= smoothstep(0.0, 0.3, flame);
+  // A catching flame is small but already bright.
+  body *= smoothstep(0.0, 0.12, flame);
   float core = pow(body, 3.0) * (1.0 - smoothstep(0.1, 0.65, y));
   // The blue zone at the flame's base, where it burns cleanest, under the bright body.
   float low = 1.0 - smoothstep(0.03, 0.24, y);

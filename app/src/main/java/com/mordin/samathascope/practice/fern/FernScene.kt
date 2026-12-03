@@ -17,31 +17,32 @@ import com.mordin.samathascope.practice.SignalQuality
 import com.mordin.samathascope.practice.sinkingGrey
 import kotlin.math.exp
 import kotlin.math.max
-import kotlin.math.sin
 
 /**
- * A fern frond painted in teal watercolour, which the view drifts into forever: the same slow,
- * steady zoom into its hooked tip, so new pinnae keep unfurling and flowing outward (see
- * [FractalFern] for the shape, [FernPainter] for the painting).
+ * A fern crozier painted in teal watercolour: a frond rising from the bottom of the screen and
+ * winding into a still centre, where new pinnae keep unfurling and drifting outward along the
+ * spiral, forever (see [CrozierFern] for the shape, [FernSprings] for its motion, [FernPainter]
+ * for the painting).
  *
- * The signal moves what lives on the frond: restlessness stirs the small pinnae, sustained calm
- * builds blossom, sinking greys the colours. Each branch is also born with a character from the
- * state when it first appears: broad, upright, deeper-toned pinnae when calm, narrow, deeply cut,
- * paler ones when restless. It keeps them as it drifts out, so the new growth shows the present and
- * the grown frond remembers the session.
+ * The signal moves what lives on the frond: restlessness raises a gusty wind that flexes its turns
+ * around the pinned centre (the stalk stays rooted) and sets the pinnae swaying, sustained calm builds blossom,
+ * sinking greys the colours. Each pinna is also born with a character from the state when it first
+ * appears: broad, round, deeper-toned leaflets when calm, narrow, pointed, paler ones when
+ * restless. It keeps them as it drifts out, so the new growth shows the present and the grown
+ * frond remembers the session.
  *
  * And it greets every return. When attention comes back (a settled window after mind wandering or
- * sinking, counted as on the closing card), a soft light rises at the tip and a new pinna there
- * flowers in gold: one golden flower per return.
- * They drift outward too, a quiet record of each return: the app rewards coming back, not only
- * staying. While the mind sinks, besides the greying, a low mist gathers and clears again.
+ * sinking, counted as on the closing card), a soft light rises at the centre, the frond nods, and a
+ * new pinna there flowers in gold: one golden flower per return. They drift outward too, a quiet
+ * record of each return: the app rewards coming back, not only staying. While the mind sinks,
+ * besides the greying, a low mist gathers and clears again.
  *
- * Each session begins with a fiddlehead, slightly uncoiled already: the frond unrolls while the
- * baseline is calibrated (or over a few seconds without one), from the base outward, framed near
- * the middle of the screen, and only then does the zoom begin, easing in towards the zoom centre.
- * Only once the calibration is done does the frond have a fixed point: a small fixed mark at the
- * zoom centre, as the background's glow settles on it, so the gaze can rest there while the view
- * drifts into the tip. While the fiddlehead uncurls there is no mark.
+ * Each session begins with a tight fiddlehead sitting on the bottom edge. It unrolls while the
+ * baseline is calibrated (or over a few seconds without one), from the base outward, its coil
+ * growing and rising until its centre lands on the still point; only then does the zoom begin,
+ * easing in. Only once the calibration is done does the frond have a fixed point: a small fixed
+ * mark at the centre, as the background's glow settles on it, so the gaze can rest there while the
+ * frond flows out of it. While the fiddlehead uncurls there is no mark.
  */
 internal class FernScene(seed: Long) : PracticeScene {
   // 20 frames a second: the zoom and sway are slow, and on a 60 Hz screen every frame still lasts
@@ -49,10 +50,13 @@ internal class FernScene(seed: Long) : PracticeScene {
   override val maxFps: Int get() = 20
   override val mistColor: Color get() = palette.mist
 
-  // Slightly uncoiled from the start, so before a session the page shows a young fiddlehead
-  // waiting to open, not a tight ball.
-  private val fern = FractalFern(seed = FractalFern.mix(seed, 0x7EE)).apply { unfurl = START_UNFURL }
-  private val segments = ArrayList<FractalFern.Segment>(FractalFern.MAX_SEGMENTS)
+  private val springs = FernSprings(FernMath.mix(seed, 0x5B1))
+  // Before a session the page shows the tight fiddlehead waiting on the bottom edge.
+  private val fern = CrozierFern(seed = FernMath.mix(seed, 0x7EE)).apply {
+    unfurl = START_UNFURL
+    springs = this@FernScene.springs
+  }
+  private val segments = ArrayList<CrozierFern.Segment>(CrozierFern.MAX_SEGMENTS)
   private val painter = FernPainter()
   private val paint = android.graphics.Paint().apply { isAntiAlias = true }
   /**
@@ -78,7 +82,7 @@ internal class FernScene(seed: Long) : PracticeScene {
   private var calm = 0.5
   private var swayAmplitude = MIN_SWAY
   private var desaturation = 0.0
-  private var lastCycles = 0
+  private var lastTurns = 0
   private var palette = DARK
   private val returns = ReturnWatch()
   /** Calibration progress, and how far the fiddlehead has unrolled towards it. */
@@ -113,6 +117,7 @@ internal class FernScene(seed: Long) : PracticeScene {
     blossom.update(dt, input)
     sinceReturnSec += dt
     if (returns.update(input)) greetReturn()
+    springs.step(dt.toDouble(), swayAmplitude / MAX_SWAY)
 
     // The fiddlehead unrolls after the calibration, a second or so behind it, and never faster than
     // over [UNFURL_MIN_SEC]; then the zoom eases in.
@@ -122,20 +127,27 @@ internal class FernScene(seed: Long) : PracticeScene {
       if (calibration >= 1f && 1.0 - unfurled < 1e-4) unfurled = 1.0
     }
     fern.unfurl = unfurled
-    if (unfurled < 1.0) return
+    // The rachis bends from its root while coiled and from its centre once open: the bend fades out
+    // as the coil finishes opening and back in with the zoom, so the switch never jumps.
+    if (unfurled < 1.0) {
+      fern.bendGain = 1.0 - FernMath.smoothstep(0.85, 1.0, unfurled)
+      return
+    }
     zoomIn = minOf(1.0, zoomIn + dt / ZOOM_EASE_IN_SEC)
-    fern.advance(dt.toDouble() * FractalFern.smoothstep(0.0, 1.0, zoomIn))
-    if (fern.cycles != lastCycles) {
-      lastCycles = fern.cycles
+    fern.bendGain = FernMath.smoothstep(0.0, 1.0, zoomIn)
+    fern.advance(dt.toDouble() * FernMath.smoothstep(0.0, 1.0, zoomIn))
+    if (fern.turns != lastTurns) {
+      lastTurns = fern.turns
       events += SceneEvent("fern_cycle", blossom.level)
     }
   }
 
-  /** Attention came back: light at the tip, and gold flowers on the pinnae that appear next. */
+  /** Attention came back: light at the centre, a nod, and a gold flower on a pinna that appears next. */
   internal fun greetReturn() {
     sinceReturnSec = 0.0
     goldLeft = RETURN_FLOWERS
     lastGoldAt = Double.NEGATIVE_INFINITY
+    springs.nudge()
     events += SceneEvent("fern_return", blossom.level)
   }
 
@@ -185,32 +197,10 @@ internal class FernScene(seed: Long) : PracticeScene {
       )
     }
 
-    val amp = swayAmplitude
-    val t = time
-    val dp = density.toDouble()
-    val swayFull = SWAY_FULL_DP * dp
-    val swayMax = SWAY_MAX_DP * dp
-    fern.visibleSegments(size.width, size.height, segments, minSegmentPx = DETAIL_DP * dp) { lengthPx, key ->
-      val weight = 1.0 - FractalFern.smoothstep(swayFull, swayMax, lengthPx)
-      if (weight <= 0.0) 0.0 else amp * weight * sin(t * (0.6 + 0.5 * FractalFern.unit(key, 21)) + 6.283 * FractalFern.unit(key, 22))
-    }
-    // The visible tip: the view's focus lies a little beyond the last painted pinnae, in the
-    // finest part of the hook, so the light and the gold flowers gather at the painted tip instead.
-    val fx = focusX
-    val fy = focusY
-    val leafPx = FernPainter.LEAF_LO_DP * density
-    var hx = fx.toFloat()
-    var hy = fy.toFloat()
-    var nearest = Float.MAX_VALUE
-    for (seg in segments) {
-      if (seg.lengthPx < leafPx) continue
-      val d = (seg.x1 - fx.toFloat()) * (seg.x1 - fx.toFloat()) + (seg.y1 - fy.toFloat()) * (seg.y1 - fy.toFloat())
-      if (d < nearest) {
-        nearest = d
-        hx = seg.x1
-        hy = seg.y1
-      }
-    }
+    fern.visibleSegments(size.width, size.height, segments, density)
+    // The light of a return and its gold flower gather at the view's focus: the spiral's centre.
+    val hx = focusX.toFloat()
+    val hy = focusY.toFloat()
 
     // The light of a return: rises in under a second, then fades over a few, behind the frond.
     val glow = returnGlow(sinceReturnSec)
@@ -227,15 +217,16 @@ internal class FernScene(seed: Long) : PracticeScene {
       )
     }
 
-    // Each branch is born with its flower (or none) and its lushness, decided once, when it first
-    // comes into view, from the state at that moment, plus a little of its own.
+    // Each pinna and pinnule is born with its flower (or none) and its lushness, decided once, when
+    // it first comes into view, from the state at that moment, plus a little of its own. Its
+    // leaflets take after it.
     val share = blossomDensity(blossom.level.toDouble())
     flowers.beginFrame()
     if (sinceReturnSec > RETURN_FLOWERS_SEC) goldLeft = 0
-    // Gold goes only to the newest pinnae at the tip, so it opens where growth begins and drifts
-    // outward; elsewhere small branches come into view all over the screen at once.
+    // Gold goes only to the newest pinnae at the centre, so it opens where growth begins and drifts
+    // outward; elsewhere pinnules come into view all over the screen at once.
     val heartPx = minOf(size.width, size.height) * HEART_RADIUS
-    val lushNow = FractalFern.smoothstep(LUSH_FROM, LUSH_TO, calm).toFloat()
+    val lushNow = FernMath.smoothstep(LUSH_FROM, LUSH_TO, calm).toFloat()
     if (ages.size < segments.size) {
       ages = IntArray(segments.size * 2)
       golden = BooleanArray(segments.size * 2)
@@ -244,19 +235,30 @@ internal class FernScene(seed: Long) : PracticeScene {
     }
     for (i in segments.indices) {
       val seg = segments[i]
-      val dx = seg.x1 - hx
-      val dy = seg.y1 - hy
-      val giveGold = goldLeft > 0 && time - lastGoldAt >= GOLD_INTERVAL_SEC && dx * dx + dy * dy < heartPx * heartPx
-      val trait = clamp01(lushNow + (FractalFern.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER)
-      ages[i] = flowers.flowerAge(seg.id, FractalFern.unit(seg.id, 11), if (giveGold) 1.0 else share, mark = giveGold, trait = trait)
-      if (giveGold && flowers.lastWasNew) {
-        goldLeft--
-        lastGoldAt = time
+      when (seg.kind) {
+        CrozierFern.PINNA, CrozierFern.PINNULE -> {
+          val dx = seg.x1 - hx
+          val dy = seg.y1 - hy
+          val giveGold = goldLeft > 0 && seg.kind == CrozierFern.PINNA && time - lastGoldAt >= GOLD_INTERVAL_SEC &&
+            dx * dx + dy * dy < heartPx * heartPx
+          val trait = clamp01(lushNow + (FernMath.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER)
+          ages[i] = flowers.flowerAge(seg.id, FernMath.unit(seg.id, 11), if (giveGold) 1.0 else share, mark = giveGold, trait = trait)
+          if (giveGold && flowers.lastWasNew) {
+            goldLeft--
+            lastGoldAt = time
+          }
+          golden[i] = flowers.lastMarked
+          lush[i] = flowers.lastTrait
+          parentLush[i] = flowers.traitOf(seg.parentId, lush[i])
+        }
+        else -> {
+          // A leaflet's chain comes before it in the list, so its trait is already remembered.
+          ages[i] = -1
+          golden[i] = false
+          lush[i] = if (seg.kind == CrozierFern.LEAFLET) flowers.traitOf(seg.parentId, lushNow) else lushNow
+          parentLush[i] = lush[i]
+        }
       }
-      golden[i] = flowers.lastMarked
-      lush[i] = flowers.lastTrait
-      // Parents come first in the list, so a visible parent's trait is already remembered.
-      parentLush[i] = flowers.traitOf(seg.parentId, lush[i])
     }
 
     for (k in 0 until FernPainter.LEAF_HUES) {
@@ -291,7 +293,7 @@ internal class FernScene(seed: Long) : PracticeScene {
         android.graphics.Shader.TileMode.CLAMP,
       )
     }
-    val level = FractalFern.smoothstep(0.0, 1.0, mist).toFloat()
+    val level = FernMath.smoothstep(0.0, 1.0, mist).toFloat()
     val t = time.toFloat()
     for (k in MIST_BANKS.indices step 5) {
       val drift = MIST_BANKS[k + 4] * dp * t
@@ -434,11 +436,6 @@ internal class FernScene(seed: Long) : PracticeScene {
 
     const val MIN_BLOSSOM = 0.025
     const val MAX_BLOSSOM = 0.34
-    /**
-     * Branches shorter than this (dp) are not drawn at all; see [FernPainter.LEAF_LO_DP]. 6.5 rather
-     * than the 3.5 it was: about a third of the vertices, for a lighter, airier frond.
-     */
-    const val DETAIL_DP = 6.5
     /** Lushness follows calm from [LUSH_FROM] to [LUSH_TO] (0.5 is typical), ± half [LUSH_JITTER]. */
     const val LUSH_FROM = 0.3
     const val LUSH_TO = 0.8
@@ -447,8 +444,8 @@ internal class FernScene(seed: Long) : PracticeScene {
     /** The fiddlehead follows the calibration this far behind, and never opens faster than this. */
     const val UNFURL_FOLLOW_SEC = 1.2
     const val UNFURL_MIN_SEC = 6.0
-    /** How far uncurled the fiddlehead starts: a young crozier, not a tight ball. */
-    const val START_UNFURL = 0.3
+    /** How far uncurled the fiddlehead starts: tight, on the bottom edge. */
+    const val START_UNFURL = 0.0
     const val ZOOM_EASE_IN_SEC = 4.0
     const val MIST_RISE_SEC = 5.0
     const val MIST_CLEAR_SEC = 7.0
@@ -464,12 +461,10 @@ internal class FernScene(seed: Long) : PracticeScene {
       0.3f, 0.93f, 0.45f, 0.12f, -6.0f,
       0.85f, 0.9f, 0.4f, 0.1f, 5.0f,
     )
+    /** The wind (as a share of [MAX_SWAY]) follows restlessness, easing like a settling spring. */
     const val SWAY_EASE_SEC = 2.5
     const val MIN_SWAY = 0.004
     const val MAX_SWAY = 0.06
-    const val SWAY_FULL_DP = 15.0
-    /** Matches [FractalFern.SWAY_MAX_PX] at the default detail limit; longer branches never sway. */
-    const val SWAY_MAX_DP = 110.0
 
     /**
      * Light theme: deep teal ink on pale teal paper, like the indigo studies it is after. Dark theme:

@@ -68,19 +68,21 @@ class KasinaShaderPreview {
     val ux = (fx - rw * 0.5f) / s
     val uy = -(fy - rh * 0.66f) / s
     val flicker = mix(mix(0.24f, 0.025f, u.steadiness), 0.32f, u.smoke * 0.6f)
-    val lit = ss(0f, 1f, u.flame)
-    val height = (0.24f + 0.09f * u.brightness + 0.015f * u.swell) * mix(0.15f, 1f, lit) * (1f - 0.3f * u.smoke)
+    val lit = ss(0f, 0.7f, u.flame)
+    val grow = mix(0.15f, 1f, u.flame)
+    val wide = mix(0.4f, 1f, u.flame)
+    val height = (0.24f + 0.09f * u.brightness + 0.015f * u.swell) * grow * (1f - 0.3f * u.smoke)
     val rise = max(uy, 0f) / height
     var n = 0.5f
-    if (uy > -0.3f * height && uy < (1f + flicker * 1.25f) * height) n = fbm(ux * 7f, uy * 5f - u.time * 2.4f)
+    if (uy > -0.3f * height && uy < (1f + flicker * 1.25f) * height) n = fbm(ux * 7f / wide, uy * 5f / grow - u.time * 2.4f)
     val sway = (swayNoise - 0.5f) * flicker * 2.2f * rise
-    val px = ux + sway + (n - 0.5f) * flicker * 1.4f * rise
+    val px = ux + (sway + (n - 0.5f) * flicker * 1.4f * rise) * wide
     val y = uy / height
     val tip = 1f + (n - 0.5f) * flicker * 2.5f
-    val halfWidth = 0.07f * (1f - ss(0f, tip, y)) * ss(-0.3f, 0.05f, y) + 0.001f
+    val halfWidth = 0.07f * wide * (1f - ss(0f, tip, y)) * ss(-0.3f, 0.05f, y) + 0.001f
     var body = 1f - ss(halfWidth * 0.35f, halfWidth, abs(px))
     body *= ss(-0.28f, 0f, y) * (1f - ss(tip * 0.8f, tip, y))
-    body *= ss(0f, 0.3f, u.flame)
+    body *= ss(0f, 0.12f, u.flame)
     val core = body.pow(3) * (1f - ss(0.1f, 0.65f, y))
     val low = 1f - ss(0.03f, 0.24f, y)
     val blue = (1f - ss(halfWidth * 0.55f, halfWidth * 1.05f, abs(px))) * ss(-0.22f, -0.02f, y) * low * lit
@@ -169,5 +171,26 @@ class KasinaShaderPreview {
       for (py in 0 until h) for (px in 0 until w) strip.setRGB(k * w + px, py, shade(px + 0.5f, py + 0.5f, w.toFloat(), h.toFloat(), frame.second))
     }
     ImageIO.write(strip, "png", File(dir, "flame_strip.png"))
+
+    // Lighting, frame by frame as the scene would show it: calibration ending at 60 s.
+    val candle = CandleState()
+    val dt = 1f / 30f
+    val input = com.mordin.samathascope.practice.NeuroInput.IDLE
+    var t = 0f
+    val shots = listOf(41.9f, 42.1f, 42.25f, 42.5f, 42.8f, 43.3f, 44f, 46f, 50f, 56f, 61f)
+    val lighting = BufferedImage(w / 2 * shots.size, h / 2, BufferedImage.TYPE_INT_RGB)
+    var shot = 0
+    while (shot < shots.size) {
+      candle.calibration = (kotlin.math.floor(t) / 60f).coerceAtMost(1f)
+      candle.burn(dt, input, 0.55f, 0f, 0f)
+      t += dt
+      if (t >= shots[shot]) {
+        val u = U(time = t, flame = candle.flame, ember = candle.ember, steadiness = 0.55f * (1f - KasinaScene.UNSETTLED_FLICKER * candle.unsettled), brightness = 0.35f)
+        for (py in 0 until h / 2) for (px in 0 until w / 2) lighting.setRGB(shot * w / 2 + px, py, shade(px * 2 + 0.5f, py * 2 + 0.5f, w.toFloat(), h.toFloat(), u))
+        println("t=$t flame=${candle.flame} ember=${candle.ember} unsettled=${candle.unsettled}")
+        shot++
+      }
+    }
+    ImageIO.write(lighting, "png", File(dir, "flame_lighting.png"))
   }
 }

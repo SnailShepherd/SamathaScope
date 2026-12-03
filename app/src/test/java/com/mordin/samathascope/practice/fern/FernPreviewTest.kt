@@ -94,26 +94,40 @@ class FernPreviewTest {
     val outDir = System.getenv("RENDER_FERN")
     assumeTrue(outDir != null)
     val dir = File(outDir!!).apply { mkdirs() }
-    val width = 1000
-    val height = 1300
-    val dp = 2.75f
+    val width = 720
+    val height = 1560
+    val dp = 1.8f
+    // The calibration (the fiddlehead opening), then the session at a few zoom positions.
+    val frames = listOf(0.0, 0.25, 0.5, 0.75).map { "unfurl${(it * 100).toInt()}" to (it to 0.0) } +
+      listOf(0.0, 7.0, 15.0).map { "zoom${it.toInt()}" to (1.0 to it) }
+    val sheet = ArrayList<BufferedImage>()
+    // FERN_FRAMES (comma-separated frame names) renders only those, for quick iterations.
+    val only = System.getenv("FERN_FRAMES")?.split(',')?.toSet()
     for ((themeName, palette) in listOf("light" to FernScene.LIGHT, "dark" to FernScene.DARK)) {
       for ((mood, lushness) in listOf("calm" to 0.9f, "restless" to 0.1f)) {
-        for (phase in listOf(0.0, 0.5)) for (unfurl in if (themeName == "light" && mood == "calm" && phase == 0.0) listOf(1.0, 0.0, 0.3, 0.6, 0.85) else listOf(1.0)) {
-          val fern = FractalFern(FractalFern.mix(1L, 0x7EE))
-          fern.setPhase(phase)
-          fern.unfurl = unfurl
-          val segments = ArrayList<FractalFern.Segment>()
-          fern.visibleSegments(width.toFloat(), height.toFloat(), segments, minSegmentPx = (System.getenv("FERN_DETAIL")?.toDouble() ?: FernScene.DETAIL_DP) * dp)
+        for ((frameName, frame) in frames) {
+          if ((themeName != "light" || mood != "calm") && frameName != "zoom7") continue
+          if (only != null && frameName !in only) continue
+          val fern = CrozierFern(FernMath.mix(1L, 0x7EE))
+          // FERN_WIND (seconds of full wind) bends it, to see the springs' reach.
+          System.getenv("FERN_WIND")?.toIntOrNull()?.let { sec ->
+            fern.springs = FernSprings(5L).apply { repeat(sec * 60) { step(1.0 / 60, 1.0) } }
+          }
+          fern.unfurl = frame.first
+          fern.setZoom(frame.second)
+          val segments = ArrayList<CrozierFern.Segment>()
+          fern.visibleSegments(width.toFloat(), height.toFloat(), segments, dp)
           val n = segments.size
-          // Blossom at 70%, by the scene's own rule; and three returns' gold flowers.
+          // Blossom at 70%, by the scene's own rule, on pinnae and pinnules; and three returns' gold flowers.
           val share = FernScene.blossomDensity(0.7)
-          val ages = IntArray(n) { i -> if (FractalFern.unit(segments[i].id, 11) < share) 100 else -1 }
-          val goldIds = segments.filter { it.lengthPx in 20f..60f }.map { it.id }.sortedBy { FractalFern.unit(it, 90) }.take(3).toSet()
+          val chain = { s: CrozierFern.Segment -> s.kind == CrozierFern.PINNA || s.kind == CrozierFern.PINNULE }
+          val ages = IntArray(n) { i -> if (chain(segments[i]) && FernMath.unit(segments[i].id, 11) < share) 100 else -1 }
+          val goldIds = segments.filter { it.kind == CrozierFern.PINNA && it.sizePx in 20f..60f }.map { it.id }.distinct()
+            .sortedBy { FernMath.unit(it, 90) }.take(3).toSet()
           val golden = BooleanArray(n) { i -> segments[i].id in goldIds }
           for (i in 0 until n) if (golden[i]) ages[i] = 100
-          fun lushOf(id: Long) = (lushness + (FractalFern.unit(id, 31).toFloat() - 0.5f) * 0.3f).coerceIn(0f, 1f)
-          val lush = FloatArray(n) { i -> lushOf(segments[i].id) }
+          fun lushOf(id: Long) = (lushness + (FernMath.unit(id, 31).toFloat() - 0.5f) * 0.3f).coerceIn(0f, 1f)
+          val lush = FloatArray(n) { i -> lushOf(if (segments[i].kind == CrozierFern.LEAFLET) segments[i].parentId else segments[i].id) }
           val parentLush = FloatArray(n) { i -> lushOf(segments[i].parentId) }
           val painter = FernPainter()
           for (k in 0 until FernPainter.LEAF_HUES) {
@@ -159,11 +173,30 @@ class FernPreviewTest {
             }
           }
           g2.dispose()
-          val name = "fern_${themeName}_${mood}_${(phase * 10).toInt()}" + (if (unfurl < 1.0) "_unfurl${(unfurl * 100).toInt()}" else "") + ".png"
+          // The still centre and the coil's focus, as small crosses.
+          val g3 = image.createGraphics()
+          g3.color = AwtColor(200, 60, 60)
+          val (fx, fy) = fern.focusOnScreen(width.toFloat(), height.toFloat())
+          g3.draw(Line2D.Double(fx - 6, fy, fx + 6, fy))
+          g3.draw(Line2D.Double(fx, fy - 6, fx, fy + 6))
+          g3.dispose()
+          val name = "fern_${themeName}_${mood}_$frameName.png"
           ImageIO.write(image, "png", File(dir, name))
-          println("$name: segments=$n leafVertices=${painter.leaves.vertexCount} chunks=${painter.leaves.chunkCount}")
+          if (themeName == "light" && mood == "calm" || frameName == "zoom7") sheet += image
+          println("$name: segments=$n kinds=${segments.groupingBy { it.kind }.eachCount()} leafVertices=${painter.leaves.vertexCount} chunks=${painter.leaves.chunkCount}")
         }
       }
     }
+    // All frames side by side, a third of their size, for a quick look.
+    val tw = width / 3
+    val th = height / 3
+    val all = BufferedImage(sheet.size * (tw + 6), th, BufferedImage.TYPE_INT_RGB)
+    val ga = all.createGraphics()
+    ga.color = AwtColor.WHITE
+    ga.fillRect(0, 0, all.width, all.height)
+    ga.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+    for ((i, im) in sheet.withIndex()) ga.drawImage(im, i * (tw + 6), 0, tw, th, null)
+    ga.dispose()
+    ImageIO.write(all, "png", File(dir, "sheet.png"))
   }
 }
