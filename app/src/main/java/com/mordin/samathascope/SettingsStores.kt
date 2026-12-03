@@ -171,7 +171,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     val defaults = UserSettings()
     val gMax = store.getInt(KEY_G_MAX_DB, defaults.gMaxDb).coerceIn(G_MAX_DB_RANGE)
     val sc = defaults.soundscape
-    // Before v0.90's last round there were two feedback sounds. Someone who used plain Noise gets
+    // Before v0.82 there were two feedback sounds. Someone who used plain Noise gets
     // its equivalent once: the sea/wind bed alone, steady, with their old range and curve.
     val fromNoise = !store.getBoolean(KEY_AUDIO_MERGED, false) &&
       store.getString(KEY_FEEDBACK_SOUND, "noise") == "noise" &&

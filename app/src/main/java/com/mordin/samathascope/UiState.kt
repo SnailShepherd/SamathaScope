@@ -34,7 +34,7 @@ enum class PracticeSceneKind(val storageValue: String) {
 
   companion object {
     fun fromStorage(value: String?): PracticeSceneKind =
-      // "tree" was the fern's name before v0.90's last round; keep a saved choice working.
+      // "tree" was the fern's name before v0.82; keep a saved choice working.
       if (value == "tree") FERN else entries.firstOrNull { it.storageValue == value } ?: GUIDE
   }
 }
