@@ -13,11 +13,11 @@ class SessionRecorderCsvTest {
     assertThat(header).contains("displayed_state_label")
     assertThat(header).contains("artefact_blink_norm_hz")
     assertThat(header).contains("d_logit")
-    assertThat(header).contains("displayed_drowsy_score")
+    assertThat(header).contains("displayed_sinking_score")
     assertThat(header).contains("feedback_value")
     assertThat(header).doesNotContain("game_")
     assertThat(header).doesNotContain("scene_")
-    assertThat(header.split(",").last()).isEqualTo("feedback_value")
+    assertThat(header.split(",").last()).isEqualTo("eyes_mode")
   }
 
   @Test
@@ -40,14 +40,14 @@ class SessionRecorderCsvTest {
       smoothedProbabilities = StateProbabilities(0.2f, 0.3f, 0.8f, 0.2f, 0.1f, 0.0f),
       rawStateLabel = StateLabel.SETTLED,
       displayedStateLabel = StateLabel.SETTLED,
-      drowsinessEvidence = DrowsinessEvidence(
+      sinkingEvidence = SinkingEvidence(
         tarContribution = 0.39f,
         tbrContribution = 0.18f,
         entropyContribution = -0.21f,
         abrContribution = -0.16f,
         logit = 0.20f,
       ),
-      displayedDrowsyScore = 0.28f,
+      displayedSinkingScore = 0.28f,
       alertness = 0.9f,
       control = 0.8f,
       settledness = 0.7f,

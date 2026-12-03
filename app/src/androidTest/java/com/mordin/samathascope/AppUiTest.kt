@@ -38,6 +38,7 @@ class AppUiTest {
   @Test
   fun tabLabels_areVisible() {
     composeRule.onNodeWithText("Dashboard").assertIsDisplayed()
+    composeRule.onNodeWithText("Practice").assertIsDisplayed()
     composeRule.onNodeWithText("Settings").assertIsDisplayed()
     composeRule.onNodeWithText("Learn").assertIsDisplayed()
   }
@@ -45,17 +46,18 @@ class AppUiTest {
   @Test
   fun learnTab_showsCalibrationAndGlossaryContent() {
     composeRule.onNodeWithText("Learn").performClick()
-    composeRule.onNodeWithText("Metric deep dive").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("How metrics work").performClick()
+    composeRule.onNodeWithText("Deep dive: choose a metric").performScrollTo().assertIsDisplayed()
     composeRule.onAllNodesWithText("Meditation Proxy (MP)")[0].performScrollTo().assertIsDisplayed()
-    composeRule.onNodeWithText("Foundations").performScrollTo().performClick()
-    composeRule.onNodeWithText("How calibration works").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("Foundations").performClick()
+    composeRule.onNodeWithText("How the calibration works").performScrollTo().assertIsDisplayed()
   }
 
   @Test
   fun dashboard_showsRawEegAndMetricExplorer() {
     composeRule.onNodeWithText("Dashboard").performClick()
-    composeRule.onNodeWithText("Session").performScrollTo().assertIsDisplayed()
-    composeRule.onAllNodesWithText("Raw EEG")[0].performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("Metric explorer").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("dashboard_signal_details").performScrollTo().assertIsDisplayed()
   }
 
   @Test
@@ -104,6 +106,8 @@ class AppUiTest {
 
     Thread.sleep(3000)
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("Session").performScrollTo().assertIsDisplayed()
+    // Still running: Stop is offered.
+    composeRule.onNodeWithTag("dashboard_stop_session").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("dashboard_stop_session").performClick()
   }
 }

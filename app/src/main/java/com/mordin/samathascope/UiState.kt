@@ -6,7 +6,7 @@ enum class PlotType {
   SETTLEDNESS,
   CONTROL,
   ALERTNESS,
-  DROWSY_SCORE,
+  SINKING_SCORE,
   ARTEFACT_SCORE,
   QUALITY_CONFIDENCE,
   EFFORTFUL_FOCUS_SCORE,
@@ -17,8 +17,26 @@ enum class PlotType {
 
 enum class AppTab {
   DASHBOARD,
+  PRACTICE,
   SETTINGS,
   LEARN,
+}
+
+/** The pages of the Practice tab: the guide, then the visual scenes. */
+enum class PracticeSceneKind(val storageValue: String) {
+  /** How each scene responds to the signal. Not a scene. */
+  GUIDE("guide"),
+  KASINA("kasina"),
+  FERN("fern"),
+  TOWER("tower");
+
+  val isScene: Boolean get() = this != GUIDE
+
+  companion object {
+    fun fromStorage(value: String?): PracticeSceneKind =
+      // "tree" was the fern's name before v0.82; keep a saved choice working.
+      if (value == "tree") FERN else entries.firstOrNull { it.storageValue == value } ?: GUIDE
+  }
 }
 
 enum class EegStreamStatus {
@@ -61,6 +79,8 @@ enum class CalibrationPhase {
 enum class ArtefactPrompt {
   LOOK_LEFT_RIGHT,
   LOOK_UP_DOWN,
+  BLINK,
+  EYE_SQUEEZE,
   JAW_CLENCH,
   FROWN,
   RELAX,
@@ -134,21 +154,25 @@ data class UiState(
   /** True after an early calibration skip, until the adaptive window has enough clean windows for a baseline. */
   val baselineProvisional: Boolean = false,
   val sessionElapsedSec: Int = 0,
+  /** True once the running session has scored a window; until then measured values show as dashes. */
+  val hasScore: Boolean = false,
+  /** The closing card after a session ends, until dismissed or a new session starts. */
+  val sessionSummary: SessionSummary? = null,
 
   val meditationProxy: Float = 0f,
   val settledness: Float = 0f,
   val control: Float = 0f,
   val alertness: Float = 0f,
-  val drowsyScore: Float = 0f,
+  val sinkingScore: Float = 0f,
   val artefactScore: Float = 0f,
   val qualityConfidence: Float = 0f,
   val mindWanderingScore: Float = 0f,
   val effortfulFocusScore: Float = 0f,
   val displayedStateLabel: StateLabel = StateLabel.UNCERTAIN,
-  val drowsyTarContribution: Float = 0f,
-  val drowsyTbrContribution: Float = 0f,
-  val drowsyEntropyContribution: Float = 0f,
-  val drowsyAbrContribution: Float = 0f,
+  val sinkingTarContribution: Float = 0f,
+  val sinkingTbrContribution: Float = 0f,
+  val sinkingEntropyContribution: Float = 0f,
+  val sinkingAbrContribution: Float = 0f,
 
   val avgMeditationProxy: Float = 0f,
   val timeMeditationProxyOver80Seconds: Int = 0,
@@ -160,16 +184,17 @@ data class UiState(
   val artefactClip: Float = 0f,
   val artefactStall: Float = 0f,
   val artefactBlinkNormalizationHz: Float = 1f,
-  val artefactEmgNormalizationHfRatio: Float = 0.35f,
+  // The muscle limit used until an artefact capture personalises it (DEFAULT_EMG_GATE).
+  val artefactEmgNormalizationHfRatio: Float = 0.45f,
 
   val feedbackMetric: PlotType = PlotType.MEDITATION_PROXY,
 
   val audioEnabled: Boolean = true,
-  val invertReward: Boolean = false,
-  val noiseColor: NoiseColor = NoiseColor.WHITE,
-  val gamma: Float = 1.6f,
-  val gMinDb: Int = -30,
+  val soundscape: SoundscapeSettings = SoundscapeSettings(),
+  /** Overall feedback volume, dB. */
   val gMaxDb: Int = -3,
+  /** Switch eyes open/closed during a session by whether the app is on screen. */
+  val autoEyesMode: Boolean = true,
   val notch50Enabled: Boolean = false,
 
   val audioRunning: Boolean = false,
@@ -184,6 +209,12 @@ data class UiState(
   val recordedSessionAvailable: Boolean = false,
 
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
+  val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
+  /** Share of the last few windows (see RECENT_WINDOWS) that were contaminated, during a session. */
+  val recentContaminatedShare: Float = 0f,
+  /** Settings preview of the feedback sound: playing, and the value it plays at (0 restless, 1 settled). */
+  val soundPreviewPlaying: Boolean = false,
+  val soundPreviewValue: Float = 0.3f,
   /** Shows the debug raw replay controls. */
   val developerOptionsEnabled: Boolean = false,
 )
@@ -214,7 +245,7 @@ fun defaultPlotSettings(): Map<PlotType, PlotSettings> {
     PlotType.SETTLEDNESS to defaultMetric,
     PlotType.CONTROL to defaultMetric,
     PlotType.ALERTNESS to defaultMetric,
-    PlotType.DROWSY_SCORE to defaultMetric,
+    PlotType.SINKING_SCORE to defaultMetric,
     PlotType.ARTEFACT_SCORE to defaultMetric,
     PlotType.QUALITY_CONFIDENCE to defaultMetric,
     PlotType.EFFORTFUL_FOCUS_SCORE to defaultMetric,
@@ -223,3 +254,6 @@ fun defaultPlotSettings(): Map<PlotType, PlotSettings> {
     PlotType.ESENSE_ATTENTION to defaultMetric,
   )
 }
+
+/** What the closing card shows after a sit: how long, how long settled, how often the mind came back. */
+data class SessionSummary(val durationSec: Int, val settledSec: Int, val returns: Int)

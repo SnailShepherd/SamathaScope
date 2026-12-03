@@ -25,7 +25,7 @@ class ScoreModelTest {
 
     val output = scorer.classify(
       poorSignal = 40,
-      features = feature(hfRatio = 0.50f, blinkRateHz = 0.9f, clipFraction = 0.02f),
+      features = feature(hfRatio = 0.50f, blinkRateHz = 0.9f, blinkFraction = 0.6f, clipFraction = 0.02f),
     )
 
     assertThat(output.rawStateLabel).isEqualTo(StateLabel.SIGNAL_CONTAMINATED)
@@ -34,11 +34,11 @@ class ScoreModelTest {
   }
 
   @Test
-  fun classify_separatesDrowsyFromSettled() {
+  fun classify_separatesSinkingFromSettled() {
     val scorer = ScoreModel()
     scorer.setCalibration(calibration())
 
-    val drowsy = scorer.classify(
+    val sinking = scorer.classify(
       poorSignal = 10,
       features = feature(
         tbr = 0.8f,
@@ -59,10 +59,10 @@ class ScoreModelTest {
       ),
     )
 
-    assertThat(drowsy.rawStateLabel).isEqualTo(StateLabel.DROWSY)
-    assertThat(drowsy.drowsyScore).isGreaterThan(0.65f)
+    assertThat(sinking.rawStateLabel).isEqualTo(StateLabel.SINKING)
+    assertThat(sinking.sinkingScore).isGreaterThan(0.65f)
     assertThat(settled.rawStateLabel).isEqualTo(StateLabel.SETTLED)
-    assertThat(settled.meditationProxy).isGreaterThan(drowsy.meditationProxy)
+    assertThat(settled.meditationProxy).isGreaterThan(sinking.meditationProxy)
   }
 
   @Test
@@ -93,6 +93,7 @@ class ScoreModelTest {
     lineNoiseRatio: Float = 0.02f,
     hfRatio: Float = 0.15f,
     blinkRateHz: Float = 0.1f,
+    blinkFraction: Float = 0.05f,
     clipFraction: Float = 0f,
     tbr: Float = 0f,
     tar: Float = 0f,
@@ -129,6 +130,24 @@ class ScoreModelTest {
       clipFraction = clipFraction,
       lineNoiseRatio = lineNoiseRatio,
       signalGapMs = 20L,
+      blinkFraction = blinkFraction,
     )
+  }
+
+  @Test
+  fun ordinaryBlinking_isNotContamination_onlyAWindowMostlyCutOut() {
+    val scorer = ScoreModel()
+    // Blinks are cut out of the spectrum, so many blinks alone don't spoil a window.
+    assertThat(scorer.quality(poorSignal = 0, features = feature(blinkRateHz = 0.9f, blinkFraction = 0.35f)).isContaminated).isFalse()
+    assertThat(scorer.quality(poorSignal = 0, features = feature(blinkRateHz = 1.2f, blinkFraction = 0.55f)).isContaminated).isTrue()
+  }
+
+  @Test
+  fun personalMuscleLimit_setsTheContaminationGate() {
+    val default = ScoreModel()
+    val personal = ScoreModel().apply { setArtefactCalibrationProfile(ArtefactCalibrationProfile(emgNormalizationHfRatio = 0.55f)) }
+    val tense = feature(hfRatio = 0.5f)
+    assertThat(default.quality(poorSignal = 0, features = tense).isContaminated).isTrue()
+    assertThat(personal.quality(poorSignal = 0, features = tense).isContaminated).isFalse()
   }
 }

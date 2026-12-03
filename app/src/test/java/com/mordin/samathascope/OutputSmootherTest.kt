@@ -18,48 +18,48 @@ class OutputSmootherTest {
   }
 
   @Test
-  fun drowsyLabel_needsFiveDrowsyWindowsUnlessStrong() {
+  fun sinkingLabel_needsFiveSinkingWindowsUnlessStrong() {
     val smoother = OutputSmoother()
-    val shown = (1..5).map { smoother.update(output(label = StateLabel.DROWSY, drowsy = 0.70f)).displayedState }
+    val shown = (1..5).map { smoother.update(output(label = StateLabel.SINKING, sinking = 0.70f)).displayedState }
 
-    assertThat(shown.take(4)).doesNotContain(StateLabel.DROWSY)
-    assertThat(shown.last()).isEqualTo(StateLabel.DROWSY)
+    assertThat(shown.take(4)).doesNotContain(StateLabel.SINKING)
+    assertThat(shown.last()).isEqualTo(StateLabel.SINKING)
   }
 
   @Test
-  fun strongDrowsiness_isShownAtOnce() {
+  fun strongSinking_isShownAtOnce() {
     val smoother = OutputSmoother()
 
-    val shown = smoother.update(output(label = StateLabel.DROWSY, drowsy = 0.95f, drowsyProbability = 0.95f))
+    val shown = smoother.update(output(label = StateLabel.SINKING, sinking = 0.95f, sinkingProbability = 0.95f))
 
-    assertThat(shown.displayedState).isEqualTo(StateLabel.DROWSY)
+    assertThat(shown.displayedState).isEqualTo(StateLabel.SINKING)
   }
 
   @Test
-  fun displayedDrowsiness_isCappedInCalmSettledWindows() {
+  fun displayedSinking_isCappedInCalmSettledWindows() {
     val smoother = OutputSmoother()
 
-    val calm = smoother.update(output(drowsy = 0.9f, settledness = 0.8f, qualityConfidence = 0.9f))
+    val calm = smoother.update(output(sinking = 0.9f, settledness = 0.8f, qualityConfidence = 0.9f))
 
-    assertThat(calm.displayedDrowsyScore).isWithin(1e-6f).of(0.45f)
+    assertThat(calm.displayedSinkingScore).isWithin(1e-6f).of(0.45f)
   }
 
   @Test
   fun reset_forgetsHistory() {
     val smoother = OutputSmoother()
-    repeat(4) { smoother.update(output(label = StateLabel.DROWSY, drowsy = 0.70f, settledness = 0.1f)) }
+    repeat(4) { smoother.update(output(label = StateLabel.SINKING, sinking = 0.70f, settledness = 0.1f)) }
 
     smoother.reset()
-    val afterReset = smoother.update(output(label = StateLabel.DROWSY, drowsy = 0.70f, settledness = 0.9f))
+    val afterReset = smoother.update(output(label = StateLabel.SINKING, sinking = 0.70f, settledness = 0.9f))
 
-    assertThat(afterReset.displayedState).isNotEqualTo(StateLabel.DROWSY)
+    assertThat(afterReset.displayedState).isNotEqualTo(StateLabel.SINKING)
     assertThat(afterReset.settledness).isWithin(1e-6f).of(0.9f)
   }
 
   private fun output(
     label: StateLabel = StateLabel.SETTLED,
-    drowsy: Float = 0.2f,
-    drowsyProbability: Float = drowsy,
+    sinking: Float = 0.2f,
+    sinkingProbability: Float = sinking,
     settledness: Float = 0.5f,
     qualityConfidence: Float = 0.9f,
   ): ClassifierOutput {
@@ -72,13 +72,13 @@ class OutputSmootherTest {
       rawStateLabel = label,
       quality = quality,
       zScores = FeatureZScores.zero(),
-      probabilities = StateProbabilities(0f, drowsyProbability, 0.5f, 0.1f, 0.1f, 0.1f),
-      drowsinessEvidence = DrowsinessEvidence(0f, 0f, 0f, 0f, 0f),
-      drowsyScore = drowsy,
+      probabilities = StateProbabilities(0f, sinkingProbability, 0.5f, 0.1f, 0.1f, 0.1f),
+      sinkingEvidence = SinkingEvidence(0f, 0f, 0f, 0f, 0f),
+      sinkingScore = sinking,
       settledScore = 0.5f,
       effortfulFocusScore = 0.1f,
       mindWanderingScore = 0.1f,
-      alertness = 1f - drowsy,
+      alertness = 1f - sinking,
       control = 0.5f,
       settledness = settledness,
       qualityConfidence = qualityConfidence,

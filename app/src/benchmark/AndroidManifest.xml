@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Lets simpleperf profile the benchmark build without making it debuggable. -->
+  <application>
+    <profileable android:shell="true" />
+  </application>
+</manifest>

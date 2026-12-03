@@ -22,14 +22,15 @@ data class RecordedFeatureRow(
   val smoothedProbabilities: StateProbabilities,
   val rawStateLabel: StateLabel,
   val displayedStateLabel: StateLabel,
-  val drowsinessEvidence: DrowsinessEvidence,
-  val displayedDrowsyScore: Float,
+  val sinkingEvidence: SinkingEvidence,
+  val displayedSinkingScore: Float,
   val alertness: Float,
   val control: Float,
   val settledness: Float,
   val meditationProxy: Float,
   val feedbackMetric: PlotType,
   val feedbackValue: Float,
+  val eyesMode: SessionMode = SessionMode.EYES_CLOSED,
 )
 
 fun recordedFeatureCsvHeader(): String {
@@ -62,6 +63,8 @@ fun recordedFeatureCsvHeader(): String {
     "emg",
     "hf_ratio",
     "blink_rate_hz",
+    "blink_fraction",
+    "blink_amplitude",
     "clip_fraction",
     "line_noise_ratio",
     "signal_gap_ms",
@@ -83,6 +86,9 @@ fun recordedFeatureCsvHeader(): String {
     "artefact_eye_motion_peak_hz",
     "artefact_jaw_peak_hf_ratio",
     "artefact_frown_peak_hf_ratio",
+    "artefact_blink_task_peak_hz",
+    "artefact_eye_squeeze_peak_hf_ratio",
+    "artefact_blink_amplitude",
     "artefact_score",
     "quality_confidence",
     "d_tar_term",
@@ -91,18 +97,18 @@ fun recordedFeatureCsvHeader(): String {
     "d_abr_term",
     "d_logit",
     "raw_contaminated",
-    "raw_drowsy",
+    "raw_sinking",
     "raw_settled",
     "raw_effortful_focus",
     "raw_mind_wandering",
     "raw_uncertain",
     "smoothed_contaminated",
-    "smoothed_drowsy",
+    "smoothed_sinking",
     "smoothed_settled",
     "smoothed_effortful_focus",
     "smoothed_mind_wandering",
     "smoothed_uncertain",
-    "displayed_drowsy_score",
+    "displayed_sinking_score",
     "alertness",
     "control",
     "settledness",
@@ -111,6 +117,7 @@ fun recordedFeatureCsvHeader(): String {
     "displayed_state_label",
     "feedback_metric",
     "feedback_value",
+    "eyes_mode",
   ).joinToString(",")
 }
 
@@ -146,6 +153,8 @@ fun RecordedFeatureRow.toCsvRow(): String {
     float(features.emg),
     float(features.hfRatio),
     float(features.blinkRateHz),
+    float(features.blinkFraction),
+    float(features.blinkAmplitude),
     float(features.clipFraction),
     float(features.lineNoiseRatio),
     features.signalGapMs,
@@ -167,26 +176,29 @@ fun RecordedFeatureRow.toCsvRow(): String {
     float(artefactCalibrationProfile.eyeMotionBlinkPeakHz),
     float(artefactCalibrationProfile.jawClenchHfPeakRatio),
     float(artefactCalibrationProfile.frownHfPeakRatio),
+    float(artefactCalibrationProfile.blinkTaskPeakHz),
+    float(artefactCalibrationProfile.eyeSqueezeHfPeakRatio),
+    float(artefactCalibrationProfile.blinkAmplitude),
     float(quality.artefactScore),
     float(quality.qualityConfidence),
-    float(drowsinessEvidence.tarContribution),
-    float(drowsinessEvidence.tbrContribution),
-    float(drowsinessEvidence.entropyContribution),
-    float(drowsinessEvidence.abrContribution),
-    float(drowsinessEvidence.logit),
+    float(sinkingEvidence.tarContribution),
+    float(sinkingEvidence.tbrContribution),
+    float(sinkingEvidence.entropyContribution),
+    float(sinkingEvidence.abrContribution),
+    float(sinkingEvidence.logit),
     float(rawProbabilities.contaminated),
-    float(rawProbabilities.drowsy),
+    float(rawProbabilities.sinking),
     float(rawProbabilities.settled),
     float(rawProbabilities.effortfulFocus),
     float(rawProbabilities.mindWandering),
     float(rawProbabilities.uncertain),
     float(smoothedProbabilities.contaminated),
-    float(smoothedProbabilities.drowsy),
+    float(smoothedProbabilities.sinking),
     float(smoothedProbabilities.settled),
     float(smoothedProbabilities.effortfulFocus),
     float(smoothedProbabilities.mindWandering),
     float(smoothedProbabilities.uncertain),
-    float(displayedDrowsyScore),
+    float(displayedSinkingScore),
     float(alertness),
     float(control),
     float(settledness),
@@ -195,8 +207,14 @@ fun RecordedFeatureRow.toCsvRow(): String {
     displayedStateLabel.name,
     feedbackMetric.name,
     float(feedbackValue),
+    eyesMode.storageValue,
   ).joinToString(",")
 }
+
+internal const val PRACTICE_EVENTS_HEADER = "timestamp_ms,scene,event,value"
+
+internal fun practiceEventCsvRow(timestampMs: Long, scene: String, event: String, value: Float): String =
+  "$timestampMs,$scene,$event,${String.format(Locale.US, "%.4f", value)}"
 
 class SessionRecorder(private val ctx: Context) {
 
@@ -207,6 +225,8 @@ class SessionRecorder(private val ctx: Context) {
   // A BufferedWriter, not a PrintWriter: PrintWriter swallows IOExceptions, which would hide a full
   // disk from the caller's failure handling and silently produce a truncated features.csv.
   private var featOut: BufferedWriter? = null
+  // Created on the first practice-scene event, so sessions without a scene get no empty file.
+  private var eventsOut: BufferedWriter? = null
 
   /**
    * Opens the session files. Throws if storage is unavailable; callers should treat that as "not
@@ -248,6 +268,20 @@ class SessionRecorder(private val ctx: Context) {
     out.flush()
   }
 
+  /** One row of practice_events.csv: what a Practice scene did, e.g. a stone dropped or lost. */
+  fun appendPracticeEvent(timestampMs: Long, scene: String, event: String, value: Float) {
+    val out = eventsOut ?: BufferedWriter(
+      OutputStreamWriter(FileOutputStream(File(sessionDir, PRACTICE_EVENTS_FILE)), Charsets.UTF_8)
+    ).also {
+      it.write(PRACTICE_EVENTS_HEADER)
+      it.newLine()
+      eventsOut = it
+    }
+    out.write(practiceEventCsvRow(timestampMs, scene, event, value))
+    out.newLine()
+    out.flush()
+  }
+
   fun stop() {
     try { rawOut?.flush() } catch (_: Throwable) {}
     try { rawOut?.close() } catch (_: Throwable) {}
@@ -255,9 +289,12 @@ class SessionRecorder(private val ctx: Context) {
     try { featOut?.flush() } catch (_: Throwable) {}
     try { featOut?.close() } catch (_: Throwable) {}
     featOut = null
+    try { eventsOut?.close() } catch (_: Throwable) {}
+    eventsOut = null
   }
 
   private companion object {
     const val META_FILE = "meta.txt"
+    const val PRACTICE_EVENTS_FILE = "practice_events.csv"
   }
 }

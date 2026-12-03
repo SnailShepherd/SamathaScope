@@ -1,22 +1,45 @@
 package com.mordin.samathascope
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import android.Manifest
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Tab
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,11 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import com.mordin.samathascope.practice.PracticeTab
+import com.mordin.samathascope.ui.theme.BackgroundDarkBottom
+import com.mordin.samathascope.ui.theme.BackgroundDarkTop
+import com.mordin.samathascope.ui.theme.BackgroundLightBottom
+import com.mordin.samathascope.ui.theme.BackgroundLightTop
 
 // App root: tabs, permissions and app-level actions (sharing).
 
@@ -45,11 +72,7 @@ private fun MainScreen(vm: MainViewModel) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
 
-  val permissions = remember {
-    buildList {
-      if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
-    }.toTypedArray()
-  }
+  val permissions = remember { arrayOf(Manifest.permission.BLUETOOTH_CONNECT) }
 
   val shareFailedMessage = stringResource(R.string.share_failed)
   val shareChooserTitle = stringResource(R.string.share_chooser_title)
@@ -79,95 +102,205 @@ private fun MainScreen(vm: MainViewModel) {
 
   // Android 13+ hides the "Session running" notification without this permission. It is asked for
   // when a session starts, where the reason is obvious, and the session starts whatever the answer.
+  // The eyes state asked for by the start that is waiting on the permission answer (null: the remembered one).
+  val pendingStartMode = remember { arrayOfNulls<SessionMode>(1) }
   val notificationPermissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission()
-  ) { _ -> vm.startSession() }
-  val startSession: () -> Unit = {
-    val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+  ) { _ -> vm.startSession(pendingStartMode[0]) }
+  val startSessionIn: (SessionMode?) -> Unit = { mode ->
+    val needsNotificationPermission =
       ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
       PackageManager.PERMISSION_GRANTED
     if (needsNotificationPermission) {
+      pendingStartMode[0] = mode
       // After a permanent denial the system answers at once, so this never blocks starting.
       notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     } else {
-      vm.startSession()
+      vm.startSession(mode)
+    }
+  }
+  val startSession: () -> Unit = { startSessionIn(null) }
+  // Practice scenes are watched with open eyes, so their sessions use the eyes-open baseline, for
+  // this session only: the remembered eyes state is left as it is.
+  val startPracticeSession: () -> Unit = { startSessionIn(SessionMode.EYES_OPEN) }
+
+  // The selected tab, laid out for the area it gets (beside the rail, or under the tab row).
+  val tabContent: @Composable (Modifier) -> Unit = { modifier ->
+    BoxWithConstraints(modifier = modifier) {
+      val layout = LayoutClass.of(maxWidth, maxHeight, LocalDensity.current.fontScale)
+      CompositionLocalProvider(LocalLayoutClass provides layout) {
+        when (ui.selectedTab) {
+          AppTab.DASHBOARD -> DashboardTab(
+            ui = ui,
+            rawPreview = vm.rawPreview,
+            onGrantPermissions = { permissionLauncher.launch(permissions) },
+            onRefreshDevices = vm::refreshBondedDevices,
+            onSelectDevice = vm::selectDevice,
+            onConnectToggle = { if (ui.connected) vm.disconnect() else vm.connect() },
+            onDebugRawLoopEnabledChange = vm::setDebugRawLoopEnabled,
+            onStartSession = startSession,
+            onSessionModeChange = vm::setSessionMode,
+            onAutoEyesModeChange = vm::setAutoEyesMode,
+            onSkipCalibration = vm::skipCalibration,
+            onTogglePause = vm::togglePause,
+            onStopSession = vm::stopSession,
+            onToggleMetric = vm::toggleVisibleMetric,
+            onFocusMetricInfo = vm::focusMetricInfo,
+            onPanRawPlot = vm::panRawPlotBy,
+            onResetRawPlot = vm::resetRawPlotToLatest,
+            onPanMetricPlot = vm::panMetricPlotBy,
+            onMetricWindowChange = vm::setMetricWindowSeconds,
+            onDismissSummary = vm::dismissSessionSummary,
+            onResetMetricPlot = vm::resetMetricPlotToLatest,
+            onStartArtefactCalibration = vm::startArtefactCalibration,
+            onLaterArtefactCalibration = vm::dismissArtefactCalibrationOffer,
+            onSkipArtefactCalibration = vm::skipArtefactCalibration,
+          )
+
+          AppTab.PRACTICE -> PracticeTab(
+            ui = ui,
+            neuroInput = vm.neuroInput,
+            generation = vm.practiceGeneration,
+            scenes = vm.practiceScenes,
+            onSelectScene = vm::setPracticeScene,
+            onStartSession = startPracticeSession,
+            onTogglePause = vm::togglePause,
+            onStopSession = vm::stopSession,
+            onSkipCalibration = vm::skipCalibration,
+            onStartArtefactCalibration = vm::startArtefactCalibration,
+            onSkipArtefactCalibration = vm::skipArtefactCalibration,
+            onSceneEvents = vm::recordPracticeEvents,
+          )
+
+          AppTab.SETTINGS -> SettingsTab(
+            ui = ui,
+            onAudioEnabledChange = vm::setAudioEnabled,
+            onSoundscapeChange = vm::setSoundscape,
+            onSetFeedbackMetric = vm::setFeedbackMetric,
+            onGMaxDbChange = vm::setGMaxDb,
+            onToggleSoundPreview = vm::toggleSoundPreview,
+            onSoundPreviewValueChange = vm::setSoundPreviewValue,
+            onRecordingChange = vm::setRecordingEnabled,
+            onShareLatestSession = shareLatestSession,
+            onThemeModeChange = vm::setThemeMode,
+            onDeveloperOptionsChange = vm::setDeveloperOptionsEnabled,
+            onNotch50Change = vm::setNotch50Enabled,
+            onStartDebugRawLoopCapture = vm::startDebugRawLoopCapture,
+            onCancelDebugRawLoopCapture = vm::cancelDebugRawLoopCapture,
+          )
+
+          AppTab.LEARN -> LearnTab()
+        }
+      }
     }
   }
 
-  Scaffold(
-    topBar = {
-      TopAppBar(
-        title = {
-          Text(
-            text = stringResource(R.string.app_title),
-            fontWeight = FontWeight.SemiBold,
-          )
-        },
-      )
-    }
-  ) { padding ->
-    Column(
-      modifier = Modifier
-        .padding(padding)
-        .fillMaxSize()
-    ) {
-      PrimaryTabRow(selectedTabIndex = ui.selectedTab.ordinal) {
-        AppTab.entries.forEach { tab ->
-          Tab(
-            selected = ui.selectedTab == tab,
-            onClick = { vm.selectTab(tab) },
-            text = { Text(tabLabel(tab)) }
-          )
+  // No title bar: the screen goes to content. The signal dot beside the tabs shows quality from every tab.
+  val snackbarHost = remember { SnackbarHostState() }
+  CompositionLocalProvider(LocalSnackbarHost provides snackbarHost) {
+    // Safe drawing, not just the system bars: on a phone held sideways the camera cutout sits at
+    // one side, and nothing may hide under it.
+    Scaffold(
+      snackbarHost = { SnackbarHost(snackbarHost) },
+      contentWindowInsets = WindowInsets.safeDrawing,
+    ) { padding ->
+      // A slow vertical wash behind everything, so the flat palette gets a little depth.
+      val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+      val wash = if (dark) {
+        listOf(BackgroundDarkTop, BackgroundDarkBottom)
+      } else {
+        listOf(BackgroundLightTop, BackgroundLightBottom)
+      }
+      val divider = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+      BoxWithConstraints(
+        modifier = Modifier
+          .padding(padding)
+          .fillMaxSize()
+          .background(Brush.verticalGradient(wash))
+      ) {
+        val window = LayoutClass.of(maxWidth, maxHeight, LocalDensity.current.fontScale)
+        if (usesNavigationRail(window)) {
+          // Tablets, unfolded foldables and phones on their side: a rail at the side gives the
+          // content the full height, which a sideways phone cannot spare for a tab row.
+          Row(modifier = Modifier.fillMaxSize()) {
+            AppRail(ui = ui, onSelect = vm::selectTab)
+            VerticalDivider(color = divider)
+            tabContent(Modifier.weight(1f).fillMaxHeight())
+          }
+        } else {
+          Column(modifier = Modifier.fillMaxSize()) {
+            // The tab row sits straight on the wash, separated by a hairline rather than a filled strip.
+            AppTabRow(ui = ui, largeFont = window.largeFont, onSelect = vm::selectTab)
+            HorizontalDivider(color = divider)
+            tabContent(Modifier.weight(1f).fillMaxWidth())
+          }
         }
       }
+    }
+  }
+}
 
-      when (ui.selectedTab) {
-        AppTab.DASHBOARD -> DashboardTab(
-          ui = ui,
-          rawPreview = vm.rawPreview,
-          onGrantPermissions = { permissionLauncher.launch(permissions) },
-          onRefreshDevices = vm::refreshBondedDevices,
-          onSelectDevice = vm::selectDevice,
-          onConnectToggle = { if (ui.connected) vm.disconnect() else vm.connect() },
-          onDebugRawLoopEnabledChange = vm::setDebugRawLoopEnabled,
-          onStartSession = startSession,
-          onSessionModeChange = vm::setSessionMode,
-          onSkipCalibration = vm::skipCalibration,
-          onTogglePause = vm::togglePause,
-          onStopSession = vm::stopSession,
-          onSetFeedbackMetric = vm::setFeedbackMetric,
-          onToggleMetric = vm::toggleVisibleMetric,
-          onFocusMetricInfo = vm::focusMetricInfo,
-          onPanRawPlot = vm::panRawPlotBy,
-          onResetRawPlot = vm::resetRawPlotToLatest,
-          onPanMetricPlot = vm::panMetricPlotBy,
-          onResetMetricPlot = vm::resetMetricPlotToLatest,
-          onStartArtefactCalibration = vm::startArtefactCalibration,
-          onLaterArtefactCalibration = vm::dismissArtefactCalibrationOffer,
-          onSkipArtefactCalibration = vm::skipArtefactCalibration,
+/** The top tabs of a phone held upright, with the signal dot before them. */
+@Composable
+private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Unit) {
+  val tabs: @Composable () -> Unit = {
+    AppTab.entries.forEach { tab ->
+      // Content-slot tabs with slim side padding, so all four labels fit at one size (the text
+      // slot's 16 dp padding squeezed "Dashboard" smaller than the rest).
+      Tab(
+        selected = ui.selectedTab == tab,
+        onClick = { onSelect(tab) },
+        modifier = Modifier.testTag("tab_${tab.name.lowercase()}"),
+      ) {
+        FittedLabel(
+          tabLabel(tab),
+          modifier = Modifier.padding(horizontal = if (largeFont) 12.dp else 2.dp, vertical = 16.dp),
         )
-
-        AppTab.SETTINGS -> SettingsTab(
-          ui = ui,
-          onAudioEnabledChange = vm::setAudioEnabled,
-          onInvertRewardChange = vm::setInvertReward,
-          onNoiseColorChange = vm::setNoiseColor,
-          onGammaChange = vm::setGamma,
-          onGMinDbChange = vm::setGMinDb,
-          onGMaxDbChange = vm::setGMaxDb,
-          onTestBeep = vm::testBeep,
-          onMetricWindowChange = vm::setMetricWindowSeconds,
-          onRecordingChange = vm::setRecordingEnabled,
-          onShareLatestSession = shareLatestSession,
-          onThemeModeChange = vm::setThemeMode,
-          onDeveloperOptionsChange = vm::setDeveloperOptionsEnabled,
-          onNotch50Change = vm::setNotch50Enabled,
-          onStartDebugRawLoopCapture = vm::startDebugRawLoopCapture,
-          onCancelDebugRawLoopCapture = vm::cancelDebugRawLoopCapture,
-        )
-
-        AppTab.LEARN -> LearnTab()
       }
+    }
+  }
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    SignalDot(ui = ui, onClick = { onSelect(AppTab.DASHBOARD) })
+    if (largeFont) {
+      // With large text the four labels no longer fit side by side at a readable size: they keep
+      // their size and the row scrolls instead.
+      PrimaryScrollableTabRow(
+        selectedTabIndex = ui.selectedTab.ordinal,
+        containerColor = Color.Transparent,
+        edgePadding = 0.dp,
+        modifier = Modifier.weight(1f),
+        tabs = tabs,
+      )
+    } else {
+      PrimaryTabRow(
+        selectedTabIndex = ui.selectedTab.ordinal,
+        containerColor = Color.Transparent,
+        modifier = Modifier.weight(1f),
+        tabs = tabs,
+      )
+    }
+  }
+}
+
+/** The side rail of wider and shorter windows: the signal dot, then the four tabs. */
+@Composable
+private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit) {
+  NavigationRail(
+    containerColor = Color.Transparent,
+    // The scaffold has already applied the window insets.
+    windowInsets = WindowInsets(0, 0, 0, 0),
+    header = { SignalDot(ui = ui, onClick = { onSelect(AppTab.DASHBOARD) }) },
+    // A sideways phone with large text may be shorter than the rail.
+    modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+  ) {
+    AppTab.entries.forEach { tab ->
+      NavigationRailItem(
+        selected = ui.selectedTab == tab,
+        onClick = { onSelect(tab) },
+        icon = { TabIcon(tab) },
+        label = { FittedLabel(tabLabel(tab), style = MaterialTheme.typography.labelMedium) },
+        modifier = Modifier.testTag("tab_${tab.name.lowercase()}"),
+      )
     }
   }
 }
@@ -176,6 +309,7 @@ private fun MainScreen(vm: MainViewModel) {
 private fun tabLabel(tab: AppTab): String {
   return when (tab) {
     AppTab.DASHBOARD -> stringResource(R.string.tab_dashboard)
+    AppTab.PRACTICE -> stringResource(R.string.tab_practice)
     AppTab.SETTINGS -> stringResource(R.string.tab_settings)
     AppTab.LEARN -> stringResource(R.string.tab_learn)
   }

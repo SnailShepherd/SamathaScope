@@ -4,7 +4,27 @@ package com.mordin.samathascope
 internal const val CALIBRATION_SECONDS = 60
 
 /** Length of each guided artefact-calibration prompt (look left/right, jaw clench, ...). */
-internal const val ARTEFACT_PROMPT_SECONDS = 5
+/**
+ * Each artefact task lasts this long. Analysis windows are [ANALYSIS_WINDOW_SECONDS] long, so a task
+ * must outlast the reaction time plus [ARTEFACT_MIN_OVERLAP_MS] to yield samples of its own.
+ */
+internal const val ARTEFACT_PROMPT_SECONDS = 6
+
+/** Time to react to the chime that announces a task; windows before it don't count. */
+internal const val ARTEFACT_REACTION_MS = 500L
+
+/** A window counts towards a task only with at least this much of it inside the task. */
+internal const val ARTEFACT_MIN_OVERLAP_MS = 2_500L
+
+/**
+ * True when an analysis window ([windowStartMs]..[windowEndMs]) mostly shows the task that started at
+ * [promptStartMs]: at least [ARTEFACT_MIN_OVERLAP_MS] of it lies after the task began (plus the
+ * reaction time). Without this, a window would mix the end of one task with the start of the next.
+ */
+internal fun artefactWindowCounts(windowStartMs: Long, windowEndMs: Long, promptStartMs: Long): Boolean {
+  val insideMs = windowEndMs - maxOf(windowStartMs, promptStartMs + ARTEFACT_REACTION_MS)
+  return insideMs >= ARTEFACT_MIN_OVERLAP_MS
+}
 
 data class RobustBaselineStat(
   val median: Float,
@@ -73,8 +93,8 @@ data class ArtefactCalibrationSample(
 )
 
 /**
- * Clean-baseline calibration: [calibrationSeconds] split into an eyes-open half then an eyes-closed
- * half. Each half yields its own baseline and a session is scored against the half matching its
+ * Clean-baseline calibration: [calibrationSeconds] split into two halves, one with the eyes open and
+ * one with them closed, starting with [firstHalf]. Each half yields its own baseline and a session is scored against the half matching its
  * [SessionMode]. During the session the baseline adapts slowly (see [buildAdaptiveCalibration]).
  *
  * [nowMs] must be the same monotonic clock that stamps [EegFeatures.windowStartMs], so windows that
@@ -91,25 +111,36 @@ class CalibrationManager(
   private var pausedAtMs: Long = UNSET
   private var pausedAccumMs = 0L
   private var lastResumeMs: Long = UNSET
-  private var eyesClosedStartMs: Long = UNSET
+  private var secondHalfStartMs: Long = UNSET
   private var finished = false
   private val samples = ArrayList<CalibrationFeatureSample>(calibrationSeconds * pointsPerSecond)
 
   private val adaptiveCapacity = (adaptiveWindowSeconds * pointsPerSecond).coerceAtLeast(20)
-  private val adaptiveSamples = ArrayDeque<CalibrationFeatureSample>(adaptiveCapacity)
+  // One adaptive pool per eyes state: a session can switch between them, and eyes-open windows must
+  // never drift the eyes-closed baseline (or the other way round).
+  private val adaptivePools = SessionMode.entries.associateWith { ArrayDeque<CalibrationFeatureSample>(adaptiveCapacity) }
+  // Usable but not fully clean windows, recent ones only: they fill in a baseline when too few clean
+  // windows exist yet (e.g. calibration was skipped and the person blinks a lot).
+  private val backupPools = SessionMode.entries.associateWith { ArrayDeque<CalibrationFeatureSample>(BACKUP_CAPACITY) }
   private val artefactSamples = ArrayList<ArtefactCalibrationSample>(ArtefactPrompt.entries.size * 8)
 
   private val halfMs get() = calibrationSeconds * 1000L / 2
 
-  fun reset() {
+  /** The half calibration starts with: the session's eyes state (eyes open when it switches automatically). */
+  var firstHalf: SessionMode = SessionMode.EYES_OPEN
+    private set
+
+  fun reset(first: SessionMode = SessionMode.EYES_OPEN) {
+    firstHalf = first
     startedAtMs = nowMs()
     pausedAtMs = UNSET
     pausedAccumMs = 0L
     lastResumeMs = startedAtMs
-    eyesClosedStartMs = UNSET
+    secondHalfStartMs = UNSET
     finished = false
     samples.clear()
-    adaptiveSamples.clear()
+    adaptivePools.values.forEach { it.clear() }
+    backupPools.values.forEach { it.clear() }
     artefactSamples.clear()
   }
 
@@ -133,22 +164,25 @@ class CalibrationManager(
     return (reference - startedAtMs - pausedAccumMs).coerceAtLeast(0L)
   }
 
-  /** The half of calibration currently running. Eyes open first. */
+  /**
+   * The half of calibration currently running: [firstHalf], then the other one. Starting with the
+   * session's own eyes state means a skip after the first half still leaves the baseline it needs.
+   */
   fun currentPhase(): SessionMode {
     val active = activeElapsedMs()
-    if (active < halfMs) return SessionMode.EYES_OPEN
-    if (eyesClosedStartMs == UNSET) {
+    if (active < halfMs) return firstHalf
+    if (secondHalfStartMs == UNSET) {
       val reference = if (pausedAtMs != UNSET) pausedAtMs else nowMs()
-      eyesClosedStartMs = reference - (active - halfMs)
+      secondHalfStartMs = reference - (active - halfMs)
     }
-    return SessionMode.EYES_CLOSED
+    return if (firstHalf == SessionMode.EYES_OPEN) SessionMode.EYES_CLOSED else SessionMode.EYES_OPEN
   }
 
   fun addSample(features: EegFeatures, quality: QualityMetrics) {
     if (startedAtMs == UNSET) reset()
     if (finished || isDone()) return
     val phase = currentPhase()
-    val phaseStartMs = if (phase == SessionMode.EYES_OPEN) startedAtMs else eyesClosedStartMs
+    val phaseStartMs = if (phase == firstHalf) startedAtMs else secondHalfStartMs
     val pure = features.windowStartMs >= maxOf(phaseStartMs, lastResumeMs)
     samples += CalibrationFeatureSample(features = features, quality = quality, phase = phase, pure = pure)
   }
@@ -172,6 +206,14 @@ class CalibrationManager(
    */
   fun finish(mode: SessionMode): Calibration? {
     finished = true
+    return baselineFor(mode)
+  }
+
+  /**
+   * The calibration baseline for [mode] from the matching half, or null if that half has too few
+   * windows. Used at the end of calibration and whenever a session switches eyes state.
+   */
+  fun baselineFor(mode: SessionMode): Calibration? {
     val phaseSamples = samples.filter { it.phase == mode }
     val pureSamples = phaseSamples.filter { it.pure }
     val source = when {
@@ -193,13 +235,20 @@ class CalibrationManager(
       .take(extrasNeeded)
   }
 
-  fun addAdaptiveSample(features: EegFeatures, quality: QualityMetrics) {
+  fun addAdaptiveSample(features: EegFeatures, quality: QualityMetrics, mode: SessionMode = SessionMode.EYES_CLOSED) {
     if (!finished && !isDone()) return
-    if (!quality.isCalibrationClean) return
-    if (adaptiveSamples.size >= adaptiveCapacity) {
-      adaptiveSamples.removeFirst()
+    if (quality.isContaminated) return
+    if (!quality.isCalibrationClean) {
+      val backup = backupPools.getValue(mode)
+      if (backup.size >= BACKUP_CAPACITY) backup.removeFirst()
+      backup.addLast(CalibrationFeatureSample(features = features, quality = quality, phase = mode))
+      return
     }
-    adaptiveSamples.addLast(CalibrationFeatureSample(features = features, quality = quality))
+    val pool = adaptivePools.getValue(mode)
+    if (pool.size >= adaptiveCapacity) {
+      pool.removeFirst()
+    }
+    pool.addLast(CalibrationFeatureSample(features = features, quality = quality, phase = mode))
   }
 
   /**
@@ -210,17 +259,27 @@ class CalibrationManager(
    * it reaches 50% after 10 minutes of clean signal and at most 75% at a full 30-minute window. Slow
    * drift (electrode settling, fatigue) is followed while a sustained good state is not quickly
    * re-centred to neutral. Without a prior (calibration skipped) the session windows are used alone.
+   * While fewer than [MIN_BASELINE_SAMPLES] clean windows exist, the least contaminated of the recent
+   * usable windows fill in, so a baseline forms within about 20 s of usable signal.
    */
-  fun buildAdaptiveCalibration(prior: Calibration?): Calibration? {
-    val count = adaptiveSamples.size
+  fun buildAdaptiveCalibration(prior: Calibration?, mode: SessionMode = SessionMode.EYES_CLOSED): Calibration? {
+    val pool = adaptivePools.getValue(mode)
+    // Too few clean windows: fill in with the least contaminated usable ones, as calibration does.
+    val source = if (pool.size >= MIN_BASELINE_SAMPLES) {
+      pool.toList()
+    } else {
+      val extras = backupPools.getValue(mode).sortedWith(sampleComparator()).take(MIN_BASELINE_SAMPLES - pool.size)
+      pool.toList() + extras
+    }
+    val count = source.size
     if (count < MIN_BASELINE_SAMPLES) return null
-    val session = buildBaseline(adaptiveSamples.toList())
+    val session = buildBaseline(source)
     if (prior == null) return session
     val weight = count.toFloat() / (count + adaptivePriorWindows).toFloat()
     return prior.blend(session, weight)
   }
 
-  fun adaptiveSampleCount(): Int = adaptiveSamples.size
+  fun adaptiveSampleCount(mode: SessionMode = SessionMode.EYES_CLOSED): Int = adaptivePools.getValue(mode).size
 
   fun resetArtefactCapture() {
     artefactSamples.clear()
@@ -235,6 +294,10 @@ class CalibrationManager(
       .filter { it.prompt == ArtefactPrompt.LOOK_LEFT_RIGHT || it.prompt == ArtefactPrompt.LOOK_UP_DOWN }
       .maxOfOrNull { it.features.blinkRateHz }
       ?: 0f
+    val blinkTaskPeak = artefactSamples
+      .filter { it.prompt == ArtefactPrompt.BLINK }
+      .maxOfOrNull { it.features.blinkRateHz }
+      ?: 0f
     val jawPeak = artefactSamples
       .filter { it.prompt == ArtefactPrompt.JAW_CLENCH }
       .maxOfOrNull { it.features.hfRatio }
@@ -243,13 +306,30 @@ class CalibrationManager(
       .filter { it.prompt == ArtefactPrompt.FROWN }
       .maxOfOrNull { it.features.hfRatio }
       ?: 0f
+    val squeezePeak = artefactSamples
+      .filter { it.prompt == ArtefactPrompt.EYE_SQUEEZE }
+      .maxOfOrNull { it.features.hfRatio }
+      ?: 0f
+    // How tall this person's deliberate blinks are: the median of the blink heights the detector
+    // found in the blink task's windows.
+    val blinkHeights = artefactSamples
+      .filter { it.prompt == ArtefactPrompt.BLINK && it.features.blinkAmplitude > 0f }
+      .map { it.features.blinkAmplitude }
+      .sorted()
+    val blinkAmplitude = if (blinkHeights.isEmpty()) 0f else blinkHeights[blinkHeights.size / 2]
 
     return ArtefactCalibrationProfile(
-      blinkNormalizationHz = maxOf(1.0f, eyeMotionBlinkPeak * 0.6f),
-      emgNormalizationHfRatio = maxOf(0.35f, maxOf(jawPeak, frownPeak) * 0.6f),
+      // Deliberate blinks are the best example of what a blink looks like in this person's signal;
+      // eye movements stand in when the blink task gave no sample.
+      blinkNormalizationHz = maxOf(1.0f, (if (blinkTaskPeak > 0f) blinkTaskPeak else eyeMotionBlinkPeak) * 0.6f),
+      // The muscle limit: 60% of the strongest deliberate tension (jaw, frown, eye squeeze).
+      emgNormalizationHfRatio = maxOf(DEFAULT_EMG_GATE, maxOf(jawPeak, frownPeak, squeezePeak) * 0.6f),
       eyeMotionBlinkPeakHz = eyeMotionBlinkPeak,
       jawClenchHfPeakRatio = jawPeak,
       frownHfPeakRatio = frownPeak,
+      blinkTaskPeakHz = blinkTaskPeak,
+      eyeSqueezeHfPeakRatio = squeezePeak,
+      blinkAmplitude = blinkAmplitude,
     )
   }
 
@@ -292,7 +372,7 @@ class CalibrationManager(
     return compareBy<CalibrationFeatureSample>(
       { it.quality.artefactScore },
       { it.quality.poorSignal },
-      { it.features.blinkRateHz },
+      { it.features.blinkFraction },
       { it.features.hfRatio },
       { it.features.clipFraction },
       { it.features.signalGapMs },
@@ -302,5 +382,7 @@ class CalibrationManager(
   private companion object {
     const val UNSET = Long.MIN_VALUE
     const val MIN_BASELINE_SAMPLES = 20
+    /** Recent usable (not clean) windows kept for filling in a baseline: 2 minutes. */
+    const val BACKUP_CAPACITY = 120
   }
 }

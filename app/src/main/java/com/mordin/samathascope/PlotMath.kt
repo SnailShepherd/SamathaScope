@@ -9,6 +9,11 @@ data class PlotPoint(
  * Turns horizontal drag distance into whole pan steps (seconds), keeping the sub-step remainder so
  * slow drags still pan and fast drags pan proportionally.
  */
+/**
+ * Turns a horizontal drag into whole seconds of scrolling. [pixelsPerStep] is how far the finger
+ * moves per second of data; the plots set it so the trace follows the finger (a drag across the
+ * whole plot moves one whole window).
+ */
 class DragPanAccumulator(private val pixelsPerStep: Float = 18f) {
   private var carry = 0f
 
@@ -23,6 +28,20 @@ class DragPanAccumulator(private val pixelsPerStep: Float = 18f) {
 object PlotMath {
   fun <T> takeFixedWindow(values: List<T>, maxPoints: Int): List<T> {
     return takeWindow(values = values, maxPoints = maxPoints, offsetPoints = 0)
+  }
+
+  /** Averages [values] into at most [maxPoints] buckets, so a whole session draws quickly. */
+  fun downsample(values: List<Float>, maxPoints: Int): List<Float> {
+    if (values.size <= maxPoints || maxPoints < 2) return values
+    val out = ArrayList<Float>(maxPoints)
+    for (b in 0 until maxPoints) {
+      val from = (b.toLong() * values.size / maxPoints).toInt()
+      val to = ((b + 1).toLong() * values.size / maxPoints).toInt().coerceAtLeast(from + 1)
+      var sum = 0f
+      for (k in from until to) sum += values[k]
+      out += sum / (to - from)
+    }
+    return out
   }
 
   fun <T> takeWindow(values: List<T>, maxPoints: Int, offsetPoints: Int): List<T> {

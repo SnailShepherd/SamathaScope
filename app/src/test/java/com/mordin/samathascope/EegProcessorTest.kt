@@ -205,4 +205,32 @@ class EegProcessorTest {
   private fun sineSample(sampleIndex: Int, frequencyHz: Double, amplitude: Double): Int {
     return (amplitude * sin((2.0 * PI * frequencyHz * sampleIndex) / 512.0)).roundToInt()
   }
+
+  @Test
+  fun blinksAreCutOut_soTheSpectrumShowsTheEegUnderneath() {
+    fun run(withBlinks: Boolean, cut: Boolean = true): EegFeatures {
+      val processor = EegProcessor(sampleRateHz = 512).apply { cutBlinks = cut }
+      var last: EegFeatures? = null
+      for (i in 0 until 512 * 6) {
+        val t = i / 512.0
+        // A 10 Hz alpha rhythm, plus (optionally) a 300 ms blink bump every 1.3 s.
+        var v = 40.0 * kotlin.math.sin(2 * Math.PI * 10 * t)
+        if (withBlinks) {
+          val phase = t % 1.3
+          if (phase < 0.3) v += 500.0 * kotlin.math.sin(Math.PI * phase / 0.3)
+        }
+        last = processor.pushRaw(v.toInt(), (t * 1000).toLong()) ?: last
+      }
+      return last!!
+    }
+    val clean = run(withBlinks = false)
+    val blinky = run(withBlinks = true)
+    val uncut = run(withBlinks = true, cut = false)
+    assertThat(blinky.blinkRateHz).isGreaterThan(0.5f)
+    assertThat(blinky.blinkFraction).isIn(com.google.common.collect.Range.closed(0.2f, 0.5f))
+    // Theta (4-8 Hz) is swamped by the blinks; cutting them removes almost all of that.
+    assertThat(blinky.pTheta).isLessThan(uncut.pTheta * 0.1f)
+    // Alpha survives the cut within a factor of 1.5.
+    assertThat(blinky.pAlpha / clean.pAlpha).isIn(com.google.common.collect.Range.closed(0.67f, 1.5f))
+  }
 }

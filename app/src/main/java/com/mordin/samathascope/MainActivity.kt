@@ -10,7 +10,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.viewModels
 import com.mordin.samathascope.ui.theme.SamathaScopeTheme
 
 /**
@@ -19,10 +19,22 @@ import com.mordin.samathascope.ui.theme.SamathaScopeTheme
  * We keep Activity code minimal: Compose UI + ViewModel.
  */
 class MainActivity : ComponentActivity() {
+  private val vm: MainViewModel by viewModels()
+
+  // Started/stopped covers both leaving the app and the screen going off.
+  override fun onStart() {
+    super.onStart()
+    vm.onAppVisibilityChanged(true)
+  }
+
+  override fun onStop() {
+    vm.onAppVisibilityChanged(false)
+    super.onStop()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setContent {
-      val vm: MainViewModel = viewModel()
       // Only the theme setting: the root shouldn't recompose on every UI-state update.
       val themeMode by vm.themeMode.collectAsStateWithLifecycle()
       val darkTheme = when (themeMode) {

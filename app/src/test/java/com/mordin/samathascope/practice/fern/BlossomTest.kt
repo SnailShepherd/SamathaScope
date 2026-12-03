@@ -1,0 +1,63 @@
+package com.mordin.samathascope.practice.fern
+
+import com.google.common.truth.Truth.assertThat
+import com.mordin.samathascope.StateLabel
+import com.mordin.samathascope.practice.NeuroInput
+import com.mordin.samathascope.practice.SignalQuality
+import org.junit.Test
+
+class BlossomTest {
+
+  private fun input(value: Float, quality: SignalQuality = SignalQuality.CLEAN) =
+    NeuroInput(value, 0f, quality, StateLabel.UNCERTAIN, 0f, 0L)
+
+  private fun BlossomMeter.run(seconds: Float, value: Float, quality: SignalQuality = SignalQuality.CLEAN) {
+    repeat((seconds * 10).toInt()) { update(0.1f, input(value, quality)) }
+  }
+
+  @Test
+  fun buildsToFullInGrowSec_whenWellAboveTypical() {
+    val meter = BlossomMeter()
+    meter.run(BlossomMeter.GROW_SEC / 2, 0.8f)
+    assertThat(meter.level).isWithin(0.01f).of(0.5f)
+    meter.run(BlossomMeter.GROW_SEC, 0.8f)
+    assertThat(meter.level).isEqualTo(1f)
+  }
+
+  @Test
+  fun fadesHalfAsFast_andHoldsWhileTheSignalIsHeld() {
+    val meter = BlossomMeter()
+    meter.run(BlossomMeter.GROW_SEC, 0.9f)
+    meter.run(BlossomMeter.GROW_SEC / 2, 0.1f)
+    assertThat(meter.level).isWithin(0.01f).of(0.75f)
+    meter.run(60f, 0.0f, SignalQuality.HELD)
+    meter.run(60f, 0.0f, SignalQuality.LOST)
+    assertThat(meter.level).isWithin(0.01f).of(0.75f)
+  }
+
+  @Test
+  fun aTypicalSession_alternatingAboveAndBelow_stillBlossoms() {
+    // Equal time above and below typical: the slower fade means returning keeps winning.
+    val meter = BlossomMeter()
+    repeat(20) {
+      meter.run(15f, 0.75f)
+      meter.run(15f, 0.25f)
+    }
+    assertThat(meter.level).isGreaterThan(0.9f)
+  }
+
+  @Test
+  fun typicalValue_neitherBuildsNorFades() {
+    val meter = BlossomMeter()
+    meter.run(30f, 0.9f)
+    val before = meter.level
+    meter.run(120f, 0.5f)
+    assertThat(meter.level).isEqualTo(before)
+  }
+
+  @Test
+  fun densityFollowsLevel() {
+    assertThat(FernScene.blossomDensity(0.0)).isEqualTo(FernScene.MIN_BLOSSOM)
+    assertThat(FernScene.blossomDensity(1.0)).isEqualTo(FernScene.MAX_BLOSSOM)
+  }
+}

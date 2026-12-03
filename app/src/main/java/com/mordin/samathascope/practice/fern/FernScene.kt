@@ -1,0 +1,561 @@
+package com.mordin.samathascope.practice.fern
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import com.mordin.samathascope.StateLabel
+import com.mordin.samathascope.practice.NeuroInput
+import com.mordin.samathascope.practice.PracticeScene
+import com.mordin.samathascope.practice.SceneEvent
+import com.mordin.samathascope.practice.SignalQuality
+import com.mordin.samathascope.practice.sinkingGrey
+import kotlin.math.exp
+import kotlin.math.max
+
+/**
+ * A fern crozier painted in teal watercolour: a frond rising from the bottom of the screen and
+ * winding into a still centre, where new pinnae keep unfurling and drifting outward along the
+ * spiral, forever (see [CrozierFern] for the shape, [FernSprings] for its motion, [FernPainter]
+ * for the painting).
+ *
+ * The signal moves what lives on the frond: restlessness raises a gusty wind that flexes its turns
+ * around the pinned centre (the stalk stays rooted) and sets the pinnae swaying, sustained calm builds blossom,
+ * sinking greys the colours. Each pinna is also born with a character from the state when it first
+ * appears: broad, round, deeper-toned leaflets when calm, narrow, pointed, paler ones when
+ * restless. It keeps them as it drifts out, so the new growth shows the present and the grown
+ * frond remembers the session.
+ *
+ * And it greets every return. When attention comes back (a settled window after mind wandering or
+ * sinking, counted as on the closing card), a soft light rises at the centre, the frond nods, and a
+ * new pinna there flowers in gold: one golden flower per return. They drift outward too, a quiet
+ * record of each return: the app rewards coming back, not only staying. While the mind sinks,
+ * besides the greying, a low mist gathers and clears again.
+ *
+ * Each session begins with a tight fiddlehead sitting on the bottom edge. It unrolls while the
+ * baseline is calibrated (or over a few seconds without one), from the base outward, its coil
+ * growing and rising until its centre lands on the still point; only then does the zoom begin,
+ * easing in. Only once the calibration is done does the frond have a fixed point: a small fixed
+ * mark at the centre, as the background's glow settles on it, so the gaze can rest there while the
+ * frond flows out of it. While the fiddlehead uncurls there is no mark.
+ */
+internal class FernScene(seed: Long) : PracticeScene {
+  // 20 frames a second: the zoom and sway are slow, and on a 60 Hz screen every frame still lasts
+  // the same three refreshes, so it moves evenly; a third less work than 30.
+  override val maxFps: Int get() = 20
+  override val mistColor: Color get() = palette.mist
+
+  private val springs = FernSprings(FernMath.mix(seed, 0x5B1))
+  // Before a session the page shows the tight fiddlehead waiting on the bottom edge.
+  private val fern = CrozierFern(seed = FernMath.mix(seed, 0x7EE)).apply {
+    unfurl = START_UNFURL
+    springs = this@FernScene.springs
+  }
+  private val segments = ArrayList<CrozierFern.Segment>(CrozierFern.MAX_SEGMENTS)
+  private val painter = FernPainter()
+  private val paint = android.graphics.Paint().apply { isAntiAlias = true }
+  /**
+   * The leaf mesh takes its colours from its vertices: drawVertices multiplies them by the paint's
+   * colour, so the paint is opaque white.
+   */
+  private val meshPaint = android.graphics.Paint().apply {
+    style = android.graphics.Paint.Style.FILL
+    color = android.graphics.Color.WHITE
+  }
+  /** This frame's ink colours, indexed as in [FernPainter], greyed by sinking. */
+  private val inks = Array(InkBatches.COLORS) { Color.Black }
+
+  private val flowers = FlowerMemory()
+  // Per visible segment, this frame: flower age (-1 none), gold or not, and the branch's lushness.
+  private var ages = IntArray(0)
+  private var golden = BooleanArray(0)
+  private var lush = FloatArray(0)
+  private var parentLush = FloatArray(0)
+  private val events = ArrayList<SceneEvent>()
+  private val blossom = BlossomMeter()
+  private var time = 0.0
+  private var calm = 0.5
+  private var swayAmplitude = MIN_SWAY
+  private var desaturation = 0.0
+  private var lastTurns = 0
+  private var palette = DARK
+  private val returns = ReturnWatch()
+  /** Calibration progress, and how far the fiddlehead has unrolled towards it. */
+  private var calibration = 1f
+  private var unfurled = START_UNFURL
+  /** 0..1 as the zoom eases in after the frond has opened. */
+  private var zoomIn = 0.0
+  /** The low mist of sinking, 0..1. */
+  private var mist = 0.0
+  private val mistPaint = android.graphics.Paint().apply { isAntiAlias = true }
+  private var mistShaderColor = 0
+  private var sinceReturnSec = Double.MAX_VALUE
+  // Gold flowers still to give for the latest return, one at a time, and when the last one opened.
+  private var goldLeft = 0
+  private var lastGoldAt = Double.NEGATIVE_INFINITY
+
+  /** 0..1, for the guide and tests. */
+  internal val blossomLevel: Float get() = blossom.level
+
+  override fun step(dt: Float, input: NeuroInput) {
+    time += dt
+    val targetCalm = if (input.quality == SignalQuality.LOST) 0.5 else input.value.toDouble()
+    calm += (targetCalm - calm) * (1.0 - exp(-dt / CALM_EASE_SEC))
+    // Restlessness raises the wind in the pinnae; the amplitude eases like a settling spring.
+    val targetSway = MIN_SWAY + (MAX_SWAY - MIN_SWAY) * (1.0 - calm)
+    swayAmplitude += (targetSway - swayAmplitude) * (1.0 - exp(-dt / SWAY_EASE_SEC))
+    val targetDesat = if (input.quality == SignalQuality.LOST) 0.0 else sinkingGrey(input.sinking).toDouble()
+    desaturation += (targetDesat - desaturation) * (1.0 - exp(-dt / CALM_EASE_SEC))
+    // The low mist of sinking gathers slowly and clears a little more slowly still.
+    val mistTarget = if (input.quality == SignalQuality.LOST) 0.0 else sinkingGrey(input.sinking).toDouble()
+    mist += (mistTarget - mist) * (1.0 - exp(-dt / if (mistTarget > mist) MIST_RISE_SEC else MIST_CLEAR_SEC))
+    blossom.update(dt, input)
+    sinceReturnSec += dt
+    if (returns.update(input)) greetReturn()
+    springs.step(dt.toDouble(), swayAmplitude / MAX_SWAY)
+
+    // The fiddlehead unrolls after the calibration, a second or so behind it, and never faster than
+    // over [UNFURL_MIN_SEC]; then the zoom eases in.
+    val gap = calibration - unfurled
+    if (gap > 0.0) {
+      unfurled += minOf(gap, gap * (1.0 - exp(-dt / UNFURL_FOLLOW_SEC)) + dt * 0.004, dt / UNFURL_MIN_SEC)
+      if (calibration >= 1f && 1.0 - unfurled < 1e-4) unfurled = 1.0
+    }
+    fern.unfurl = unfurled
+    // The rachis bends from its root while coiled and from its centre once open: the bend fades out
+    // as the coil finishes opening and back in with the zoom, so the switch never jumps.
+    if (unfurled < 1.0) {
+      fern.bendGain = 1.0 - FernMath.smoothstep(0.85, 1.0, unfurled)
+      return
+    }
+    zoomIn = minOf(1.0, zoomIn + dt / ZOOM_EASE_IN_SEC)
+    fern.bendGain = FernMath.smoothstep(0.0, 1.0, zoomIn)
+    fern.advance(dt.toDouble() * FernMath.smoothstep(0.0, 1.0, zoomIn))
+    if (fern.turns != lastTurns) {
+      lastTurns = fern.turns
+      events += SceneEvent("fern_cycle", blossom.level)
+    }
+  }
+
+  /** Attention came back: light at the centre, a nod, and a gold flower on a pinna that appears next. */
+  internal fun greetReturn() {
+    sinceReturnSec = 0.0
+    goldLeft = RETURN_FLOWERS
+    lastGoldAt = Double.NEGATIVE_INFINITY
+    springs.nudge()
+    events += SceneEvent("fern_return", blossom.level)
+  }
+
+  override fun onCalibration(progress: Float) {
+    calibration = progress.coerceIn(0f, 1f)
+  }
+
+  override fun applyTheme(dark: Boolean) {
+    palette = if (dark) DARK else LIGHT
+  }
+
+  override fun DrawScope.draw(alpha: Float, input: NeuroInput, active: Boolean) {
+    val desat = desaturation.toFloat()
+    val p = palette
+    // The paper's light is centred on the view's focus — under the fiddlehead while it uncurls,
+    // settling on the zoom centre (the fixed point) once the frond has opened.
+    val (focusX, focusY) = fern.focusOnScreen(size.width, size.height)
+    val anchor = Offset(focusX.toFloat(), focusY.toFloat())
+    drawRect(
+      brush = Brush.radialGradient(
+        colors = listOf(greyed(p.backgroundCentre, desat), greyed(p.backgroundEdge, desat)),
+        center = anchor,
+        radius = max(size.width, size.height) * 0.8f,
+      ),
+    )
+    // The still point itself, only once the calibration is done and the frond has opened: a small
+    // fixed mark at the zoom centre (where the frond's tip sits and the camera is anchored), fading
+    // in with the zoom, so the gaze can rest there while the view drifts into the tip. A warm halo,
+    // and a dot in the stem ink so it reads on the pale paper as on the dark. While the fiddlehead
+    // is still uncurling there is no mark — the uncurling is the thing to watch.
+    if (zoomIn > 0.01) {
+      val fade = zoomIn.toFloat()
+      val mark = greyed(p.returnGlow, desat)
+      drawCircle(
+        brush = Brush.radialGradient(
+          colors = listOf(mark.copy(alpha = STILL_HALO_ALPHA * fade), Color.Transparent),
+          center = anchor,
+          radius = STILL_HALO_DP * density,
+        ),
+        radius = STILL_HALO_DP * density,
+        center = anchor,
+      )
+      drawCircle(
+        color = greyed(p.inks[FernPainter.STEM], desat).copy(alpha = STILL_DOT_ALPHA * fade),
+        radius = STILL_DOT_DP * density,
+        center = anchor,
+      )
+    }
+
+    fern.visibleSegments(size.width, size.height, segments, density)
+    // The light of a return and its gold flower gather at the view's focus: the spiral's centre.
+    val hx = focusX.toFloat()
+    val hy = focusY.toFloat()
+
+    // The light of a return: rises in under a second, then fades over a few, behind the frond.
+    val glow = returnGlow(sinceReturnSec)
+    if (glow > 0.01f) {
+      val radius = minOf(size.width, size.height) * GLOW_RADIUS
+      drawCircle(
+        brush = Brush.radialGradient(
+          colors = listOf(greyed(p.returnGlow, desat).copy(alpha = GLOW_ALPHA * glow), Color.Transparent),
+          center = Offset(hx, hy),
+          radius = radius,
+        ),
+        radius = radius,
+        center = Offset(hx, hy),
+      )
+    }
+
+    // Each pinna and pinnule is born with its flower (or none) and its lushness, decided once, when
+    // it first comes into view, from the state at that moment, plus a little of its own. Its
+    // leaflets take after it.
+    val share = blossomDensity(blossom.level.toDouble())
+    flowers.beginFrame()
+    if (sinceReturnSec > RETURN_FLOWERS_SEC) goldLeft = 0
+    // Gold goes only to the newest pinnae at the centre, so it opens where growth begins and drifts
+    // outward; elsewhere pinnules come into view all over the screen at once.
+    val heartPx = minOf(size.width, size.height) * HEART_RADIUS
+    val lushNow = FernMath.smoothstep(LUSH_FROM, LUSH_TO, calm).toFloat()
+    if (ages.size < segments.size) {
+      ages = IntArray(segments.size * 2)
+      golden = BooleanArray(segments.size * 2)
+      lush = FloatArray(segments.size * 2)
+      parentLush = FloatArray(segments.size * 2)
+    }
+    for (i in segments.indices) {
+      val seg = segments[i]
+      when (seg.kind) {
+        CrozierFern.PINNA, CrozierFern.PINNULE -> {
+          val dx = seg.x1 - hx
+          val dy = seg.y1 - hy
+          val giveGold = goldLeft > 0 && seg.kind == CrozierFern.PINNA && time - lastGoldAt >= GOLD_INTERVAL_SEC &&
+            dx * dx + dy * dy < heartPx * heartPx
+          val trait = clamp01(lushNow + (FernMath.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER)
+          ages[i] = flowers.flowerAge(seg.id, FernMath.unit(seg.id, 11), if (giveGold) 1.0 else share, mark = giveGold, trait = trait)
+          if (giveGold && flowers.lastWasNew) {
+            goldLeft--
+            lastGoldAt = time
+          }
+          golden[i] = flowers.lastMarked
+          lush[i] = flowers.lastTrait
+          parentLush[i] = flowers.traitOf(seg.parentId, lush[i])
+        }
+        else -> {
+          // A leaflet's chain comes before it in the list, so its trait is already remembered.
+          ages[i] = -1
+          golden[i] = false
+          lush[i] = if (seg.kind == CrozierFern.LEAFLET) flowers.traitOf(seg.parentId, lushNow) else lushNow
+          parentLush[i] = lush[i]
+        }
+      }
+    }
+
+    for (k in 0 until FernPainter.LEAF_HUES) {
+      painter.leafPale[k] = greyed(p.leafPale[k], desat).toArgb() and 0xFFFFFF
+      painter.leafDeep[k] = greyed(p.leafDeep[k], desat).toArgb() and 0xFFFFFF
+    }
+    painter.paint(segments, ages, golden, lush, parentLush, density)
+    for (k in 0 until InkBatches.COLORS) inks[k] = greyed(p.inks[k], if (k >= FernPainter.BLOOM) desat * 0.8f else desat)
+    drawIntoCanvas { canvas ->
+      val native = canvas.nativeCanvas
+      // Stems under the washes, flowers over them.
+      drawLines(native, painter.stems)
+      drawMesh(native, painter.leaves, layerAlpha = FernPainter.LAYER_ALPHA)
+      drawDots(native, painter.blooms)
+      if (mist > 0.01) drawMist(native, size.width, size.height, density, p.mist)
+    }
+  }
+
+  /**
+   * The low mist of sinking: soft banks drifting slowly sideways along the bottom, thickening as
+   * dullness lasts and thinning as attention comes back.
+   */
+  private fun drawMist(canvas: android.graphics.Canvas, w: Float, h: Float, dp: Float, color: Color) {
+    val argb = color.toArgb()
+    if (mistPaint.shader == null || argb != mistShaderColor) {
+      mistShaderColor = argb
+      val rgb = argb and 0xFFFFFF
+      mistPaint.shader = android.graphics.RadialGradient(
+        0f, 0f, 1f,
+        intArrayOf(rgb or (0xFF shl 24), rgb or (0x99 shl 24), rgb),
+        floatArrayOf(0f, 0.5f, 1f),
+        android.graphics.Shader.TileMode.CLAMP,
+      )
+    }
+    val level = FernMath.smoothstep(0.0, 1.0, mist).toFloat()
+    val t = time.toFloat()
+    for (k in MIST_BANKS.indices step 5) {
+      val drift = MIST_BANKS[k + 4] * dp * t
+      val span = w * 1.8f
+      val x = ((MIST_BANKS[k] * w + drift) % span + span) % span - w * 0.4f
+      // Banks rise a little as the mist thickens.
+      val y = h * (MIST_BANKS[k + 1] - 0.08f * level)
+      mistPaint.alpha = (255f * MIST_ALPHA * level).toInt().coerceIn(0, 255)
+      canvas.save()
+      canvas.translate(x, y)
+      canvas.scale(MIST_BANKS[k + 2] * w, MIST_BANKS[k + 3] * h * (0.6f + 0.4f * level))
+      canvas.drawCircle(0f, 0f, 1f, mistPaint)
+      canvas.restore()
+    }
+  }
+
+  private fun drawLines(canvas: android.graphics.Canvas, ink: InkBatches) {
+    paint.style = android.graphics.Paint.Style.STROKE
+    paint.strokeCap = android.graphics.Paint.Cap.BUTT
+    for (i in 0 until ink.lineKeyCount) {
+      val key = ink.lineKey(i)
+      val batch = ink.lineBatch(key)
+      paint.strokeWidth = InkBatches.widthOf(key)
+      paint.color = inks[InkBatches.colorOf(key)].copy(alpha = InkBatches.alphaOf(key)).toArgb()
+      canvas.drawLines(batch.points, 0, batch.count, paint)
+    }
+  }
+
+  /**
+   * Triangles coloured per vertex, one drawVertices call per chunk. Below [layerAlpha] 1 they go into
+   * one layer laid down at that alpha, so overlapping lobes don't darken.
+   */
+  private var chunkXy = FloatArray(0)
+  private var chunkColors = IntArray(0)
+
+  private fun drawMesh(canvas: android.graphics.Canvas, mesh: InkMesh, layerAlpha: Float) {
+    if (mesh.vertexCount == 0) return
+    val layer = if (layerAlpha < 1f) canvas.saveLayerAlpha(null, (layerAlpha * 255f).toInt()) else canvas.save()
+    for (c in 0 until mesh.chunkCount) {
+      val first = mesh.chunkFirstVertex(c)
+      val count = mesh.chunkVertexCount(c)
+      // Android's drawVertices offsets the (absent) texture array by the vertex offset too, and so
+      // reads from a bad address unless that offset is 0: later chunks are copied to the start of
+      // scratch arrays first.
+      var xy = mesh.xy
+      var colors = mesh.colors
+      if (first != 0) {
+        if (chunkXy.size < count * 2) {
+          chunkXy = FloatArray(count * 2)
+          chunkColors = IntArray(count)
+        }
+        System.arraycopy(mesh.xy, first * 2, chunkXy, 0, count * 2)
+        System.arraycopy(mesh.colors, first, chunkColors, 0, count)
+        xy = chunkXy
+        colors = chunkColors
+      }
+      canvas.drawVertices(
+        android.graphics.Canvas.VertexMode.TRIANGLES,
+        count * 2, xy, 0,
+        null, 0,
+        colors, 0,
+        mesh.indices, mesh.chunkFirstIndex(c), mesh.chunkIndexCount(c),
+        meshPaint,
+      )
+    }
+    canvas.restoreToCount(layer)
+  }
+
+  /** Filled circles, drawn as round points: one call per (size, colour, alpha). */
+  private fun drawDots(canvas: android.graphics.Canvas, ink: InkBatches) {
+    paint.style = android.graphics.Paint.Style.STROKE
+    paint.strokeCap = android.graphics.Paint.Cap.ROUND
+    for (i in 0 until ink.dotKeyCount) {
+      val key = ink.dotKey(i)
+      val batch = ink.dotBatch(key)
+      paint.strokeWidth = InkBatches.diameterOf(key)
+      paint.color = inks[InkBatches.colorOf(key)].copy(alpha = InkBatches.alphaOf(key)).toArgb()
+      canvas.drawPoints(batch.points, 0, batch.count, paint)
+    }
+  }
+
+  override fun drainEvents(): List<SceneEvent> {
+    if (events.isEmpty()) return emptyList()
+    val drained = events.toList()
+    events.clear()
+    return drained
+  }
+
+  /**
+   * Colours for one theme. [inks] is indexed as in [FernPainter] (stem, blues, golds); leaves mix
+   * [leafPale] and [leafDeep], each blue-teal, teal and sage.
+   */
+  internal class Palette(
+    val backgroundCentre: Color,
+    val backgroundEdge: Color,
+    val leafPale: List<Color>,
+    val leafDeep: List<Color>,
+    val inks: List<Color>,
+    val mist: Color,
+    val returnGlow: Color,
+  )
+
+  internal companion object {
+    /** Chance that a newly appearing branch flowers, for a blossom level 0..1. */
+    fun blossomDensity(level: Double): Double = MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * level.coerceIn(0.0, 1.0)
+
+    /**
+     * The light of a return, 0..1: rises over about [GLOW_RISE_SEC], peaks near 0.8 s, then fades
+     * over a few seconds ([GLOW_FADE_SEC]).
+     */
+    fun returnGlow(sinceSec: Double): Float {
+      if (sinceSec > GLOW_FADE_SEC * 5) return 0f
+      val raw = (1.0 - exp(-sinceSec / GLOW_RISE_SEC)) * exp(-sinceSec / GLOW_FADE_SEC)
+      return (raw / GLOW_PEAK).toFloat().coerceIn(0f, 1f)
+    }
+
+    const val GLOW_RISE_SEC = 0.35
+    const val GLOW_FADE_SEC = 3.0
+    /** The still mark at the zoom centre: a halo and a dot, in dp and alpha. */
+    const val STILL_HALO_DP = 7.0f
+    const val STILL_HALO_ALPHA = 0.30f
+    const val STILL_DOT_DP = 1.8f
+    const val STILL_DOT_ALPHA = 0.85f
+    /** The peak of the raw envelope, so [returnGlow] reaches 1. */
+    val GLOW_PEAK = run {
+      val tPeak = GLOW_RISE_SEC * kotlin.math.ln(1.0 + GLOW_FADE_SEC / GLOW_RISE_SEC)
+      (1.0 - exp(-tPeak / GLOW_RISE_SEC)) * exp(-tPeak / GLOW_FADE_SEC)
+    }
+    const val GLOW_RADIUS = 0.3f
+    const val GLOW_ALPHA = 0.3f
+    /**
+     * A return gives [RETURN_FLOWERS] gold flower (one every [GOLD_INTERVAL_SEC] at most, if more), to new
+     * branches within [HEART_RADIUS] (of the short side) of the tip; any not given within
+     * [RETURN_FLOWERS_SEC] lapse.
+     */
+    const val RETURN_FLOWERS = 1
+    const val GOLD_INTERVAL_SEC = 0.35
+    const val RETURN_FLOWERS_SEC = 8.0
+    const val HEART_RADIUS = 0.22f
+
+    const val MIN_BLOSSOM = 0.025
+    const val MAX_BLOSSOM = 0.34
+    /** Lushness follows calm from [LUSH_FROM] to [LUSH_TO] (0.5 is typical), ± half [LUSH_JITTER]. */
+    const val LUSH_FROM = 0.3
+    const val LUSH_TO = 0.8
+    const val LUSH_JITTER = 0.3f
+    const val CALM_EASE_SEC = 4.0
+    /** The fiddlehead follows the calibration this far behind, and never opens faster than this. */
+    const val UNFURL_FOLLOW_SEC = 1.2
+    const val UNFURL_MIN_SEC = 6.0
+    /** How far uncurled the fiddlehead starts: tight, on the bottom edge. */
+    const val START_UNFURL = 0.0
+    const val ZOOM_EASE_IN_SEC = 4.0
+    const val MIST_RISE_SEC = 5.0
+    const val MIST_CLEAR_SEC = 7.0
+    const val MIST_ALPHA = 0.5f
+    /**
+     * Mist banks: x (share of width), y (share of height), half-width (share of width), half-height
+     * (share of height), drift (dp per second, either way).
+     */
+    val MIST_BANKS = floatArrayOf(
+      0.0f, 1.02f, 0.75f, 0.24f, 3.0f,
+      0.55f, 0.98f, 0.6f, 0.18f, -4.5f,
+      1.1f, 1.0f, 0.7f, 0.22f, 2.2f,
+      0.3f, 0.93f, 0.45f, 0.12f, -6.0f,
+      0.85f, 0.9f, 0.4f, 0.1f, 5.0f,
+    )
+    /** The wind (as a share of [MAX_SWAY]) follows restlessness, easing like a settling spring. */
+    const val SWAY_EASE_SEC = 2.5
+    const val MIN_SWAY = 0.004
+    const val MAX_SWAY = 0.06
+
+    /**
+     * Light theme: deep teal ink on pale teal paper, like the indigo studies it is after. Dark theme:
+     * soft sage-teal washes on deep teal, kept gentle so the contrast doesn't tire the eyes. Leaves
+     * range from blue-teal through teal to sage, pale to deep (on the dark theme "deep" is the
+     * stronger, lighter wash). Flowers are drops of deep blue and violet ink around a brighter heart; a
+     * return's are bright golds. On the dark theme the blues are lifted, or they would vanish.
+     */
+    val LIGHT = Palette(
+      backgroundCentre = Color(0xFFEAF2F0),
+      backgroundEdge = Color(0xFFCFE1DD),
+      leafPale = listOf(Color(0xFF74B8C9), Color(0xFF66B1AA), Color(0xFF8CC29A)),
+      leafDeep = listOf(Color(0xFF0F5170), Color(0xFF0B4E53), Color(0xFF235F40)),
+      inks = listOf(
+        Color(0xFF184A51),
+        Color(0xFF1F2E70), Color(0xFF2A3D93), Color(0xFF47307F), Color(0xFF6A6FD8),
+        Color(0xFFE8A817), Color(0xFFF5C33B), Color(0xFFD9970F), Color(0xFFFFE08A),
+      ),
+      mist = Color(0xFFF2F7F6),
+      returnGlow = Color(0xFFF6E3B0),
+    )
+    val DARK = Palette(
+      backgroundCentre = Color(0xFF1B474B),
+      backgroundEdge = Color(0xFF102F32),
+      leafPale = listOf(Color(0xFF43829A), Color(0xFF4A8B85), Color(0xFF5E9068)),
+      leafDeep = listOf(Color(0xFF9CCFE3), Color(0xFFA2D6C8), Color(0xFFBFDDA4)),
+      inks = listOf(
+        Color(0xFF8DB5AE),
+        Color(0xFF5B72C8), Color(0xFF6B66CC), Color(0xFF8A66C4), Color(0xFFB7B2F4),
+        Color(0xFFE2BE6A), Color(0xFFF0CF7E), Color(0xFFD4AE55), Color(0xFFF8E3A8),
+      ),
+      mist = Color(0xFF5F7F7E),
+      returnGlow = Color(0xFFD9C08A),
+    )
+
+    /** [color] moved towards a grey of the same lightness by [amount]. */
+    fun greyed(color: Color, amount: Float): Color {
+      if (amount <= 0f) return color
+      val l = color.luminance()
+      val grey = Color(l, l, l, color.alpha)
+      return lerp(color, lerp(grey, color, 0.15f), amount.coerceIn(0f, 1f))
+    }
+  }
+}
+
+/**
+ * Blossom as a reward for staying with it: it builds while the value is above your typical level
+ * (0.5), fades half as fast while below, and holds still while the signal is held or lost. The full
+ * build takes [GROW_SEC] with the value well above typical.
+ */
+internal class BlossomMeter {
+  var level = 0f
+    private set
+
+  fun update(dtSec: Float, input: NeuroInput) {
+    if (input.quality != SignalQuality.CLEAN) return
+    val drive = ((input.value - TYPICAL) / DRIVE_SPAN).coerceIn(-1f, 1f)
+    val rate = if (drive >= 0f) drive / GROW_SEC else drive / (GROW_SEC * FADE_SLOWER)
+    level = (level + rate * dtSec).coerceIn(0f, 1f)
+  }
+
+  companion object {
+    const val TYPICAL = 0.5f
+    /** Bare to full blossom with the value held well above typical: a minute and a half. */
+    const val GROW_SEC = 90f
+    /** How far above typical counts as "well above": full build speed from 0.7 up. */
+    const val DRIVE_SPAN = 0.2f
+    const val FADE_SLOWER = 2f
+  }
+}
+
+/**
+ * Spots a return: a settled window after mind wandering or sinking, the same rule as the session's
+ * closing card. Each scored window counts once, however many simulation steps it spans.
+ */
+internal class ReturnWatch {
+  private var lastWindowAtMs = Long.MIN_VALUE
+  private var drifted = false
+
+  /** True on the step whose new window is a return. */
+  fun update(input: NeuroInput): Boolean {
+    if (input.atMs == 0L || input.atMs == lastWindowAtMs) return false
+    lastWindowAtMs = input.atMs
+    when (input.state) {
+      StateLabel.SETTLED -> if (drifted) {
+        drifted = false
+        return true
+      }
+      StateLabel.MIND_WANDERING, StateLabel.SINKING -> drifted = true
+      else -> Unit
+    }
+    return false
+  }
+}

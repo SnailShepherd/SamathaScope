@@ -53,6 +53,10 @@ data class EegFeatures(
   val signalGapMs: Long,
   /** Mains frequency (50 or 60 Hz) currently detected from the raw spectrum. */
   val mainsHz: Int = 50,
+  /** Share of the window cut out around blinks (0..1); the spectrum is computed from the rest. */
+  val blinkFraction: Float = 0f,
+  /** Median height of the blinks detected in the window (raw units), 0 if none. */
+  val blinkAmplitude: Float = 0f,
 )
 
 /**
@@ -89,6 +93,23 @@ class EegProcessor(
 
   // The mains frequency is a property of the room, not the session, so reset() keeps it.
   private var mainsHz = 50
+
+  /**
+   * Height of this person's deliberate blinks (raw units), from the artefact calibration; 0 = unknown.
+   * When known it can lower the detection threshold, never raise it: everyday blinks are much smaller
+   * than deliberate ones and still distort the spectrum, so they must keep being cut.
+   */
+  private var personalBlinkAmplitude = 0f
+
+  /** Off only to compare with the uncut analysis (replay tests). */
+  internal var cutBlinks = true
+
+  /** Share of the person's blink height above which a peak counts as a blink. */
+  internal var personalBlinkShare = PERSONAL_BLINK_SHARE
+
+  fun setPersonalBlinkAmplitude(amplitude: Float) {
+    personalBlinkAmplitude = amplitude.coerceAtLeast(0f)
+  }
 
   private val previewSize = (sampleRateHz * rawPreviewSeconds).coerceAtLeast(sampleRateHz)
   private val preview = IntArray(previewSize)
@@ -222,7 +243,19 @@ class EegProcessor(
     } else {
       detrendedRaw
     }
-    val filteredSpectrum = if (notchEnabled) welchPsd(detrended) else rawSpectrum
+    // Blinks are cut out before the spectrum: each detected blink is masked from 0.2 s before its
+    // peak to 0.25 s after, with soft edges, and the spectrum is taken from what remains. A window
+    // with ordinary blinking stays usable; only one that is mostly blinks can't be scored.
+    val blinks = detectBlinks(detrended)
+    val mask = blinkMask(blinks.peaks)
+    var kept = 0f
+    for (m in mask) kept += m
+    val blinkFraction = 1f - kept / mask.size
+    val filteredSpectrum = if (blinks.peaks.isEmpty() || !cutBlinks) {
+      if (notchEnabled) welchPsd(detrended) else rawSpectrum
+    } else {
+      welchPsd(detrended, mask) ?: if (notchEnabled) welchPsd(detrended) else rawSpectrum
+    }
     val analysisSpectrum = applyAnalysisBandLimit(filteredSpectrum)
 
     val pTheta = bandPower(analysisSpectrum, 4f, 8f)
@@ -234,7 +267,7 @@ class EegProcessor(
     val thetaPeakHz = peakFrequency(analysisSpectrum, 4f, 8f)
     val alphaPeakHz = peakFrequency(analysisSpectrum, 8f, 13f)
     val spectralEntropy = spectralEntropy(analysisSpectrum, 4f, 30f)
-    val blinkRateHz = blinkRateHz(detrended)
+    val blinkRateHz = blinks.peaks.size.toFloat() * sampleRateHz.toFloat() / detrended.size.toFloat()
     val clipFraction = clipFraction(rawWindow)
     val hfRatio = pHf / (p4To13 + pHf + eps)
 
@@ -268,6 +301,8 @@ class EegProcessor(
       lineNoiseRatio = lineNoiseRatio,
       signalGapMs = signalGapMs(timeWindow, lostCount),
       mainsHz = mainsHz,
+      blinkFraction = blinkFraction,
+      blinkAmplitude = blinks.medianAmplitude,
     )
   }
 
@@ -284,6 +319,53 @@ class EegProcessor(
     for (value in values) sum += value
     val mean = sum / values.size.toFloat()
     return FloatArray(values.size) { index -> values[index] - mean }
+  }
+
+  /**
+   * Welch PSD of [signal] with [mask] (0..1 per sample) multiplying the taper: masked samples don't
+   * count, and each segment's power is normalised by its own effective taper, so the estimate stays
+   * unbiased. Segments that keep less than [MIN_SEGMENT_KEPT] of their taper are skipped; null if
+   * none is left.
+   */
+  private fun welchPsd(signal: FloatArray, mask: FloatArray): FloatArray? {
+    val segmentSize = (sampleRateHz * 2).coerceAtMost(signal.size)
+    val step = (segmentSize / 2).coerceAtLeast(1)
+    val segments = ((signal.size - segmentSize) / step) + 1
+    val psd = FloatArray(segmentSize / 2 + 1)
+    val hann = hannWindow(segmentSize)
+    var fullPower = 0f
+    for (h in hann) fullPower += h * h
+    var used = 0
+    val real = FloatArray(segmentSize)
+    val imag = FloatArray(segmentSize)
+    for (segmentIndex in 0 until segments) {
+      val start = segmentIndex * step
+      var weightSum = 0f
+      var weightedMean = 0f
+      var power = 0f
+      for (i in 0 until segmentSize) {
+        val w = hann[i] * mask[start + i]
+        weightSum += w
+        weightedMean += w * signal[start + i]
+        power += w * w
+      }
+      if (power < MIN_SEGMENT_KEPT * fullPower || weightSum <= 0f) continue
+      weightedMean /= weightSum
+      for (i in 0 until segmentSize) {
+        real[i] = (signal[start + i] - weightedMean) * hann[i] * mask[start + i]
+        imag[i] = 0f
+      }
+      fftRadix2(real, imag)
+      for (bin in psd.indices) {
+        var p = (real[bin] * real[bin]) + (imag[bin] * imag[bin])
+        if (bin != 0 && bin != segmentSize / 2) p *= 2f
+        psd[bin] += p / (power * sampleRateHz.toFloat())
+      }
+      used++
+    }
+    if (used == 0) return null
+    for (i in psd.indices) psd[i] /= used.toFloat()
+    return psd
   }
 
   private fun welchPsd(signal: FloatArray): FloatArray {
@@ -400,25 +482,60 @@ class EegProcessor(
     return (entropy / ln(count.toFloat())).coerceIn(0f, 1f)
   }
 
-  private fun blinkRateHz(signal: FloatArray): Float {
+  private class Blinks(val peaks: IntArray, val medianAmplitude: Float)
+
+  /**
+   * Blinks (and other large transients): peaks above a robust threshold (median + 6 MAD of |x|), at
+   * least 250 ms apart. When this person's blink height is known, 45% of it can lower that threshold
+   * (to no less than median + 4 MAD), for windows so full of blinks that the robust threshold rises.
+   */
+  private fun detectBlinks(signal: FloatArray): Blinks {
     val magnitudes = FloatArray(signal.size) { index -> abs(signal[index]) }
     val median = median(magnitudes)
     val mad = median(FloatArray(magnitudes.size) { index -> abs(magnitudes[index] - median) })
     val scale = max(1f, 1.4826f * mad)
-    val threshold = median + (6f * scale)
+    val robust = median + (6f * scale)
+    val threshold = if (personalBlinkAmplitude > 0f) {
+      // The person's blink height can only lower the threshold (down to median + 4 MAD): in a window
+      // full of blinks the robust threshold rises with them and starts missing some.
+      minOf(robust, max(median + 4f * scale, personalBlinkShare * personalBlinkAmplitude))
+    } else {
+      robust
+    }
     val refractory = (sampleRateHz * 0.25f).toInt().coerceAtLeast(1)
 
-    var count = 0
+    val peaks = ArrayList<Int>()
     var lastPeak = -refractory
     for (i in 1 until magnitudes.lastIndex) {
       if (i - lastPeak < refractory) continue
       val value = magnitudes[i]
       if (value >= threshold && value >= magnitudes[i - 1] && value > magnitudes[i + 1]) {
-        count++
+        peaks += i
         lastPeak = i
       }
     }
-    return count.toFloat() * sampleRateHz.toFloat() / signal.size.toFloat()
+    val amplitude = if (peaks.isEmpty()) 0f else median(FloatArray(peaks.size) { magnitudes[peaks[it]] })
+    return Blinks(peaks.toIntArray(), amplitude)
+  }
+
+  /** 1 where the signal is kept, 0 around each blink, with cosine edges so the cut adds no clicks. */
+  private fun blinkMask(peaks: IntArray): FloatArray {
+    val mask = FloatArray(windowSize) { 1f }
+    val before = (BLINK_CUT_BEFORE_S * sampleRateHz).toInt()
+    val after = (BLINK_CUT_AFTER_S * sampleRateHz).toInt()
+    val ramp = (BLINK_CUT_RAMP_S * sampleRateHz).toInt().coerceAtLeast(1)
+    for (peak in peaks) {
+      for (i in (peak - before - ramp).coerceAtLeast(0)..(peak + after + ramp).coerceAtMost(windowSize - 1)) {
+        val distance = when {
+          i < peak - before -> (peak - before - i).toFloat()
+          i > peak + after -> (i - peak - after).toFloat()
+          else -> 0f
+        }
+        val keep = if (distance <= 0f) 0f else 0.5f - 0.5f * cos(Math.PI * distance / ramp).toFloat()
+        mask[i] = minOf(mask[i], keep)
+      }
+    }
+    return mask
   }
 
   private fun clipFraction(rawWindow: FloatArray): Float {
@@ -505,6 +622,13 @@ class EegProcessor(
     // ±0.75 Hz covers the mains bin and its Hann-window neighbours at 0.5 Hz resolution.
     const val MAINS_HALF_WIDTH_HZ = 0.75f
     const val MAINS_SWITCH_RATIO = 2f
+    const val BLINK_CUT_BEFORE_S = 0.2f
+    const val BLINK_CUT_AFTER_S = 0.25f
+    const val BLINK_CUT_RAMP_S = 0.04f
+    /** With a known blink height, peaks above this share of it count as blinks even under the robust threshold. */
+    const val PERSONAL_BLINK_SHARE = 0.45f
+    /** A spectrum segment needs this much of its taper left after blink cuts to be used. */
+    const val MIN_SEGMENT_KEPT = 0.3f
   }
 }
 

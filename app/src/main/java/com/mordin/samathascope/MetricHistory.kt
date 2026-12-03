@@ -28,6 +28,9 @@ class MetricHistory(
     return PlotMath.takeWindow(source, maxPoints, offsetPoints)
   }
 
+  /** Seconds of history held (the longest series). */
+  fun lengthSeconds(): Int = (sources.values.maxOfOrNull { it.size } ?: 0) / pointsPerSecond
+
   fun maxOffsetSeconds(type: PlotType, windowSeconds: Int): Int {
     if (type == PlotType.RAW) return 0
     val source = sources[type] ?: return 0

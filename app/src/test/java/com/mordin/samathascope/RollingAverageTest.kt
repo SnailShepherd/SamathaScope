@@ -20,6 +20,6 @@ class RollingAverageTest {
     assertThat(hold.update(StateLabel.SETTLED, 0.60f)).isEqualTo(StateLabel.UNCERTAIN)
     assertThat(hold.update(StateLabel.SETTLED, 0.60f)).isEqualTo(StateLabel.UNCERTAIN)
     assertThat(hold.update(StateLabel.SETTLED, 0.60f)).isEqualTo(StateLabel.SETTLED)
-    assertThat(hold.update(StateLabel.DROWSY, 0.80f)).isEqualTo(StateLabel.DROWSY)
+    assertThat(hold.update(StateLabel.SINKING, 0.80f)).isEqualTo(StateLabel.SINKING)
   }
 }

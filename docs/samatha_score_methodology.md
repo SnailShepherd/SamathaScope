@@ -1,6 +1,6 @@
 # Frontal-State Feedback Methodology
 
-This document describes the EEG analysis and feedback pipeline in SamathaScope `v0.81`. It replaced the retired RAI/Samatha-score pipeline in `v0.4`. Every number here matches the code; the source file for each part is named so it can be checked.
+This document describes the EEG analysis and feedback pipeline in SamathaScope `v0.82`. It replaced the retired RAI/Samatha-score pipeline in `v0.4`. Every number here matches the code; the source file for each part is named so it can be checked.
 
 ## System intent
 
@@ -9,7 +9,7 @@ The app does not try to infer whole-brain meditation depth from one dry frontal 
 Design goals:
 
 - reward relaxed alertness rather than mere quietness
-- separate drowsiness from settled practice
+- separate sinking from settled practice
 - suppress reward when the signal is contaminated or incomplete
 - keep formulas transparent and deterministic
 
@@ -26,7 +26,7 @@ Design goals:
 ## App workflow
 
 - `Dashboard`: headset connection, session control (eyes mode, feedback source), raw EEG, metric explorer, diagnostics
-- `Settings`: audio, plot window, recording and sharing, mains notch, developer options (debug replay), appearance
+- `Settings`: audio, recording and sharing, mains notch, developer options (debug replay), appearance (the plot window sits under the metric plot on the Dashboard)
 - `Learn`: glossary, formulas, caveats
 
 The audio feedback source is chosen in the `Session` card from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
@@ -56,7 +56,7 @@ Each lost sample is replaced by the last value held, so analysis windows keep re
 3. Detrend each window by removing its mean.
 4. Estimate the power spectrum with Welch's method: `2 s` Hann segments, `50%` overlap, so `4` segments per window and `0.5 Hz` resolution.
 5. Analyse `1-35 Hz` for the classifier; use `20-40 Hz` for EMG diagnostics.
-6. Extract features, normalise them against the calibration baseline, then run the quality gate and the drowsiness-first classifier.
+6. Extract features, normalise them against the calibration baseline, then run the quality gate and the sinking-first classifier.
 7. Smooth the outputs and drive audio feedback, plots and recording.
 
 **Mains.** The app compares raw power at `50 Hz` and `60 Hz` (each `±0.75 Hz`) and switches the detected mains frequency only when one is more than twice the other. The optional notch is an IIR biquad (`Q = 10`) at that frequency. Both notches run continuously, so toggling needs no warm-up. The notched signal feeds blink detection and both spectral branches. Line noise and clipping are always measured on the raw signal.
@@ -80,7 +80,8 @@ Derived features:
 - theta and alpha peak frequencies
 - spectral entropy over `4-30 Hz`, normalised to `0-1`
 - `EMG = ln((P_20_40 + eps)/(P_4_13 + eps))`, and `hfRatio = P_hf / (P_4_13 + P_hf)`
-- blink/transient rate: peaks above `median + 6 × 1.4826 × MAD` of the absolute signal, with a `250 ms` refractory period
+- blinks and other large transients: peaks above `median + 6 × 1.4826 × MAD` of the absolute signal, `250 ms` apart. With the person's blink height known from the artefact calibration, `45 %` of it can lower the threshold (to no less than `median + 4 × 1.4826 × MAD`) in windows so full of blinks that the robust threshold rises; it never raises it. Raising it was tried: everyday blinks are much smaller than deliberate ones (here about 330-480 against 810 raw units), half of them went uncut, and theta power rose by about a third.
+- **blink cutting:** each blink is masked from `0.2 s` before its peak to `0.25 s` after, with `40 ms` cosine edges, and every spectral feature above is computed from the rest: the Welch taper is multiplied by the mask, each segment's mean is the masked mean, and its power is normalised by its own effective taper (segments keeping under `30 %` are skipped). `blinkFraction` is the share of the window cut. On replayed recordings, blinks had supplied about 90 % of theta and 70-80 % of alpha power in windows that contained them; with the cut, the share of contaminated windows fell from 10-68 % to 0-31 %.
 - clip fraction: share of samples at or beyond `±1900`
 - line-noise ratio: stronger of the `50 Hz` and `60 Hz` lines over `1-70 Hz` raw power
 - signal gap (ms): the larger of (a) lost samples in the window and (b) how far the window's arrival-time span exceeds what its samples explain, minus `300 ms` of Bluetooth jitter tolerance. Late but complete delivery is not a gap.
@@ -89,10 +90,12 @@ Derived features:
 
 ### 1. Clean baseline
 
-The clean baseline lasts `60 s`:
+The clean baseline lasts `60 s`, in two halves that start with the session's eyes state (eyes open when it switches automatically):
 
-- `0-30 s`: sit still with eyes open
-- `30-60 s`: relax the face and close the eyes
+- `0-30 s`: that state (eyes open: sit still; eyes closed: relax the face and close the eyes)
+- `30-60 s`: the other state, announced by the calibration chime (the eyes may be closed, so no countdown is shown for opening them)
+
+Skipping after the first half leaves the baseline the session needs.
 
 Each half produces its own baseline from the windows lying fully inside it, so no window straddles the switch or a pause. That gives about 25 windows per half. A session is scored against the half matching its **eyes setting** (`Eyes closed` by default, or `Eyes open`); the other half is never substituted. The calibration timer stops while the session is paused.
 
@@ -113,7 +116,7 @@ Rules:
 
 ### 2. Optional artefact calibration
 
-After the clean baseline, the app offers a `25 s` artefact capture: `5 s` each of looking left/right, looking up/down, jaw clench, frown, and relaxing. These windows only personalise the blink and EMG normalisation thresholds; they never enter the clean baseline.
+After the clean baseline, the app offers a `42 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking about once a second, squeezing the eyes shut, jaw clench, frown, and relaxing. The calibration chime (the same single tone that marks the clean baseline's switch and end) announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink task sets the person's blink height (the median height of the blinks detected in its windows), which the blink detector then uses (above). The muscle limit is `max(0.45, 0.6 * max(jaw, frown, eye-squeeze peak hfRatio))`; it is both the contamination gate and the top of the EMG component's scale. These windows never enter the clean baseline. Each task's sounds are rendered into one buffer so they keep exact time: the chime at its start, then (an octave lower, through a 900 Hz low-pass) ticks at `1, 2, 3, 4 s` for the look and blink tasks, or a tone held from `1` to `4.5 s` for the squeeze, clench and frown tasks.
 
 ## Stage 1: quality gate (`ScoreModel.kt`)
 
@@ -122,8 +125,8 @@ Component scores:
 ```text
 contact   = clamp01(poorSignal / 50)
 lineNoise = clamp01(lineNoiseRatio * 5)
-emg       = clamp01((hfRatio - 0.10) / personalizedEmgSpan)
-blink     = clamp01(blinkRateHz / personalizedBlinkUpper)
+emg       = clamp01((hfRatio - 0.20) / personalizedEmgSpan)
+blink     = clamp01(blinkFraction / 0.5)
 clip      = clamp01(clipFraction / 0.01)
 stall     = clamp01(signalGapMs / 500)
 ```
@@ -131,9 +134,8 @@ stall     = clamp01(signalGapMs / 500)
 Personalised bounds:
 
 ```text
-personalizedBlinkUpper = max(1.0, artefactProfile.blinkNormalizationHz)
-personalizedEmgUpper   = max(0.35, artefactProfile.emgNormalizationHfRatio)
-personalizedEmgSpan    = max(0.15, personalizedEmgUpper - 0.10)
+personalizedEmgUpper   = max(0.45, artefactProfile.emgNormalizationHfRatio)   (the muscle limit)
+personalizedEmgSpan    = max(0.15, personalizedEmgUpper - 0.20)
 ```
 
 Total:
@@ -148,16 +150,16 @@ A window is contaminated if any of these holds:
 - `poorSignal > 25`
 - `clipFraction >= 0.01`
 - `signalGapMs >= 150`
-- `blinkRateHz >= 0.75`
-- `hfRatio >= 0.35`
+- `blinkFraction >= 0.5` (half the window cut out around blinks)
+- `hfRatio >= personalizedEmgUpper` (default `0.45`: with blinks cut, `hfRatio` sits near `0.3` at rest)
 - `ArtefactScore > 0.45`
 
-A contaminated window is labelled `SIGNAL_CONTAMINATED` and the reward path is suppressed. Only windows that pass stricter thresholds (e.g. `signalGapMs < 100`, `blinkRateHz < 0.30`) count as clean for calibration and adaptation.
+A contaminated window is labelled `SIGNAL_CONTAMINATED` and the reward path is suppressed. Only windows that pass stricter thresholds (e.g. `signalGapMs < 100`, `blinkFraction < 0.3`, `hfRatio < 0.7 × personalizedEmgUpper`) count as clean for calibration and adaptation. When fewer than `20` clean windows exist (for example after a skipped calibration), the least contaminated of the last `2 min` of usable windows fill in, so a baseline forms within about `20-30 s` of usable signal.
 
-## Stage 2: drowsiness-first classification
+## Stage 2: sinking-first classification
 
 ```text
-D = sigmoid(1.3*z(TAR) + 0.9*z(TBR) - 0.7*z(Entropy) - 0.4*z(ABR))
+Sk = sigmoid(1.3*z(TAR) + 0.9*z(TBR) - 0.7*z(Entropy) - 0.4*z(ABR))
 M = sigmoid(1.0*z(ABR) - 0.6*z(TAR) + 0.4*z(Entropy) - 0.3*z(EMG))
 F = sigmoid(-0.9*z(ABR) - 0.7*z(TBR) + 0.4*z(logBeta) - 0.2*z(Entropy))
 W = sigmoid(0.9*z(TBR) - 0.4*z(ABR) - 0.2*z(Entropy))
@@ -166,14 +168,14 @@ W = sigmoid(0.9*z(TBR) - 0.4*z(ABR) - 0.2*z(Entropy))
 Decision rule:
 
 - contaminated → `SIGNAL_CONTAMINATED`
-- else `D > 0.65` → `DROWSY`
+- else `Sk > 0.65` → `SINKING`
 - else the largest of `M` (`SETTLED`), `F` (`EFFORTFUL_FOCUS`), `W` (`MIND_WANDERING`) if it is `> 0.55`
 - otherwise → `UNCERTAIN`
 
 ## Continuous output metrics
 
 ```text
-Alertness       = 1 - D
+Alertness       = 1 - Sk
 Control         = sigmoid(-z(TBR))
 Settledness     = sigmoid(z(ABR) - 0.5*z(TAR))
 MeditationProxy = sqrt(Settledness * Alertness) * QualityConfidence
@@ -185,7 +187,7 @@ The geometric mean means MP reads about `50% × QualityConfidence` at baseline, 
 
 All outputs update once per second. They are smoothed with an exponential moving average, `smoothed = 0.3*new + 0.7*old` (time constant about 3 s). That covers state probabilities, alertness, control, settledness, artefact score, quality confidence and MP.
 
-Displayed drowsiness:
+Displayed sinking:
 
 - uses a slower smoother (`alpha = 0.15`)
 - is capped at `0.45` in clean, strongly settled windows whose entropy is not suppressed, to reduce false sleepy-looking spikes
@@ -193,32 +195,66 @@ Displayed drowsiness:
 Displayed state:
 
 - a new label must win 3 windows in a row, unless its smoothed probability is at least `0.70`
-- `DROWSY` is stricter still: 5 consecutive drowsy windows, or one with `D > 0.80`
+- `SINKING` is stricter still: 5 consecutive sinking windows, or one with `Sk > 0.80`
 
 **Lag.** From a change in the signal to the displayed value, expect about 2.5 s from the window (half its length), plus about 3 s of smoothing, plus up to 3 s of state hold for labels.
 
 ## Plots, audio, recording
 
+Closing card (`SessionStats` in `WindowScore.kt`): after a session of at least `30 s`, the Dashboard shows its length, the time in the displayed `SETTLED` state (the interval since the previous scored window, summed over settled windows) and the number of returns: settled windows that follow a `MIND_WANDERING` or `SINKING` window with no settled window between. Lines that would read zero are omitted. Until the running session scores its first window, the Dashboard shows dashes rather than values.
+
 Plots:
 
 - the raw EEG plot shows the live signal, thinned to 800 points with min/max pairs so spikes survive
 - the metric explorer uses a `0-100` scale with stable per-metric colours
-- paused or stopped plots can be dragged back through history
+- paused or stopped plots can be dragged back through history; the trace follows the finger (a drag across the whole plot moves one whole window)
 
-Audio (`FeedbackAudio.kt`, `NoiseAudioEngine.kt`):
+Audio (`FeedbackAudio.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `SoundscapeEngine.kt`):
 
-- noise level in dB: `gMinDb + mapped^gamma * (gMaxDb - gMinDb)`, where `mapped = 1 - feedback` (better is quieter) or `feedback` with *Invert reward*
+- the feedback sound is the soundscape, on a streaming engine (`PcmStreamEngine`) that owns mute, fade-in and fade-out; it runs at urgent-audio priority with a `200 ms` buffer
 - the engine is created for the session and muted during calibration, artefact capture and pauses
 - it holds audio focus; if another app takes it (a call, a video), the session pauses
 - stop, disconnect, audio-off and app shutdown fade the noise out over `0.6 s`
+
+- soundscape: the feedback value, eased over `3 s`, sets
+  - noise-bed level `-D * (1 - (1 - v)^c)` dB, with `D` the chosen fade (default `22 dB`) and `c` the curve (default `1.3`; above `1` fades early): brown, pink or white noise (each normalised to about the same loudness) through two cascaded `2.4 kHz` low-passes, then a texture: *Steady* (`900 Hz` low-pass), *Wind* (two band-pass resonances at `200-1100 Hz` and `650-1950 Hz` drifting at random, plus gusts; restlessness speeds them up and deepens the gusts) or *Waves* (swells every `6.5-12.5 s`, slower when settled, with the low-pass opening from `350 Hz` to `1.5 kHz` at each crest). A slow level control (`1.2 s`) holds the bed at a fixed perceived loudness (the geometric mean of the A-weighted and the plain power, i.e. halfway in dB), after a per-colour correction for the expected change (wind resonances weighted by `f^(0.5 - 2*tilt)`, wave openings by `(750 / cutoff)^tilt`), and the texture adds only a `0.84-1` swell: half-second levels stay within about `4 dB`, so waves and wind are heard as movement in colour. Filters are topology-preserving state-variable filters.
+  - drops `1.5 + 22 * (1 - v)` per second, each a short noise burst exciting fixed-pitch resonances, with no pitch glide, through a `2.8 kHz` low-pass: *Bamboo* (a struck hollow tube: `420-800 Hz`, Q `30-40`, plus a mode at about `3x`, as in a tube closed at one end, and a short `2.4 kHz` click), *Tent* (`300-900 Hz`, Q `2.5-5`, a dry tap), *Tuned* (`3, 4, 6 or 8` times the drone root, Q `70-110`, with a kalimba-like overtone at `5.4x`); per-kind gains match their loudness
+  - drops also soften by half the bed's fade in dB
+  - drone: root, fifth and octave, plus the twelfth, double octave and the fifth above it, which open as `smoothstep(0.35, 0.9, v)` eased over `4 s`; detuning `0.012 * (1 - v)` per partial (beating when restless, pure intervals when settled); each partial breathes on its own slow cycle (`0.03-0.11 Hz`)
+  - *Steady*'s low-pass moves from `1.5 kHz` when restless to `450 Hz` when settled
+  - the easing time is `1.5`, `3` or `6 s` (follows quickly, gently or slowly)
+  - overall volume is `gMaxDb`; part levels are multipliers set in whole dB (`-40` to `+6`, or off)
+
+## Practice scenes (`practice/`)
+
+Scenes don't read the raw metric. `NeuroSignalAdapter` (`NeuroSignal.kt`) turns the feedback value of each scored window into a scene input:
+
+- **rescaling:** the value is the metric's mid-rank percentile among the last `180` clean windows, blended from the raw value over the first `30` windows. A typical window for this person today therefore maps near `0.5`, whatever the absolute level of the metric.
+- **hysteresis:** changes smaller than `0.03` are ignored.
+- **holding:** a contaminated window keeps the last clean value (quality `HELD`, shown as mist); after `10 s` of contamination the quality becomes `LOST`. Before the first clean window, during calibration and outside a session it is `LOST`.
+- **trend:** least-squares slope over the last `10` values, scaled to the change across that window, clamped to `-1..1`.
+- **interpolation:** `NeuroInterpolator` ramps between window values over `1 s` so scenes animate at frame rate.
+
+Scenes step on a fixed timestep (`FixedStepClock`, at most `8` steps per frame). Sessions started from the Practice tab use the eyes-open baseline.
+
+Fern (`fern/`): a crozier. The rachis is a fixed curve whose nodes flow along it (`CrozierFern.kt`, pure Kotlin): inside, a discrete logarithmic spiral of `17` nodes a turn, each node turning `2π/17` and `3^(-1/17)` times as long as the one outside it (each turn `3x` the one inside it), centred on the still point at `(0.5, 0.4)` of the screen with radius `0.42` short sides at depth `0`, where the chord heads `45°` (base to tip; the spiral's lower right). Outside depth `0` the stalk makes a calm S that carries it across the lower left: the turn per node (a share of `2π/17`) falls from `1` at depth `0` to `-0.6` by depth `-1.5` and eases back to `0` between depths `-4` and `-9` (smoothsteps; the angle is their closed-form integral), so the stalk leaves through the bottom edge; along it the nodes grow outward at `0.3x` the spiral's rate (eased in over `4` nodes). Node `m` (a stable integer) sits at depth `m - zoom`; the zoom runs at `2x` per `20 s` (`ln 2 / 20` per second over `ln(1/q)` per node), so every node slides outward along the curve and grows while the curve, its centre and the stalk stand still. The curve is built each frame from the centre outward (the innermost point is placed by the closed-form geometric sum), so the centre is exact. Every node has two pinnae, not opposite each other (outer at `0.18-0.34` along its chord, inner at `0.6-0.82`): on the convex side of the bend there `2.2x` its chord, on the concave `0.7x` (at most `0.4x` inside a bend sharper than the spiral's), alike where it runs straight (`1.45x`), each `±15%`; the stalk's left side counts as concave where it runs under the spiral (depths `-3.5` to `-1.5`). A pinna never shrinks as it flows outward: its length is the longest that rule gave it further in, until its chord catches up (tabulated per side every `0.05` nodes). Pinnae leave at `1.05 ± 0.06 rad` from the rachis towards the tip; the outer ones stand up to `0.5 rad` more squarely and curve back less (none at all) out along the stalk (from depth `0` to `-5`), so they don't crowd inside its bend; a pinna is `7` links shrinking by `0.85`, each bending back `0.07-0.12 rad` towards the frond's tip, and a young pinna's last links curl a further `0.75 rad` each (and are up to `35%` shorter), youngness falling from `1` at depth `23` to `0` at depth `5`, so curls loosen as pinnae drift out. Each link carries a leaflet on each side at different points, `0.27x` the pinna (shrinking to `45%` at the tip, `±15%`, and at most `0.55x` its node's chord, the room to the next pinna), at `0.95 rad`; a leaflet between `24` and `41 dp` crossfades into a pinnule as long (at most `1.3x` its pinna's link, the room to the next pinnule) at `0.75 ± 0.05 rad`, `5` links shrinking by `0.85`, with one leaflet per link on alternate sides (`0.32x` the pinnule, at `0.8 ± 0.1 rad`). Pinnae under `3 dp` and leaflets under `1.8 dp` are left out. So branches don't cross: a test sweeps `40` nodes of zoom on five screen sizes and finds no rachis, pinna or pinnule crossing another, still or in a breeze. Beyond `0.3` short sides from the view's focus everything fades, by up to `55%` at `1` short side (the rachis by `30%`), so the busy outer turns recede and the eye rests on the centre. Calibration: the frond starts as the same rachis wound tighter, rooted where the stalk leaves the bottom edge, which stays put: from depth `-2.5` in (fully from `0.5`) each node turns a further `0.65 rad · c` and is `1 - 0.5 c` as long (its pinnae `1 - 0.45 c`, folded to `1 - 0.75 c` of their angle), while the stalk outside keeps its S but is `1 - 0.75 w` as long (its pinnae folded `0.6 w`), with `w = (1 - unfurl)^0.8` and `c = w` times that ramp; so it relaxes evenly, and the coil's centre (by the same closed-form sum) rises from low on the left into the still point, until at `unfurl = 1` it is exactly the session's curve. `unfurl` starts at `0` (also before the first session), follows the calibration's progress `1.2 s` behind and never opens faster than over `6 s`; the zoom then eases in over `4 s`. Physics (`FernSprings.kt`): the rachis bends in `4` places, each a damped angular spring (`0.22, 0.34, 0.5, 0.75 Hz`, damping ratio `0.3`, `0.05, 0.035, 0.025, 0.015 rad` in a full steady wind); open, mode `k` bends the curve around depth `2, 8, 15, 23` (a smoothstep hat `±4` nodes), built from the centre outward so the centre never moves; outside the bends the curve is only shifted, and that shift is undone from the root (all of it) to depth `12` (none), so the stalk stays rooted and the turns between flex around the centre (about `28 px` at most on a phone in a full wind, under `1 px` near the bottom edge); the outermost node fades out over the node before it is dropped, `3` nodes outside the bottom edge. Coiled, everything inside `2, 5, 10, 15` nodes from the base, so the root never moves; the bend fades out over the last `15%` of the opening and back in with the zoom. Every visible pinna is a damped angular spring (`0.7 Hz` at a fifth of the short side, `∝ 1/√length`, `0.4-3 Hz`, damping ratio `0.25`, `0.09 rad · 0.7-1.3` in a full wind), dragged by the rachis accelerating under it (`1.2 rad` per `rad/s²`); pinnules follow at half their pinna's sway plus `0.3` of its velocity over its frequency. The wind is a slow (`3 s`) plus `0.6x` a quick (`0.7 s`) Ornstein-Uhlenbeck gust, each pinna feeling its own mix of two quick ones; its strength is the sway amplitude (`0.004-0.06` from calm to restless, eased over `2.5 s`) over `0.06`. A return nudges the inner bends. Springs step with sub-steps of at most `12.5 ms`. Painting (`FernInk.kt`, plain Kotlin shared with a JVM preview): the rachis, pinnae and pinnules are ink stems (`5%`, `1.2%` and `1.2%` of their length, at most `3.2`, `1.8` and `1.1 dp`, at `90%`, `80%`, `70%` alpha). A leaflet is a rounded wash: an outline of `8` points (`6`, without the shoulders, under `7 dp`) (widest at `0.42` of its length, half-width `0.17-0.27` of its length from restless to calm, its shoulders at `0.74` filling `0.45-0.75` of that) around a centre, `100%` alpha inside, `90%` at the edge and clear over a feather of `6%` of its length (at least `1.2 px`); folded leaflets are up to `60%` narrower. Its colour is its pinna's (hue teal `±0.85` towards blue-teal or sage, depth `0.5 * own + 0.55 * lushness`) varied a little, `0.12` deeper at its base, `0.2` paler and `0.3` of a hue greener at its tip, one half paler. All leaflets go into one layer laid down at `86%`, one native `drawVertices` call per `32,000` vertices; stems and flowers are batched per (size, colour, alpha step of `1/16`) into one native `drawLines`/`drawPoints` call each. The frond is drawn at `20 fps`. Lushness is fixed per pinna and pinnule when it first appears: `smoothstep(0.3, 0.8, calm)` plus up to `±0.15` of its own; its leaflets take it. Blossom is a level `0..1` that rises at `(v - 0.5) / 0.2` (capped at `1`) per `90 s` while above typical, falls half as fast below it, and holds while the signal is held or lost. Flowers are decided per pinna and pinnule when it first appears: it flowers if its fixed random value is below `0.025 + 0.315 * level` at that moment, and keeps that decision as it grows (`FlowerMemory`); a flower at its tip is `5-7` translucent drops, each navy, deep blue or violet, around a heart of two small brighter ones, `12%` of its branch's length (`2.4-6.5 dp`), opening as the branch grows from `4` to `20 dp`. A branch's identity is a hash of its node `m`, its side and its place on its parent, so it lasts the whole session. A return (a `SETTLED` window after `MIND_WANDERING` or `SINKING`, as in the closing card's count) lights a radial glow at the centre (rising with `0.35 s`, fading with `3 s`, at most `30%` opacity over `30%` of the short side) and gives one gold flower (drops in three bright golds), `1.35x` larger with a faint halo, to a new pinna within `22%` of the short side of the centre (if none appears within `8 s`, it lapses); gold flowers keep their colour as they drift outward. Sinking, besides greying, gathers a low mist: five soft banks drifting `2-6 dp/s` along the bottom, at most `50%` opacity, following `sinkingGrey(sinking)` with `5 s` to gather and `7 s` to clear. The scene paints a small fixed mark at the still point only once the calibration is done and the frond has opened (fading in with the zoom ease-in), and centres the background's glow on the view's focus throughout (the coil's centre while it opens), so the light settles on the still point as the frond opens.
+
+Tower physics (`tower/`): dyn4j 6.0.0 in SI units with `g = 9.81 m/s^2`, granite density, friction `0.65`, restitution `0.08`, no linear damping, angular damping `0.02`, a `1/120 s` step with `20` velocity and `10` position iterations, continuous collision detection and sleeping. Stones are convex hulls of jittered superellipse points, rescaled horizontally to a width of `0.5 m +- 9 %`; their heights vary about `0.15-0.4 m`, flatter when the signal is calm. The signal only sets initial conditions: the swing a stone is hooked with (`0.02 + 0.43 * (1 - calm)^2 m`, from the eased calm) and its flatness. Stones are lowered to `0.12 m` above the top before release. Of the stones that have landed, all but the newest one are frozen (static) as soon as they rest, oldest first, and never thaw, so a collapse can only take the live top; frozen stones are drawn with moss and vines that grow over the following minutes. Unit tests check the engine against free-fall time, the friction angle, rebound height and resting drift. Each stone hangs in a sling: two legs from points on its top at `60 %` of its half-width either side of its centre of mass, up to a ring directly above the centre of mass (`1.2 x` the leg spread above the top, at least `0.12 m`). While both legs are taut, legs and stone form a rigid triangle, so the engine models the sling as a rigid-length rope (a dyn4j `DistanceJoint`) tied to that ring point. Raising the hanging point from the stone's top to the ring is what steadies it: turning the stone over needs its centre of mass lifted by twice the ring's height above it, three to five times more than with the rope tied to its top (in tests the tilt at release fell from about `38` to about `5` degrees). The stone is hooked turning with the rope as one rigid pendulum would, so it swings without starting to rock. The rope's top is fixed above the platform centre, `0.3 m` above the top edge of the view (the view always shows `3.6 m` of height, the tower's top `1.8 m` below its top edge, so this holds on any screen) and rises with the camera; rope is paid out until the stone is `0.12 m` above the top, then the joint is removed and the stone flies on with its swing. A hanging stone has linear damping `0.045` (air and rope friction; a swing halves in about 15 s), angular damping `0.6` (friction in the sling) and never sleeps. Tests check the swing period against `2 pi sqrt(L/g)` (within 5 %) and that small swings are regular, not chaotic. The platform is a low slab, `0.6 m` wide and `0.15 m` high; a stone counts as lost once its centre is below the slab's top less `0.05 m`, or beside the slab (more than `0.05 m` beyond its edge) and no more than `0.04 m` above its top, which catches thick stones lying on the ground beside so low a slab. Stones are hooked `0.6 m` above the top.
+
+Audio is rendered at `24 kHz` (everything above `2.8 kHz` is filtered out; Android resamples to the device rate), in `10 ms` blocks into a `200 ms` buffer, on a thread at urgent-audio priority. Noise sources keep the same power per hertz at any rate, so every layer is as loud as at `48 kHz` (tested within `1 dB`). Per-sample code avoids native calls: a seeded pure-Kotlin random generator rather than `Random.Default` (which on Android goes through `ThreadLocalRandom`, a native call per number) and a sine table rather than `Math.sin`. Together these took the audio thread from about `90 %` to `9 %` of a core on a Galaxy S21, which is what had made the sound break up whenever another app needed the CPU. The thread logs its render time and longest gap every `30 s` and with each underrun.
+
+Flame (`kasina/`): an AGSL shader zoomed `2.4x` the screen's short side, the flame's base at `66 %` of the height. The candle is quiet: its wax is the wall's colour mixed with ivory (`12 %` on a dark wall to `35 %` on a light one), at half brightness plus the flame's light, so it never draws the eye; in the light theme the flame's light is added at `82 %` so it keeps its colour on the pale wall. Its life apart from the flicker is `CandleState`: during calibration the wick glows as an ember (brighter as calibration goes on). At `70 %` of it the wick catches: a small flame (`30 %`, time constant `0.18 s`) with a brief flare (`+12 %`, rising with `0.1 s`, fading with `0.6 s`), flickering more at first (steadiness down by `60 %`, fading with `1.8 s`); it then grows towards `smoothstep(0.7, 1, calibration)` with a time constant of `1.6 s`, which smooths the once-a-second steps of calibration's progress into steady growth (without a calibration it catches at once and grows over a few seconds). In the shader the whole flame scales about the wick, `0.15-1x` tall and `0.4-1x` wide, its noise laid out in its own proportions, so a growing flame keeps its shape instead of being revealed upward; its light comes up by `70 %` of full. A return (as on the closing card) swells the glow, wall light and body for a few seconds (rising with `0.5 s`, fading with `3.5 s`). Sustained calm gathers a still halo: its target is `smoothstep(0.72, 0.9)` of the eased steadiness, times the absence of smoke and sinking, approached with `12 s` when rising and `2.5 s` when falling. When the session ends the flame is snuffed: it dies within `0.3 s`, the wick glows on and cools over `2.2 s`, and a curl of smoke rises from it (`0.16` screen units per second) and thins away by `5.5 s`; the host keeps stepping a scene while it reports `animating`. The flame never moves from its point.
+
+Tower drawing (`InkTowerPainter.kt`): everything textured is baked into bitmaps and only placed each frame. The backdrop (four ridge layers from `InkRidges`, fog bands) is baked per screen size and theme at `0.34` of the screen's resolution and shifted for parallax as the camera rises; its texture is value noise made by scaling small random lattices with the system's bilinear filter, so there is no per-pixel Kotlin work. The base (`TowerBase`, deterministic per seed) is baked once per size and theme at full resolution: a ground wash fading downward, `26` pebbles heaped against each side of the slab (never above its top) and `22` scattered beyond, each brushed like a stone with a soft contact shadow, the slab itself, `7` small pebbles along its foot, `30` pebbles half sunk along the ground line by the slab and heaps and `20` small ones on the ground in front, moss cushions between them and four small ferns curling at the tip. Each stone is baked once into a sprite (light-to-shade gradient, brushed pools, dabs and paper flecks from thresholded noise, an ink edge heavier underneath) and drawn rotated. Frozen stones never move, so they are baked with their contact shadows, seam and top moss and the climbing vines (`VineField`, deterministic per root) into one layer, re-baked on a low-priority background thread every `2 s` while moss or vines still grow; meanwhile the last layer stays up. Restlessness (`1 - calm`) dulls the sky, thickens the fog bands, adds fog across the tower and a veil thickest low down. Each session starts in thick mist (`72 %` at most) that lifts with the calibration's progress, `1.5 s` behind it and never faster than over `6 s`, thickening the fog as restlessness would until it clears. Nine distant birds, tiny dots, cross the sky in a V (`Flock`): the leader drifts across at `0.012` screen heights per second; bird `k` holds a place `0.012 * rank` behind it and `0.009 * rank` out on alternate arms, pulled there by a damped spring (`1.2`, damping `1.6`) with a little wander and slack of its own, so the V breathes and is never ruler-straight; past the right edge it comes round again from the left. On a Galaxy S21 in a debug build the scene runs at `60 fps` with the main thread at about `26 %` and the render thread at about `21 %` of a core; a layer bake takes `15-20 ms` off the main thread.
 
 Sessions keep running with the screen off through a foreground service with an ongoing notification and a partial wake lock (`SessionKeepAliveService.kt`).
 
 Recording (`SessionRecorder.kt`, `SessionExport.kt`):
 
 - `raw.raw16le`: every sample, lost ones as the held value
-- `features.csv`: per window, wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, drowsiness terms, raw and smoothed probabilities, raw and displayed labels, feedback source and value
-- `meta.txt`: app version, start time, window length, eyes mode, notch, feedback source; the baseline (median and MAD per feature, or `none_provisional`) when calibration ends; end time and duration
+- `features.csv`: per window, the eyes state (`eyes_mode`), wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, sinking terms, raw and smoothed probabilities, raw and displayed labels, feedback source and value
+- `practice_events.csv`: Practice scene events (`timestamp_ms,scene,event,value`), only when a scene ran
+- `meta.txt`: app version, start time, window length, eyes mode (and an `eyes_mode_switch` line for each switch), notch, feedback source; the baseline (median and MAD per feature, or `none_provisional`) when calibration ends; end time and duration
 - *Share last session* zips the newest session folder for Android's share sheet
 
 ## Limitations

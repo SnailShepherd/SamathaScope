@@ -16,7 +16,7 @@ class MetricHistoryTest {
           PlotType.SETTLEDNESS to 0.5f,
           PlotType.CONTROL to 0.6f,
           PlotType.ALERTNESS to 0.7f,
-          PlotType.DROWSY_SCORE to 0.2f,
+          PlotType.SINKING_SCORE to 0.2f,
           PlotType.ARTEFACT_SCORE to 0.1f,
           PlotType.QUALITY_CONFIDENCE to 0.9f,
           PlotType.EFFORTFUL_FOCUS_SCORE to 0.3f,

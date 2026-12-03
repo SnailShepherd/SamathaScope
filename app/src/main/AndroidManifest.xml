@@ -1,8 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-  <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-
   <!-- Only bonded headsets are used, so no BLUETOOTH_SCAN: the app never discovers devices. -->
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
@@ -25,8 +22,7 @@
         android:name=".MainActivity"
         android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
         android:exported="true"
-        android:hardwareAccelerated="true"
-        android:screenOrientation="portrait">
+        android:hardwareAccelerated="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />

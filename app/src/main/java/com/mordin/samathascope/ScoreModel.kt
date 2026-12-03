@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 enum class StateLabel {
   SIGNAL_CONTAMINATED,
-  DROWSY,
+  SINKING,
   SETTLED,
   EFFORTFUL_FOCUS,
   MIND_WANDERING,
@@ -36,6 +36,15 @@ data class ArtefactCalibrationProfile(
   val eyeMotionBlinkPeakHz: Float = 0f,
   val jawClenchHfPeakRatio: Float = 0f,
   val frownHfPeakRatio: Float = 0f,
+  /** Peak blink rate during the deliberate-blink task; 0 if that task gave no sample. */
+  val blinkTaskPeakHz: Float = 0f,
+  /** Peak muscle ratio while squeezing the eyes shut. */
+  val eyeSqueezeHfPeakRatio: Float = 0f,
+  /**
+   * Typical height of this person's deliberate blinks (raw units); 0 if unknown. It can lower the blink
+   * detector's threshold in very blinky windows. ([blinkNormalizationHz] is kept for the recording only.)
+   */
+  val blinkAmplitude: Float = 0f,
 )
 
 data class FeatureZScores(
@@ -53,7 +62,7 @@ data class FeatureZScores(
 
 data class StateProbabilities(
   val contaminated: Float,
-  val drowsy: Float,
+  val sinking: Float,
   val settled: Float,
   val effortfulFocus: Float,
   val mindWandering: Float,
@@ -62,7 +71,7 @@ data class StateProbabilities(
   fun valueFor(label: StateLabel): Float {
     return when (label) {
       StateLabel.SIGNAL_CONTAMINATED -> contaminated
-      StateLabel.DROWSY -> drowsy
+      StateLabel.SINKING -> sinking
       StateLabel.SETTLED -> settled
       StateLabel.EFFORTFUL_FOCUS -> effortfulFocus
       StateLabel.MIND_WANDERING -> mindWandering
@@ -76,8 +85,8 @@ data class ClassifierOutput(
   val quality: QualityMetrics,
   val zScores: FeatureZScores,
   val probabilities: StateProbabilities,
-  val drowsinessEvidence: DrowsinessEvidence,
-  val drowsyScore: Float,
+  val sinkingEvidence: SinkingEvidence,
+  val sinkingScore: Float,
   val settledScore: Float,
   val effortfulFocusScore: Float,
   val mindWanderingScore: Float,
@@ -88,7 +97,7 @@ data class ClassifierOutput(
   val meditationProxy: Float,
 )
 
-data class DrowsinessEvidence(
+data class SinkingEvidence(
   val tarContribution: Float,
   val tbrContribution: Float,
   val entropyContribution: Float,
@@ -109,6 +118,11 @@ class ScoreModel {
     this.calibration = calibration
   }
 
+  /** Back to uncalibrated (neutral z-scores), keeping the artefact profile. */
+  fun clearCalibration() {
+    calibration = null
+  }
+
   fun setArtefactCalibrationProfile(profile: ArtefactCalibrationProfile) {
     artefactCalibrationProfile = profile
   }
@@ -116,11 +130,11 @@ class ScoreModel {
   fun quality(poorSignal: Int, features: EegFeatures): QualityMetrics {
     val contact = clamp01(poorSignal / 50f)
     val line = clamp01(features.lineNoiseRatio * 5f)
-    val personalizedEmgUpper = maxOf(0.35f, artefactCalibrationProfile.emgNormalizationHfRatio)
-    val personalizedEmgSpan = (personalizedEmgUpper - 0.10f).coerceAtLeast(0.15f)
-    val personalizedBlinkUpper = maxOf(1.0f, artefactCalibrationProfile.blinkNormalizationHz)
-    val emg = clamp01((features.hfRatio - 0.10f) / personalizedEmgSpan)
-    val blink = clamp01(features.blinkRateHz / personalizedBlinkUpper)
+    val personalizedEmgUpper = emgGate(artefactCalibrationProfile)
+    val personalizedEmgSpan = (personalizedEmgUpper - EMG_FLOOR).coerceAtLeast(0.15f)
+    val emg = clamp01((features.hfRatio - EMG_FLOOR) / personalizedEmgSpan)
+    // Blinks are cut out of the spectrum, so what matters is how much of the window had to go.
+    val blink = clamp01(features.blinkFraction / BLINK_FRACTION_FULL)
     val clip = clamp01(features.clipFraction / 0.01f)
     val stall = clamp01(features.signalGapMs / 500f)
     val artefactScore = clamp01(
@@ -134,13 +148,13 @@ class ScoreModel {
     val isContaminated = poorSignal > 25 ||
       features.clipFraction >= 0.01f ||
       features.signalGapMs >= 150L ||
-      features.blinkRateHz >= 0.75f ||
-      features.hfRatio >= 0.35f ||
+      features.blinkFraction >= BLINK_FRACTION_CONTAMINATED ||
+      features.hfRatio >= emgGate(artefactCalibrationProfile) ||
       artefactScore > 0.45f
     val isCalibrationClean = !isContaminated &&
       poorSignal <= 25 &&
-      features.hfRatio < 0.25f &&
-      features.blinkRateHz < 0.30f &&
+      features.hfRatio < CLEAN_EMG_SHARE * emgGate(artefactCalibrationProfile) &&
+      features.blinkFraction < BLINK_FRACTION_CLEAN &&
       features.clipFraction < 0.005f &&
       features.signalGapMs < 100L &&
       artefactScore <= 0.30f
@@ -176,15 +190,15 @@ class ScoreModel {
     val tbrContribution = 0.9f * z.tbr
     val entropyContribution = -0.7f * z.entropy
     val abrContribution = -0.4f * z.abr
-    val drowsyLogit = tarContribution + tbrContribution + entropyContribution + abrContribution
-    val d = sigmoid(drowsyLogit)
+    val sinkingLogit = tarContribution + tbrContribution + entropyContribution + abrContribution
+    val d = sigmoid(sinkingLogit)
     val m = sigmoid((1.0f * z.abr) - (0.6f * z.tar) + (0.4f * z.entropy) - (0.3f * z.emg))
     val f = sigmoid((-0.9f * z.abr) - (0.7f * z.tbr) + (0.4f * z.logBeta) - (0.2f * z.entropy))
     val w = sigmoid((0.9f * z.tbr) - (0.4f * z.abr) - (0.2f * z.entropy))
 
     val cleanProbabilities = StateProbabilities(
       contaminated = if (quality.isContaminated) 1f else quality.artefactScore,
-      drowsy = if (quality.isContaminated) 0f else d,
+      sinking = if (quality.isContaminated) 0f else d,
       settled = if (quality.isContaminated || d > 0.65f) 0f else m,
       effortfulFocus = if (quality.isContaminated || d > 0.65f) 0f else f,
       mindWandering = if (quality.isContaminated || d > 0.65f) 0f else w,
@@ -193,7 +207,7 @@ class ScoreModel {
 
     val rawStateLabel = when {
       quality.isContaminated -> StateLabel.SIGNAL_CONTAMINATED
-      d > 0.65f -> StateLabel.DROWSY
+      d > 0.65f -> StateLabel.SINKING
       m >= f && m >= w && m > 0.55f -> StateLabel.SETTLED
       f >= m && f >= w && f > 0.55f -> StateLabel.EFFORTFUL_FOCUS
       w > 0.55f -> StateLabel.MIND_WANDERING
@@ -202,7 +216,7 @@ class ScoreModel {
 
     val alertness = clamp01(1f - d)
     val control = sigmoid(-z.tbr)
-    // Settledness aims for relaxed-but-awake balance rather than theta-heavy drowsiness.
+    // Settledness aims for relaxed-but-awake balance rather than theta-heavy sinking.
     val settledness = sigmoid(z.abr - (0.5f * z.tar))
     // Geometric mean, so a neutral baseline (both factors at 0.5) reads 50% before quality weighting,
     // and a high reading needs both settledness and alertness high together.
@@ -213,14 +227,14 @@ class ScoreModel {
       quality = quality,
       zScores = z,
       probabilities = cleanProbabilities,
-      drowsinessEvidence = DrowsinessEvidence(
+      sinkingEvidence = SinkingEvidence(
         tarContribution = tarContribution,
         tbrContribution = tbrContribution,
         entropyContribution = entropyContribution,
         abrContribution = abrContribution,
-        logit = drowsyLogit,
+        logit = sinkingLogit,
       ),
-      drowsyScore = d,
+      sinkingScore = d,
       settledScore = m,
       effortfulFocusScore = f,
       mindWanderingScore = w,
@@ -238,3 +252,28 @@ class ScoreModel {
     return (1f / (1f + exp(-x.toDouble()))).toFloat()
   }
 }
+
+/** Share of a window cut out around blinks at which the blink component of the artefact score is full. */
+internal const val BLINK_FRACTION_FULL = 0.5f
+
+/** A window that had to lose this much to blink cuts can't be scored. */
+internal const val BLINK_FRACTION_CONTAMINATED = 0.5f
+
+/** A window counts as clean (for baselines) only with less than this cut out. */
+internal const val BLINK_FRACTION_CLEAN = 0.3f
+
+/** Clean windows must stay below this share of the muscle (EMG) limit. */
+internal const val CLEAN_EMG_SHARE = 0.7f
+
+/**
+ * The high-frequency (muscle) ratio, 20-40 Hz against 4-13 Hz, at which a window counts as
+ * contaminated: [DEFAULT_EMG_GATE], or the person's own limit from the artefact calibration (60% of
+ * their jaw, frown and eye-squeeze peaks), never lower. With blinks cut out of 4-13 Hz the ratio sits
+ * near 0.3 at rest (replayed recordings: median 0.29, 90th percentile 0.45).
+ */
+internal fun emgGate(profile: ArtefactCalibrationProfile): Float = maxOf(DEFAULT_EMG_GATE, profile.emgNormalizationHfRatio)
+
+internal const val DEFAULT_EMG_GATE = 0.45f
+
+/** Muscle ratios below this add nothing to the artefact score. */
+internal const val EMG_FLOOR = 0.2f

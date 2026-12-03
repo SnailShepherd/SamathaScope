@@ -9,13 +9,27 @@ android {
 
   defaultConfig {
     applicationId = "com.mordin.samathascope"
-    minSdk = 26
+    minSdk = 33
     targetSdk = 36
-    versionCode = 10
-    versionName = "0.81"
+    versionCode = 12
+    versionName = "0.82"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
+
+  buildTypes {
+    // The app as a release build runs it (not debuggable, so ART compiles and inlines fully), for
+    // measuring performance: signed with the debug key, installed beside the normal app, and
+    // profileable from the shell (src/benchmark/AndroidManifest.xml). Instrumented tests run against
+    // it with -Psamathascope.testBuildType=benchmark; see PerformanceProbeTest.
+    create("benchmark") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("debug")
+      applicationIdSuffix = ".benchmark"
+      matchingFallbacks += listOf("release")
+    }
+  }
+  testBuildType = providers.gradleProperty("samathascope.testBuildType").getOrElse("debug")
 
   buildFeatures {
     compose = true
@@ -38,6 +52,8 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
 
   implementation(libs.androidx.activity.compose)
+  // 2D rigid-body physics for the stone tower (pure JVM, no native code).
+  implementation(libs.dyn4j)
   // FileProvider for sharing recordings. Already on the classpath via activity; declared because it's used directly.
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.compose)
