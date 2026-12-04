@@ -43,7 +43,7 @@ class FernTimingTest {
       memory.beginFrame()
       for (i in segs.indices) {
         val s = segs[i]
-        if (s.kind == CrozierFern.PINNA || s.kind == CrozierFern.PINNULE) ages[i] = memory.flowerAge(s.id, 0.5, 0.2, false, 0.5f)
+        if (s.kind == CrozierFern.PINNA) ages[i] = memory.flowerAge(s.id, 0.5, 0.2, false, 0.5f)
         else if (s.kind == CrozierFern.LEAFLET) lush[i] = memory.traitOf(s.parentId, 0.5f)
       }
       val d = System.nanoTime()

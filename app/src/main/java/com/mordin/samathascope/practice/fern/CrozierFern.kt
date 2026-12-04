@@ -29,8 +29,7 @@ import kotlin.math.sqrt
  * short one on the inner side. A pinna never shrinks as it flows outward (see [pinnaRatio]), and
  * leaflets keep to the room between pinnae, so branches don't cross. A pinna is a short chain of links curving towards the frond's tip,
  * its own tip curled while it is young (near the centre) and loosening as it drifts out. Each link
- * carries a leaflet on each side; a leaflet that would grow too big becomes a pinnule, a smaller
- * chain with a leaflet per link.
+ * carries a leaflet on each side.
  *
  * Before the session the frond is a tight fiddlehead on the bottom edge: the same rachis, rooted at
  * the bottom edge, but wound tighter, with every node turning further and shorter. As [unfurl]
@@ -60,17 +59,17 @@ internal class CrozierFern(seed: Long) {
     var cy: Float = 0f,
     var widthPx: Float = 0f,
     var lengthPx: Float = 0f,
-    /** The size of what the piece belongs to: a pinna's or pinnule's whole length, a leaflet's own. */
+    /** The size of what the piece belongs to: a pinna's whole length, a leaflet's own. */
     var sizePx: Float = 0f,
     /** 0..1: fades in things that just grew past the detail limit, and quiets the outer turns. */
     var growth: Float = 0f,
-    /** The lasting identity of the rachis node, pinna, pinnule or leaflet; all links of a chain share it. */
+    /** The lasting identity of the rachis node, pinna or leaflet; all links of a chain share it. */
     var id: Long = 0L,
     var parentId: Long = 0L,
     /** How folded the piece is, 0 (open) to 1 (a tight fiddlehead or the curled tip of a young pinna). */
     var coil: Float = 0f,
     var kind: Int = 0,
-    /** The last link of a pinna or pinnule: its flower opens at (x1, y1). */
+    /** The last link of a pinna: its flower opens at (x1, y1). */
     var tip: Boolean = false,
   )
 
@@ -308,7 +307,7 @@ internal class CrozierFern(seed: Long) {
     return b * bendGain
   }
 
-  // ---- Pinnae, pinnules and leaflets ----
+  // ---- Pinnae and leaflets ----
 
   private inner class Emitter(
     val out: MutableList<Segment>,
@@ -331,17 +330,12 @@ internal class CrozierFern(seed: Long) {
 
     fun edgeFade(d: Double): Double = if (open) smoothstep(cut, cut + 1, d) else 1.0
     val leafMin = LEAF_MIN_DP * dp.toDouble()
-    val leafMax = LEAF_MAX_DP * dp.toDouble()
     val rachisMax = RACHIS_MAX_DP * dp.toDouble()
     val pinnaMax = PINNA_MAX_DP * dp.toDouble()
-    val pinnuleMax = PINNULE_MAX_DP * dp.toDouble()
     // Scratch for one chain: points and link angles and lengths.
     val cx = DoubleArray(16)
     val cy = DoubleArray(16)
     val ca = DoubleArray(16)
-    val qx = DoubleArray(16)
-    val qy = DoubleArray(16)
-    val qa = DoubleArray(16)
     // The last [rachisPoint].
     var ax = 0.0
     var ay = 0.0
@@ -477,7 +471,6 @@ internal class CrozierFern(seed: Long) {
 
       // Leaflets: one on each side of every link, not opposite each other, each no longer than the
       // room between this pinna and the next (which grows as the node flows out, so nothing shrinks).
-      val lag = springs?.pinnuleLag(m, side) ?: 0.0
       val leafRoom = len[i] * LEAF_ROOM
       for (k in 0 until n) {
         val curl = young * smoothstep(0.3, 1.0, k / (n - 1.0))
@@ -491,48 +484,8 @@ internal class CrozierFern(seed: Long) {
           val by = cy[k] + (cy[k + 1] - cy[k]) * tl
           val ls = if (j == 0) -1.0 else 1.0
           val la = ca[k] + ls * (LEAF_ANGLE * (1.0 - 0.8 * fold) + 0.25 * (unit(lid, 3) - 0.5))
-          val toPinnule = smoothstep(leafMax, leafMax * 1.7, lf)
-          if (toPinnule < 1.0) leaflet(bx, by, la, ls, lf, growth * (1.0 - toPinnule) * smoothstep(leafMin, leafMin * 2, lf), lid, pid, fold)
-          if (toPinnule > 0.0) {
-            val qa = ca[k] + ls * (PINNULE_ANGLE * (1.0 - 0.8 * fold) + 0.1 * (unit(lid, 3) - 0.5) + lag)
-            // No longer than the room to the next pinnule on its side, a link along.
-            val room = norm(cx[k + 1] - cx[k], cy[k + 1] - cy[k]) * PINNULE_ROOM
-            pinnule(bx, by, qa, ls, minOf(lf * PINNULE_RATIO, room), growth * toPinnule, mix(pid, 64L + k * 2 + j), pid)
-          }
+          leaflet(bx, by, la, ls, lf, growth * smoothstep(leafMin, leafMin * 2, lf), lid, pid, fold)
         }
-      }
-    }
-
-    /** A pinnule: a short chain from (x, y) at angle [a0], curving towards its pinna's tip. */
-    fun pinnule(x: Double, y: Double, a0: Double, ls: Double, lq: Double, growth: Double, qid: Long, pid: Long) {
-      if (!visible(x, y, lq * 1.1)) return
-      val n = PINNULE_LINKS
-      val first = lq * PINNULE_FIRST
-      val back = -ls * (PINNULE_BEND + 0.04 * unit(qid, 5))
-      var a = a0
-      var taper = 1.0
-      qx[0] = x
-      qy[0] = y
-      for (k in 0 until n) {
-        if (k > 0) a += back
-        val l = first * taper
-        taper *= PINNULE_TAPER
-        qa[k] = a
-        qx[k + 1] = qx[k] + l * cos(a)
-        qy[k + 1] = qy[k] + l * sin(a)
-      }
-      chain(qx, qy, n, (lq * PINNA_WIDTH).coerceIn(0.45, pinnuleMax), lq, growth, qid, pid, 0.0, PINNULE)
-      // One leaflet a link, on alternate sides: small branches need few leaves.
-      for (k in 0 until n) {
-        val lid = mix(qid, 16L + k)
-        val lf = PINNULE_LEAF_RATIO * lq * (1.0 - 0.5 * k / n) * (0.85 + 0.3 * unit(lid, 2))
-        if (lf < leafMin) continue
-        val s = if ((k + (unit(qid, 6) * 2).toInt()) % 2 == 0) -1.0 else 1.0
-        val t = 0.4 + 0.3 * unit(lid, 1)
-        val bx = qx[k] + (qx[k + 1] - qx[k]) * t
-        val by = qy[k] + (qy[k + 1] - qy[k]) * t
-        val la = qa[k] + s * (PINNULE_LEAF_ANGLE + 0.2 * (unit(lid, 3) - 0.5))
-        leaflet(bx, by, la, s, lf, growth * smoothstep(leafMin, leafMin * 2, lf), lid, qid, 0.0)
       }
     }
 
@@ -568,7 +521,6 @@ internal class CrozierFern(seed: Long) {
   internal companion object {
     const val RACHIS = 0
     const val PINNA = 1
-    const val PINNULE = 2
     const val LEAFLET = 3
 
     const val MAX_SEGMENTS = 14_000
@@ -758,26 +710,15 @@ internal class CrozierFern(seed: Long) {
     const val CURL_SHRINK = 0.35
     const val PINNA_WIDTH = 0.012
 
-    const val PINNULE_LINKS = 5
     /** The first link's share of a chain's length, links shrinking by the taper. */
     val PINNA_FIRST = (1 - PINNA_TAPER) / (1 - PINNA_TAPER.pow(PINNA_LINKS))
-    val PINNULE_FIRST = (1 - PINNULE_TAPER) / (1 - PINNULE_TAPER.pow(PINNULE_LINKS))
-    const val PINNULE_TAPER = 0.85
-    const val PINNULE_BEND = 0.08
-    /** A pinnule is this long against the leaflet it replaces, and leaves its pinna at this angle. */
-    const val PINNULE_RATIO = 1.0
-    const val PINNULE_ANGLE = 0.75
-    /** A pinnule is at most this many times its pinna's link long. */
-    const val PINNULE_ROOM = 1.3
-    const val PINNULE_LEAF_RATIO = 0.32
-    const val PINNULE_LEAF_ANGLE = 0.8
 
     /** Leaflet length relative to its pinna, shrinking towards the tip, and its angle from the stem. */
     const val LEAF_RATIO = 0.27
     const val LEAF_TAPER = 0.55
     const val LEAF_ANGLE = 0.95
     const val LEAF_SWEEP = 0.25
-    /** A leaflet (or the pinnule it becomes) is at most this share of its node's chord, the room to the next pinna. */
+    /** A leaflet is at most this share of its node's chord, the room to the next pinna. */
     const val LEAF_ROOM = 0.55
 
     /**
@@ -792,10 +733,8 @@ internal class CrozierFern(seed: Long) {
     const val RACHIS_WIDTH = 0.05
     const val RACHIS_MAX_DP = 3.2f
     const val PINNA_MAX_DP = 1.8f
-    const val PINNULE_MAX_DP = 1.1f
-    /** Pinnae shorter than this (dp) aren't drawn; leaflets between [LEAF_MIN_DP] and [LEAF_MAX_DP]. */
+    /** Pinnae shorter than this (dp) aren't drawn; nor are leaflets below [LEAF_MIN_DP]. */
     const val PINNA_MIN_DP = 3f
     const val LEAF_MIN_DP = 1.8f
-    const val LEAF_MAX_DP = 24f
   }
 }

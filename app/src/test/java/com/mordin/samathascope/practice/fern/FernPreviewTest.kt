@@ -120,7 +120,7 @@ class FernPreviewTest {
           val n = segments.size
           // Blossom at 70%, by the scene's own rule, on pinnae and pinnules; and three returns' gold flowers.
           val share = FernScene.blossomDensity(0.7)
-          val chain = { s: CrozierFern.Segment -> s.kind == CrozierFern.PINNA || s.kind == CrozierFern.PINNULE }
+          val chain = { s: CrozierFern.Segment -> s.kind == CrozierFern.PINNA }
           val ages = IntArray(n) { i -> if (chain(segments[i]) && FernMath.unit(segments[i].id, 11) < share) 100 else -1 }
           val goldIds = segments.filter { it.kind == CrozierFern.PINNA && it.sizePx in 20f..60f }.map { it.id }.distinct()
             .sortedBy { FernMath.unit(it, 90) }.take(3).toSet()

@@ -6,16 +6,24 @@ import org.junit.Test
 class FlowerMemoryTest {
 
   @Test
-  fun isKnown_tellsAPresentedBranchFromOneStillWaiting() {
+  fun markGold_bloomsABranchAlreadyOnScreen_forGood() {
     val memory = FlowerMemory()
     memory.beginFrame()
-    assertThat(memory.isKnown(5L)).isFalse()
-    memory.flowerAge(id = 5L, lottery = 0.3, chance = 0.5)
-    assertThat(memory.isKnown(5L)).isTrue()
-    assertThat(memory.isKnown(6L)).isFalse()
-    // Known stays known (the quiet heart only defers the first presentation).
-    memory.beginFrame()
-    assertThat(memory.isKnown(5L)).isTrue()
+    // Two bare branches, one of which a return will gild mid-screen.
+    memory.flowerAge(id = 5L, lottery = 0.3, chance = 0.0)
+    memory.flowerAge(id = 6L, lottery = 0.3, chance = 0.0)
+    memory.markGold(5L)
+    assertThat(memory.flowerAge(id = 5L, lottery = 0.3, chance = 0.0)).isEqualTo(0)
+    assertThat(memory.lastMarked).isTrue()
+    repeat(10) { memory.beginFrame() }
+    // However long it stays, the gold is kept, whatever the level later.
+    assertThat(memory.flowerAge(id = 5L, lottery = 0.3, chance = 0.0)).isEqualTo(10)
+    assertThat(memory.lastMarked).isTrue()
+    // A branch never presented is left alone.
+    memory.markGold(9L)
+    assertThat(memory.flowerAge(id = 9L, lottery = 0.3, chance = 0.0)).isEqualTo(-1)
+    // The other branch stays bare.
+    assertThat(memory.flowerAge(id = 6L, lottery = 0.3, chance = 0.0)).isEqualTo(-1)
   }
 
   @Test
@@ -61,14 +69,4 @@ class FlowerMemoryTest {
     assertThat(memory.lastAge).isEqualTo(7)
   }
 
-  @Test
-  fun ageOf_givesTheFramesSinceFirstSeen_orOldEnoughWhenUnremembered() {
-    val memory = FlowerMemory()
-    memory.beginFrame()
-    memory.flowerAge(id = 5L, lottery = 0.5, chance = 0.0, trait = 0.5f)
-    repeat(3) { memory.beginFrame() }
-    assertThat(memory.ageOf(5L, oldEnough = 100)).isEqualTo(3)
-    // A branch the memory has never seen counts as fully grown, not newborn.
-    assertThat(memory.ageOf(9L, oldEnough = 100)).isEqualTo(100)
-  }
 }

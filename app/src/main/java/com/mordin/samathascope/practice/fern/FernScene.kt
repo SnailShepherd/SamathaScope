@@ -31,14 +31,17 @@ import kotlin.math.sin
  * sinking greys the colours. Each pinna is born with a character from the state when it first comes
  * into its own: broad, round, deeper-toned leaflets when calm, narrow, pointed, paler ones when
  * restless. It keeps them as it drifts out, so the new growth shows the present and the grown
- * frond remembers the session. Birth happens a little out from the still centre: inside the quiet
- * heart around the tip nothing is born, and a pinna is stem-coloured and flowerless there; only as
- * it crosses out does it take its flower (or none) and, at once, its own colour, so a leaf is never
- * seen changing colour — and nothing appears or becomes fixed at the point the gaze rests on.
+ * frond remembers the session. Right at the centre is the muted zone: within a small circle of
+ * the still point every detail of the frond is muted to the stem's colour, and nothing is decided.
+ * A pinna takes its flower (or none) and its character just outside it, where the spiral starts;
+ * colour itself is a function of place, blending from the stem's ink to each detail's own over the
+ * first short stretch of growth — so no leaf is ever seen changing colour, nothing pops as it
+ * crosses out, and nothing appears or becomes fixed at the point the gaze rests on.
  *
  * And it greets every return. When attention comes back (a settled window after mind wandering or
- * sinking, counted as on the closing card), a soft light rises at the centre, the frond nods, and a
- * new pinna there flowers in gold: one golden flower per return. They drift outward too, a quiet
+ * sinking, counted as on the closing card), a soft light rises at the centre, the frond nods, and
+ * the innermost pinna past the muted zone flowers in bright gold in the same frame — the halo and
+ * its flower appear together: one golden flower per return. They drift outward too, a quiet
  * record of each return: the app rewards coming back, not only staying. The light is also the
  * light of settle itself: it holds at full while settle is sustained and fades a few seconds after
  * it breaks. While the mind sinks, besides the greying, a soft rounded halo of mist closes in
@@ -119,10 +122,10 @@ internal class FernScene(seed: Long) : PracticeScene {
   private val haloPaint = android.graphics.Paint().apply { isAntiAlias = true }
   private var haloShaderColor = 0
   private var haloLevel = -1f
-  private var sinceReturnSec = Double.MAX_VALUE
-  // Gold flowers still to give for the latest return, one at a time, and when the last one opened.
+  /** Gold flowers still to give for the latest return, marked on the next frame's draw. */
   private var goldLeft = 0
-  private var lastGoldAt = Double.NEGATIVE_INFINITY
+  // Gold flowers still to give for the latest return, one at a time, and when the last one opened.
+
 
   /** 0..1, for the guide and tests. */
   internal val blossomLevel: Float get() = blossom.level
@@ -143,7 +146,6 @@ internal class FernScene(seed: Long) : PracticeScene {
     val mistTarget = if (input.quality == SignalQuality.LOST) 0.0 else sinkingGrey(input.sinking).toDouble()
     mist += (mistTarget - mist) * (1.0 - exp(-dt / if (mistTarget > mist) MIST_RISE_SEC else MIST_CLEAR_SEC))
     blossom.update(dt, input)
-    sinceReturnSec += dt
     if (returns.update(input)) greetReturn()
     // The light of settle: full while the latest scored window is settled, whatever made it
     // arrive — a return's greeting or simply staying with it.
@@ -177,9 +179,7 @@ internal class FernScene(seed: Long) : PracticeScene {
 
   /** Attention came back: light at the centre, a nod, and a gold flower on a pinna that appears next. */
   internal fun greetReturn() {
-    sinceReturnSec = 0.0
     goldLeft = RETURN_FLOWERS
-    lastGoldAt = Double.NEGATIVE_INFINITY
     springs.nudge()
     events += SceneEvent("fern_return", blossom.level)
   }
@@ -249,21 +249,23 @@ internal class FernScene(seed: Long) : PracticeScene {
       )
     }
 
-    // Each pinna and pinnule is born with its flower (or none) and its lushness, decided once,
-    // from the state at that moment, plus a little of its own. Its leaflets take after it. The
-    // decision waits: within the quiet heart (this much of the short side around the tip) nothing
-    // is born — a pinna there is stem-coloured and flowerless, and only as it crosses out does it
-    // come into its own: flower (or none), character, and its colour at once. Flowers open only at
-    // the heart — every flower appears between the last one and the centre, along the spiral — so
-    // nothing appears or becomes fixed at the still point the gaze rests on, and none open out at
-    // the frond's outer edge where old growth scrolls into view.
+    // A pinna is born with its flower (or none) and its lushness, decided once, from the state
+    // when it first leaves the muted zone, plus a little of its own. Its leaflets take after it.
+    // The muted zone is for every detail of the frond: within [QUIET_RADIUS] of the short side
+    // around the tip, pinnae and leaflets alike are muted to the stem's colour and nothing is
+    // decided — the still point stays quiet. Outside it, colour is a function of place, not of
+    // time: every detail blends from the stem ink to its own colour over the short stretch to
+    // [COLOUR_FULL_RADIUS], so no leaf is ever seen changing colour — the muted centre simply
+    // reads as the frond's pale beginning, and nothing pops as it crosses out.
+    // Flowers open right after the muted zone ends, within [HEART_RADIUS] of the tip — every
+    // flower, violet or gold, in the same small ring where the spiral starts. A return's gold is
+    // marked on the innermost pinna past the zone in the same frame the light rises, so the
+    // flower and the halo appear together.
     val share = blossomDensity(blossom.level.toDouble())
     flowers.beginFrame()
-    if (sinceReturnSec > RETURN_FLOWERS_SEC) goldLeft = 0
-    // Gold goes only to the newest pinnae at the centre, so it opens where growth begins and drifts
-    // outward; the violet blossom flowers keep to the same heart band.
     val heartPx = minOf(size.width, size.height) * HEART_RADIUS
     val quietPx = minOf(size.width, size.height) * QUIET_RADIUS
+    val fullPx = minOf(size.width, size.height) * COLOUR_FULL_RADIUS
     val lushNow = FernMath.smoothstep(LUSH_FROM, LUSH_TO, calm).toFloat()
     if (ages.size < segments.size) {
       ages = IntArray(segments.size * 2)
@@ -272,56 +274,63 @@ internal class FernScene(seed: Long) : PracticeScene {
       parentLush = FloatArray(segments.size * 2)
       youth = FloatArray(segments.size * 2)
     }
+    // The return's gold goes to the innermost pinna past the muted zone, preferring one that
+    // hasn't flowered yet.
+    var goldFreshId = 0L
+    var goldFreshD = Double.MAX_VALUE
+    var goldAnyId = 0L
+    var goldAnyD = Double.MAX_VALUE
     for (i in segments.indices) {
       val seg = segments[i]
+      val dx = seg.x1 - hx
+      val dy = seg.y1 - hy
+      val d = Math.hypot(dx.toDouble(), dy.toDouble())
       when (seg.kind) {
         CrozierFern.PINNA -> {
-          val dx = seg.x1 - hx
-          val dy = seg.y1 - hy
-          val insideQuiet = dx * dx + dy * dy < quietPx * quietPx
-          if (insideQuiet && !flowers.isKnown(seg.id)) {
-            // Still in the quiet heart: indistinct — stem ink, no flower, nothing decided yet.
+          if (d < quietPx) {
+            // Inside the muted zone: stem ink, no flower, nothing decided yet.
             ages[i] = -1
             golden[i] = false
             lush[i] = lushNow
             parentLush[i] = lushNow
             youth[i] = 0f
           } else {
-            val giveGold = goldLeft > 0 && seg.kind == CrozierFern.PINNA && time - lastGoldAt >= GOLD_INTERVAL_SEC &&
-              !insideQuiet && dx * dx + dy * dy < heartPx * heartPx
-            // Blossom flowers open only at the heart too, like the gold: each flower appears
-            // between the last one and the centre, along the spiral, never off at the frond's
+            // Blossom flowers open only right after the muted zone, like the gold: each flower
+            // appears in the same small ring where the spiral starts, never off at the frond's
             // outer edge where old growth scrolls into view.
-            val chance = if (dx * dx + dy * dy < heartPx * heartPx) share else 0.0
+            val chance = if (d < heartPx) share else 0.0
             val trait = clamp01(lushNow + (FernMath.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER)
-            ages[i] = flowers.flowerAge(seg.id, FernMath.unit(seg.id, 11), if (giveGold) 1.0 else chance, mark = giveGold, trait = trait)
-            if (giveGold && flowers.lastWasNew) {
-              goldLeft--
-              lastGoldAt = time
-            }
+            ages[i] = flowers.flowerAge(seg.id, FernMath.unit(seg.id, 11), chance, trait = trait)
             golden[i] = flowers.lastMarked
             lush[i] = flowers.lastTrait
             parentLush[i] = flowers.traitOf(seg.parentId, lush[i])
-            youth[i] = colourIn(flowers.lastAge)
+            youth[i] = FernMath.smoothstep(quietPx.toDouble(), fullPx.toDouble(), d).toFloat()
+            if (d < goldAnyD) {
+              goldAnyId = seg.id
+              goldAnyD = d
+              if (ages[i] < 0 && !golden[i] && d < goldFreshD) {
+                goldFreshId = seg.id
+                goldFreshD = d
+              }
+            }
           }
         }
         else -> {
-          // Pinnules and leaflets take their colour from the branch they grew from, not from
-          // their own first appearance: a pinnule is born mid-screen, wherever its leaflet
-          // grows past the detail limit, and it must arrive already in colour, not blink in.
-          // Neither carries a flower — flowers open only at the heart, on pinnae.
+          // Leaflets: muted like everything else inside the zone, then the same blend to their
+          // own colour. They never carry a flower — flowers open on pinnae.
           ages[i] = -1
           golden[i] = false
-          lush[i] = flowers.traitOf(seg.parentId, lushNow)
+          lush[i] = if (seg.kind == CrozierFern.LEAFLET) flowers.traitOf(seg.parentId, lushNow) else lushNow
           parentLush[i] = lush[i]
-          youth[i] = if (seg.kind == CrozierFern.LEAFLET || seg.kind == CrozierFern.PINNULE) {
-            val dx = seg.x1 - hx
-            val dy = seg.y1 - hy
-            if (dx * dx + dy * dy < quietPx * quietPx) 0f else colourIn(flowers.ageOf(seg.parentId, COLOUR_IN_FRAMES))
-          } else {
-            1f
-          }
+          youth[i] = if (seg.kind == CrozierFern.LEAFLET) FernMath.smoothstep(quietPx.toDouble(), fullPx.toDouble(), d).toFloat() else 1f
         }
+      }
+    }
+    if (goldLeft > 0) {
+      val id = if (goldFreshId != 0L) goldFreshId else goldAnyId
+      if (id != 0L) {
+        flowers.markGold(id)
+        goldLeft--
       }
     }
 
@@ -496,10 +505,6 @@ internal class FernScene(seed: Long) : PracticeScene {
     val returnGlow: Color,
   )
 
-  /** How far a branch [COLOUR_IN_FRAMES] old has coloured in from the stem ink to its own colour. */
-  private fun colourIn(ageFrames: Int): Float =
-    FernMath.smoothstep(0.0, COLOUR_IN_FRAMES.toDouble(), ageFrames.toDouble()).toFloat()
-
   internal companion object {
     /** Chance that a newly appearing branch flowers, for a blossom level 0..1. */
     fun blossomDensity(level: Double): Double = MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * level.coerceIn(0.0, 1.0)
@@ -520,25 +525,29 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val GLOW_RADIUS = 0.3f
     const val GLOW_ALPHA = 0.3f
     /**
-     * A return gives [RETURN_FLOWERS] gold flower (one every [GOLD_INTERVAL_SEC] at most, if more),
-     * to the next pinna that crosses out of the quiet heart — so it opens right at the halo's
-     * edge, where the gaze rests; any not given within [RETURN_FLOWERS_SEC] lapse.
+     * A return gives [RETURN_FLOWERS] gold flower: it is marked on the innermost pinna past the
+     * muted zone in the very frame the light rises, so the flower and the halo appear together.
      */
     const val RETURN_FLOWERS = 1
-    const val GOLD_INTERVAL_SEC = 0.35
-    const val RETURN_FLOWERS_SEC = 20.0
     /**
-     * Flowers open only in the narrow band between the quiet heart's edge and this radius (of the
-     * short side) around the tip: every flower, violet or gold, appears in the same small ring
-     * between the last flower and the centre, predictable enough to be noticed.
+     * Flowers open right after the muted zone ends: only pinnae within this much of the short side
+     * of the tip can flower, so every flower, violet or gold, appears in the same small ring where
+     * the spiral starts — as close to the centre as the muted zone allows.
      */
-    const val HEART_RADIUS = 0.16f
+    const val HEART_RADIUS = 0.095f
     /**
-     * The quiet heart: within this much of the short side around the tip nothing is born. A pinna
-     * is stem-coloured and flowerless inside it, and is first seen to itself — flower, character,
-     * colour — only once it has crossed out.
+     * The muted zone: within this much of the short side around the tip, every detail of the
+     * frond — pinnae and leaflets alike — is muted to the stem's colour and nothing is decided.
+     * The still point stays quiet, and growth becomes itself only just outside it.
      */
-    const val QUIET_RADIUS = 0.15f
+    const val QUIET_RADIUS = 0.08f
+    /**
+     * Colour is a function of place: from the muted zone's edge to this much of the short side,
+     * every detail blends smoothly from the stem ink to its own colour. The blend is fixed in
+     * space, so no leaf is ever seen changing colour — the muted centre reads as the frond's
+     * pale beginning, and nothing pops as it drifts out.
+     */
+    const val COLOUR_FULL_RADIUS = 0.14f
 
     const val MIN_BLOSSOM = 0.025
     const val MAX_BLOSSOM = 0.34
@@ -547,12 +556,6 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val LUSH_TO = 0.8
     const val LUSH_JITTER = 0.3f
     const val CALM_EASE_SEC = 4.0
-    /**
-     * How many frames a newborn pinna takes to colour in from the stem ink to its own colour
-     * (at [maxFps] frames a second). A blink: the change reads as instant — a leaf is stem-coloured
-     * in the quiet heart and itself the moment it is out — so no leaf is ever seen changing colour.
-     */
-    const val COLOUR_IN_FRAMES = 6
     /** The fiddlehead follows the calibration this far behind, and never opens faster than this. */
     const val UNFURL_FOLLOW_SEC = 1.2
     const val UNFURL_MIN_SEC = 6.0

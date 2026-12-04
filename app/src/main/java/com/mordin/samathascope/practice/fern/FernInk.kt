@@ -158,7 +158,7 @@ internal class InkMesh {
 /**
  * Paints the frond as watercolour, in plain Kotlin (shared by the scene and a JVM preview):
  *
- * - The rachis, pinnae and pinnules are thin ink stems, the rachis the thickest.
+ * - The rachis and pinnae are thin ink stems, the rachis the thickest.
  * - Leaflets are small rounded washes, a soft feathered edge and no outline, all painted nearly
  *   opaque into one layer laid down translucent ([LAYER_ALPHA]), so the frond is one ink wash and
  *   leaflets may overlap freely. A leaflet is deeper at its base, paler and a little greener at its
@@ -168,7 +168,7 @@ internal class InkMesh {
  *   also has its own colour, mixed from three hues (blue-teal, teal, sage) and from pale to deep;
  *   its leaflets share it, each varying a little.
  * - Folded leaflets (a fiddlehead, or a young pinna's curled tip) are narrow, hugging their stem.
- * - Flowers open at the tips of pinnae and pinnules: drops of deep blue and violet ink overlapping
+ * - Flowers open at the tips of pinnae: drops of deep blue and violet ink overlapping
  *   into a denser, brighter heart; a return's are bright golds.
  */
 internal class FernPainter {
@@ -245,8 +245,7 @@ internal class FernPainter {
   private fun stem(s: CrozierFern.Segment) {
     val kindAlpha = when (s.kind) {
       CrozierFern.RACHIS -> RACHIS_ALPHA
-      CrozierFern.PINNA -> PINNA_ALPHA
-      else -> PINNULE_ALPHA
+      else -> PINNA_ALPHA
     }
     val alpha = kindAlpha * s.growth
     if (alpha <= 0.03f) return
@@ -394,7 +393,6 @@ internal class FernPainter {
     const val STEM_PIECE_PX = 16f
     const val RACHIS_ALPHA = 0.9f
     const val PINNA_ALPHA = 0.8f
-    const val PINNULE_ALPHA = 0.7f
     /**
      * The leaves are painted nearly opaque into one layer, laid down at this alpha: one translucent
      * silhouette, as an ink wash is, so leaflets may overlap without darkening.
@@ -438,7 +436,7 @@ internal class FernPainter {
 
     const val FLOWER_MIN_DP = 2.4f
     const val FLOWER_MAX_DP = 6.5f
-    /** Flower radius as a share of its pinna's or pinnule's length, and the sizes it opens over (dp). */
+    /** Flower radius as a share of its pinna's length, and the sizes it opens over (dp). */
     const val FLOWER_SIZE = 0.12f
     const val FLOWER_OPEN_LO_DP = 4f
     const val FLOWER_OPEN_HI_DP = 20f
