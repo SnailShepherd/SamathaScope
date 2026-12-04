@@ -141,7 +141,7 @@ Bands are half-open (each includes its lower edge, not its upper one), so they a
    - Contaminated windows are labelled `SIGNAL_CONTAMINATED`, and reward is faded down.
 2. **Drift first:** from log band powers, `Drift` estimates whether attention has left the object, towards thought or towards sleep, before any meditation-style reward is given.
 3. **Direction, tentatively:** within drift, the alpha centroid splits `Mind Wandering` (faster-than-baseline alpha) from `Sinking` (slower); `W + Sinking = Drift`. An off-the-object window whose direction is unclear is labelled `OFF_OBJECT`.
-4. **State classification:** clean windows are labelled `MIND_WANDERING`, `SINKING`, `OFF_OBJECT`, `SETTLED` or `UNCERTAIN`.
+4. **State classification:** clean windows are labelled `MIND_WANDERING`, `SINKING`, `OFF_OBJECT`, `SETTLED` or `UNCERTAIN`. In the app's HUD the `OFF_OBJECT` label is shown as **Drifting** — attention off the object, direction unclear — so it reads as the family it belongs to.
 
 Scores, each `z(...)` a robust z-score against the baseline for the session's eyes state (`s` is the eyes-state sign, −1 closed, +1 open):
 

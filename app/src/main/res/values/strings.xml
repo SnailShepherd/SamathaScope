@@ -191,7 +191,7 @@
   <string name="state_signal_contaminated">Signal contaminated</string>
   <string name="state_sinking">Sinking</string>
   <string name="state_settled">Settled</string>
-  <string name="state_off_object">Off object</string>
+  <string name="state_off_object">Drifting</string>
   <string name="state_mind_wandering">Mind wandering</string>
   <string name="state_uncertain">Uncertain</string>
 
