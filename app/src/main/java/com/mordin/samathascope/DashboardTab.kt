@@ -47,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -197,7 +198,7 @@ private fun HeadsetSection(
   var manage by rememberSaveable { mutableStateOf(false) }
   var wasWorking by rememberSaveable { mutableStateOf(false) }
   val working = ui.eegStreamReady && ui.connectionError == null && ui.btPermissionGranted
-  if (working) wasWorking = true
+  SideEffect { if (working) wasWorking = true }
   if (wasWorking && !manage) {
     Panel {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
