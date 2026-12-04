@@ -41,8 +41,8 @@ import kotlin.math.sin
  * new pinna there flowers in gold: one golden flower per return. They drift outward too, a quiet
  * record of each return: the app rewards coming back, not only staying. The light is also the
  * light of settle itself: it holds at full while settle is sustained and fades a few seconds after
- * it breaks. While the mind sinks, besides the greying, a soft mist gathers at the screen's four
- * edges and clears again.
+ * it breaks. While the mind sinks, besides the greying, a soft rounded halo of mist closes in
+ * from the screen's edges and clears again.
  *
  * Each session begins with a tight fiddlehead sitting on the bottom edge. It unrolls while the
  * baseline is calibrated (or over a few seconds without one), from the base outward, its coil
@@ -115,6 +115,10 @@ internal class FernScene(seed: Long) : PracticeScene {
   private var mist = 0.0
   private val mistPaint = android.graphics.Paint().apply { isAntiAlias = true }
   private var mistShaderColor = 0
+  /** The mist halo's paint, shader colour and the level its shader was built for. */
+  private val haloPaint = android.graphics.Paint().apply { isAntiAlias = true }
+  private var haloShaderColor = 0
+  private var haloLevel = -1f
   private var sinceReturnSec = Double.MAX_VALUE
   // Gold flowers still to give for the latest return, one at a time, and when the last one opened.
   private var goldLeft = 0
@@ -271,7 +275,7 @@ internal class FernScene(seed: Long) : PracticeScene {
     for (i in segments.indices) {
       val seg = segments[i]
       when (seg.kind) {
-        CrozierFern.PINNA, CrozierFern.PINNULE -> {
+        CrozierFern.PINNA -> {
           val dx = seg.x1 - hx
           val dy = seg.y1 - hy
           val insideQuiet = dx * dx + dy * dy < quietPx * quietPx
@@ -302,12 +306,15 @@ internal class FernScene(seed: Long) : PracticeScene {
           }
         }
         else -> {
-          // A leaflet's chain comes before it in the list, so its trait is already remembered.
+          // Pinnules and leaflets take their colour from the branch they grew from, not from
+          // their own first appearance: a pinnule is born mid-screen, wherever its leaflet
+          // grows past the detail limit, and it must arrive already in colour, not blink in.
+          // Neither carries a flower — flowers open only at the heart, on pinnae.
           ages[i] = -1
           golden[i] = false
-          lush[i] = if (seg.kind == CrozierFern.LEAFLET) flowers.traitOf(seg.parentId, lushNow) else lushNow
+          lush[i] = flowers.traitOf(seg.parentId, lushNow)
           parentLush[i] = lush[i]
-          youth[i] = if (seg.kind == CrozierFern.LEAFLET) {
+          youth[i] = if (seg.kind == CrozierFern.LEAFLET || seg.kind == CrozierFern.PINNULE) {
             val dx = seg.x1 - hx
             val dy = seg.y1 - hy
             if (dx * dx + dy * dy < quietPx * quietPx) 0f else colourIn(flowers.ageOf(seg.parentId, COLOUR_IN_FRAMES))
@@ -336,16 +343,46 @@ internal class FernScene(seed: Long) : PracticeScene {
   }
 
   /**
-   * The mist of sinking: soft banks hanging at all four edges of the screen, drifting slowly along
-   * their edge, thickening and pressing inwards as dullness lasts and thinning back out as
-   * attention returns. The controls' floating card hides the very bottom, so the mist gathers at
-   * every edge alike.
+   * The mist of sinking: a soft rounded halo that closes in from all four edges of the screen —
+   * its contours are ellipses in the screen's own shape, so it never shows corners — thickening and
+   * pressing inwards as dullness lasts and thinning back out as attention returns, with a couple
+   * of slow wisps drifting over it so it lives. (The controls' floating card hides the very
+   * bottom, which is why the mist is a halo around the whole view rather than a bank below.)
    */
   private fun drawMist(canvas: android.graphics.Canvas, w: Float, h: Float, dp: Float, color: Color) {
+    val level = FernMath.smoothstep(0.0, 1.0, mist).toFloat()
+    if (level <= 0.01f) return
     val argb = color.toArgb()
+    val rgb = argb and 0xFFFFFF
+    val cx = w / 2f
+    val cy = h / 2f
+
+    // The halo: one elliptical wash, transparent at the centre, full at the rim. The inner edge
+    // starts just outside the view and presses in by [HALO_REACH] as the mist thickens; the shader
+    // is rebuilt only when the level has moved enough to see.
+    haloPaint.alpha = (255f * MIST_ALPHA * level).toInt().coerceIn(0, 255)
+    if (haloShaderColor != argb || Math.abs(level - haloLevel) > 0.004f) {
+      haloShaderColor = argb
+      haloLevel = level
+      val inner = (HALO_INNER - HALO_REACH * level).toFloat()
+      val bandEnd = (inner + HALO_BAND).toFloat()
+      haloPaint.shader = android.graphics.RadialGradient(
+        0f, 0f, HALO_RADIUS_U,
+        intArrayOf(0, 0, rgb or (0xFF shl 24), rgb or (0xFF shl 24)),
+        floatArrayOf(0f, inner / HALO_RADIUS_U, bandEnd / HALO_RADIUS_U, 1f),
+        android.graphics.Shader.TileMode.CLAMP,
+      )
+    }
+    canvas.save()
+    canvas.translate(cx, cy)
+    canvas.scale(cx, cy)
+    canvas.drawCircle(0f, 0f, HALO_RADIUS_U, haloPaint)
+    canvas.restore()
+
+    // The wisps: two soft banks over the halo, one travelling along the bottom and one swaying
+    // at the side, a fraction of the halo's strength.
     if (mistPaint.shader == null || argb != mistShaderColor) {
       mistShaderColor = argb
-      val rgb = argb and 0xFFFFFF
       mistPaint.shader = android.graphics.RadialGradient(
         0f, 0f, 1f,
         intArrayOf(rgb or (0xFF shl 24), rgb or (0x99 shl 24), rgb),
@@ -353,13 +390,10 @@ internal class FernScene(seed: Long) : PracticeScene {
         android.graphics.Shader.TileMode.CLAMP,
       )
     }
-    val level = FernMath.smoothstep(0.0, 1.0, mist).toFloat()
     val t = time.toFloat()
     val spanX = w * 1.8f
     for (k in MIST_BANKS.indices step BANK_FIELDS) {
       val drift = MIST_BANKS[k + 4] * dp * t
-      // Banks that travel wrap within the span; banks that hold an edge (no drift) keep their place,
-      // off-screen, reaching in. The side banks sway slowly up and down instead of travelling.
       val x = if (MIST_BANKS[k + 4] == 0f) {
         MIST_BANKS[k] * w
       } else {
@@ -367,12 +401,9 @@ internal class FernScene(seed: Long) : PracticeScene {
       }
       val sway = MIST_BANKS[k + 5] * h * sin(t * SWAY_RATE + k)
       val y = MIST_BANKS[k + 1] * h + sway
-      // As the mist thickens the banks press in from their edge.
-      val inX = MIST_BANKS[k + 6] * level * w
-      val inY = MIST_BANKS[k + 7] * level * h
-      mistPaint.alpha = (255f * MIST_ALPHA * level).toInt().coerceIn(0, 255)
+      mistPaint.alpha = (255f * MIST_ALPHA * WISP_ALPHA * level).toInt().coerceIn(0, 255)
       canvas.save()
-      canvas.translate(x + inX, y + inY)
+      canvas.translate(x, y)
       canvas.scale(MIST_BANKS[k + 2] * w, MIST_BANKS[k + 3] * h * (0.6f + 0.4f * level))
       canvas.drawCircle(0f, 0f, 1f, mistPaint)
       canvas.restore()
@@ -489,14 +520,19 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val GLOW_RADIUS = 0.3f
     const val GLOW_ALPHA = 0.3f
     /**
-     * A return gives [RETURN_FLOWERS] gold flower (one every [GOLD_INTERVAL_SEC] at most, if more), to new
-     * branches within [HEART_RADIUS] (of the short side) of the tip; any not given within
-     * [RETURN_FLOWERS_SEC] lapse.
+     * A return gives [RETURN_FLOWERS] gold flower (one every [GOLD_INTERVAL_SEC] at most, if more),
+     * to the next pinna that crosses out of the quiet heart — so it opens right at the halo's
+     * edge, where the gaze rests; any not given within [RETURN_FLOWERS_SEC] lapse.
      */
     const val RETURN_FLOWERS = 1
     const val GOLD_INTERVAL_SEC = 0.35
-    const val RETURN_FLOWERS_SEC = 8.0
-    const val HEART_RADIUS = 0.22f
+    const val RETURN_FLOWERS_SEC = 20.0
+    /**
+     * Flowers open only in the narrow band between the quiet heart's edge and this radius (of the
+     * short side) around the tip: every flower, violet or gold, appears in the same small ring
+     * between the last flower and the centre, predictable enough to be noticed.
+     */
+    const val HEART_RADIUS = 0.16f
     /**
      * The quiet heart: within this much of the short side around the tip nothing is born. A pinna
      * is stem-coloured and flowerless inside it, and is first seen to itself — flower, character,
@@ -529,32 +565,32 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val MIST_RISE_SEC = 5.0
     const val MIST_CLEAR_SEC = 7.0
     const val MIST_ALPHA = 0.8f
-    /** One mist bank's values in [MIST_BANKS]: see the array. */
-    const val BANK_FIELDS = 8
-    /** The side banks' slow up-and-down sway: full cycle in [SWAY_PERIOD_SEC]. */
+    /** How strong the drifting wisps are over the halo, as a share of [MIST_ALPHA]. */
+    const val WISP_ALPHA = 0.4f
+    /**
+     * The halo, in a unit ellipse space where 1 is the distance from the centre to each edge's
+     * midpoint (the screen's corners sit at about 1.41): the gradient runs to [HALO_RADIUS_U], the
+     * mist starts just outside the view at [HALO_INNER] and presses in by [HALO_REACH] as the mist
+     * thickens, fading in over [HALO_BAND]. Its contours are ellipses in the screen's own shape,
+     * so the halo is rounded and never shows corners.
+     */
+    const val HALO_RADIUS_U = 1.6f
+    const val HALO_INNER = 1.02
+    const val HALO_REACH = 0.34
+    const val HALO_BAND = 0.5
+    /** One wisp's values in [MIST_BANKS]: see the array. */
+    const val BANK_FIELDS = 6
+    /** The side wisp's slow up-and-down sway: full cycle in [SWAY_PERIOD_SEC]. */
     const val SWAY_PERIOD_SEC = 45.0
     const val SWAY_RATE = (2.0 * PI / SWAY_PERIOD_SEC).toFloat()
     /**
-     * Mist banks, one at every edge, thickening there first: x, y (shares of width and height, of
-     * the bank's centre), half-width, half-height (shares), drift (dp per second along the edge,
-     * either way — 0 for banks that hold an edge off-screen), sway (share of height, the slow
-     * up-and-down of the holding banks), and how far the bank presses in from its edge as the mist
-     * thickens (shares of width and height).
+     * The two mist wisps, drifting over the halo so it lives: x, y (shares of width and height, of
+     * the wisp's centre), half-width, half-height (shares), drift (dp per second; 0 to hold an edge
+     * off-screen, swaying instead), and the sway (share of height).
      */
     val MIST_BANKS = floatArrayOf(
-      // The bottom edge, wide banks travelling slowly sideways.
-      0.10f, 1.05f, 0.62f, 0.26f, 2.5f, 0.00f, 0.00f, -0.10f,
-      0.70f, 1.02f, 0.55f, 0.22f, -3.5f, 0.00f, 0.00f, -0.09f,
-      1.25f, 1.00f, 0.50f, 0.18f, 2.0f, 0.00f, 0.00f, -0.08f,
-      // The left edge, off-screen banks reaching in.
-      -0.10f, 0.42f, 0.26f, 0.50f, 0.0f, 0.05f, 0.07f, 0.00f,
-      -0.14f, 0.80f, 0.22f, 0.38f, 0.0f, 0.07f, 0.06f, 0.00f,
-      // The right edge, its mirror.
-      1.10f, 0.35f, 0.26f, 0.48f, 0.0f, 0.06f, -0.07f, 0.00f,
-      1.14f, 0.78f, 0.22f, 0.36f, 0.0f, 0.08f, -0.06f, 0.00f,
-      // The top edge.
-      0.35f, -0.10f, 0.55f, 0.20f, 1.8f, 0.00f, 0.00f, 0.09f,
-      0.85f, -0.06f, 0.45f, 0.17f, -2.2f, 0.00f, 0.00f, 0.08f,
+      0.15f, 1.06f, 0.62f, 0.26f, 2.5f, 0.00f,
+      1.13f, 0.55f, 0.26f, 0.45f, 0.0f, 0.06f,
     )
     /** The wind (as a share of [MAX_SWAY]) follows restlessness, easing like a settling spring. */
     const val SWAY_EASE_SEC = 2.5
