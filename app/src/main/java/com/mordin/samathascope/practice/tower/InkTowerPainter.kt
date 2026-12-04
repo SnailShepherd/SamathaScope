@@ -1080,7 +1080,8 @@ internal class InkTowerPainter(private val seed: Long) {
     const val BACKDROP_RES = 0.34f
     /** The base bitmap's extent, metres: from below the ground to above the tallest fern. */
     const val BASE_TOP = 0.42
-    const val BASE_BOTTOM = -0.34
+    /** Below the lowest the camera ever shows, so the ground wash covers the whole lower strip. */
+    const val BASE_BOTTOM = -0.56
     /** How thick the session's starting mist is at its thickest. */
     const val START_MIST_ALPHA = 0.72f
     const val FOG_DRIFT = 0.012

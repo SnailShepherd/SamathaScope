@@ -15,8 +15,10 @@ import com.mordin.samathascope.practice.PracticeScene
 import com.mordin.samathascope.practice.SceneEvent
 import com.mordin.samathascope.practice.SignalQuality
 import com.mordin.samathascope.practice.sinkingGrey
+import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.sin
 
 /**
  * A fern crozier painted in teal watercolour: a frond rising from the bottom of the screen and
@@ -31,16 +33,16 @@ import kotlin.math.max
  * restless. It keeps them as it drifts out, so the new growth shows the present and the grown
  * frond remembers the session. Birth happens a little out from the still centre: inside the quiet
  * heart around the tip nothing is born, and a pinna is stem-coloured and flowerless there; only as
- * it crosses out does it take its flower (or none) and, over its first few seconds, its own colour,
- * so the colour of the new growth reads as live feedback, not as a settled fact about the past —
- * and nothing appears or becomes fixed at the point the gaze rests on.
+ * it crosses out does it take its flower (or none) and, at once, its own colour, so a leaf is never
+ * seen changing colour — and nothing appears or becomes fixed at the point the gaze rests on.
  *
  * And it greets every return. When attention comes back (a settled window after mind wandering or
  * sinking, counted as on the closing card), a soft light rises at the centre, the frond nods, and a
  * new pinna there flowers in gold: one golden flower per return. They drift outward too, a quiet
  * record of each return: the app rewards coming back, not only staying. The light is also the
  * light of settle itself: it holds at full while settle is sustained and fades a few seconds after
- * it breaks. While the mind sinks, besides the greying, a low mist gathers and clears again.
+ * it breaks. While the mind sinks, besides the greying, a soft mist gathers at the screen's four
+ * edges and clears again.
  *
  * Each session begins with a tight fiddlehead sitting on the bottom edge. It unrolls while the
  * baseline is calibrated (or over a few seconds without one), from the base outward, its coil
@@ -247,14 +249,15 @@ internal class FernScene(seed: Long) : PracticeScene {
     // from the state at that moment, plus a little of its own. Its leaflets take after it. The
     // decision waits: within the quiet heart (this much of the short side around the tip) nothing
     // is born — a pinna there is stem-coloured and flowerless, and only as it crosses out does it
-    // come into its own: flower (or none), character, and its colour over the next few seconds. So
-    // nothing appears or becomes fixed at the still point the gaze rests on; growth becomes itself
-    // a little way out, where it can be seen.
+    // come into its own: flower (or none), character, and its colour at once. Flowers open only at
+    // the heart — every flower appears between the last one and the centre, along the spiral — so
+    // nothing appears or becomes fixed at the still point the gaze rests on, and none open out at
+    // the frond's outer edge where old growth scrolls into view.
     val share = blossomDensity(blossom.level.toDouble())
     flowers.beginFrame()
     if (sinceReturnSec > RETURN_FLOWERS_SEC) goldLeft = 0
     // Gold goes only to the newest pinnae at the centre, so it opens where growth begins and drifts
-    // outward; elsewhere pinnules come into view all over the screen at once.
+    // outward; the violet blossom flowers keep to the same heart band.
     val heartPx = minOf(size.width, size.height) * HEART_RADIUS
     val quietPx = minOf(size.width, size.height) * QUIET_RADIUS
     val lushNow = FernMath.smoothstep(LUSH_FROM, LUSH_TO, calm).toFloat()
@@ -282,8 +285,12 @@ internal class FernScene(seed: Long) : PracticeScene {
           } else {
             val giveGold = goldLeft > 0 && seg.kind == CrozierFern.PINNA && time - lastGoldAt >= GOLD_INTERVAL_SEC &&
               !insideQuiet && dx * dx + dy * dy < heartPx * heartPx
+            // Blossom flowers open only at the heart too, like the gold: each flower appears
+            // between the last one and the centre, along the spiral, never off at the frond's
+            // outer edge where old growth scrolls into view.
+            val chance = if (dx * dx + dy * dy < heartPx * heartPx) share else 0.0
             val trait = clamp01(lushNow + (FernMath.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER)
-            ages[i] = flowers.flowerAge(seg.id, FernMath.unit(seg.id, 11), if (giveGold) 1.0 else share, mark = giveGold, trait = trait)
+            ages[i] = flowers.flowerAge(seg.id, FernMath.unit(seg.id, 11), if (giveGold) 1.0 else chance, mark = giveGold, trait = trait)
             if (giveGold && flowers.lastWasNew) {
               goldLeft--
               lastGoldAt = time
@@ -329,8 +336,10 @@ internal class FernScene(seed: Long) : PracticeScene {
   }
 
   /**
-   * The low mist of sinking: soft banks drifting slowly sideways along the bottom, thickening as
-   * dullness lasts and thinning as attention comes back.
+   * The mist of sinking: soft banks hanging at all four edges of the screen, drifting slowly along
+   * their edge, thickening and pressing inwards as dullness lasts and thinning back out as
+   * attention returns. The controls' floating card hides the very bottom, so the mist gathers at
+   * every edge alike.
    */
   private fun drawMist(canvas: android.graphics.Canvas, w: Float, h: Float, dp: Float, color: Color) {
     val argb = color.toArgb()
@@ -346,15 +355,24 @@ internal class FernScene(seed: Long) : PracticeScene {
     }
     val level = FernMath.smoothstep(0.0, 1.0, mist).toFloat()
     val t = time.toFloat()
-    for (k in MIST_BANKS.indices step 5) {
+    val spanX = w * 1.8f
+    for (k in MIST_BANKS.indices step BANK_FIELDS) {
       val drift = MIST_BANKS[k + 4] * dp * t
-      val span = w * 1.8f
-      val x = ((MIST_BANKS[k] * w + drift) % span + span) % span - w * 0.4f
-      // Banks rise a little as the mist thickens.
-      val y = h * (MIST_BANKS[k + 1] - 0.16f * level)
+      // Banks that travel wrap within the span; banks that hold an edge (no drift) keep their place,
+      // off-screen, reaching in. The side banks sway slowly up and down instead of travelling.
+      val x = if (MIST_BANKS[k + 4] == 0f) {
+        MIST_BANKS[k] * w
+      } else {
+        ((MIST_BANKS[k] * w + drift) % spanX + spanX) % spanX - w * 0.4f
+      }
+      val sway = MIST_BANKS[k + 5] * h * sin(t * SWAY_RATE + k)
+      val y = MIST_BANKS[k + 1] * h + sway
+      // As the mist thickens the banks press in from their edge.
+      val inX = MIST_BANKS[k + 6] * level * w
+      val inY = MIST_BANKS[k + 7] * level * h
       mistPaint.alpha = (255f * MIST_ALPHA * level).toInt().coerceIn(0, 255)
       canvas.save()
-      canvas.translate(x, y)
+      canvas.translate(x + inX, y + inY)
       canvas.scale(MIST_BANKS[k + 2] * w, MIST_BANKS[k + 3] * h * (0.6f + 0.4f * level))
       canvas.drawCircle(0f, 0f, 1f, mistPaint)
       canvas.restore()
@@ -463,6 +481,11 @@ internal class FernScene(seed: Long) : PracticeScene {
     /** The light of settle rises over [GLOW_RISE_SEC] and, when settle breaks, eases away over [GLOW_FADE_SEC]. */
     const val GLOW_RISE_SEC = 0.35
     const val GLOW_FADE_SEC = 3.0
+    /**
+     * The light holds this long after the last settled window before it begins to fade, so brief
+     * flickers of uncertain or drifting windows inside a stretch of settle don't pulse it.
+     */
+    const val GLOW_HOLD_SEC = 4.0
     const val GLOW_RADIUS = 0.3f
     const val GLOW_ALPHA = 0.3f
     /**
@@ -490,9 +513,10 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val CALM_EASE_SEC = 4.0
     /**
      * How many frames a newborn pinna takes to colour in from the stem ink to its own colour
-     * (at [maxFps] frames a second), so the colour reads as feedback within seconds.
+     * (at [maxFps] frames a second). A blink: the change reads as instant — a leaf is stem-coloured
+     * in the quiet heart and itself the moment it is out — so no leaf is ever seen changing colour.
      */
-    const val COLOUR_IN_FRAMES = 80
+    const val COLOUR_IN_FRAMES = 6
     /** The fiddlehead follows the calibration this far behind, and never opens faster than this. */
     const val UNFURL_FOLLOW_SEC = 1.2
     const val UNFURL_MIN_SEC = 6.0
@@ -505,16 +529,32 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val MIST_RISE_SEC = 5.0
     const val MIST_CLEAR_SEC = 7.0
     const val MIST_ALPHA = 0.8f
+    /** One mist bank's values in [MIST_BANKS]: see the array. */
+    const val BANK_FIELDS = 8
+    /** The side banks' slow up-and-down sway: full cycle in [SWAY_PERIOD_SEC]. */
+    const val SWAY_PERIOD_SEC = 45.0
+    const val SWAY_RATE = (2.0 * PI / SWAY_PERIOD_SEC).toFloat()
     /**
-     * Mist banks: x (share of width), y (share of height), half-width (share of width), half-height
-     * (share of height), drift (dp per second, either way).
+     * Mist banks, one at every edge, thickening there first: x, y (shares of width and height, of
+     * the bank's centre), half-width, half-height (shares), drift (dp per second along the edge,
+     * either way — 0 for banks that hold an edge off-screen), sway (share of height, the slow
+     * up-and-down of the holding banks), and how far the bank presses in from its edge as the mist
+     * thickens (shares of width and height).
      */
     val MIST_BANKS = floatArrayOf(
-      0.0f, 1.02f, 0.75f, 0.31f, 3.0f,
-      0.55f, 0.98f, 0.6f, 0.23f, -4.5f,
-      1.1f, 1.0f, 0.7f, 0.29f, 2.2f,
-      0.3f, 0.93f, 0.45f, 0.16f, -6.0f,
-      0.85f, 0.9f, 0.4f, 0.13f, 5.0f,
+      // The bottom edge, wide banks travelling slowly sideways.
+      0.10f, 1.05f, 0.62f, 0.26f, 2.5f, 0.00f, 0.00f, -0.10f,
+      0.70f, 1.02f, 0.55f, 0.22f, -3.5f, 0.00f, 0.00f, -0.09f,
+      1.25f, 1.00f, 0.50f, 0.18f, 2.0f, 0.00f, 0.00f, -0.08f,
+      // The left edge, off-screen banks reaching in.
+      -0.10f, 0.42f, 0.26f, 0.50f, 0.0f, 0.05f, 0.07f, 0.00f,
+      -0.14f, 0.80f, 0.22f, 0.38f, 0.0f, 0.07f, 0.06f, 0.00f,
+      // The right edge, its mirror.
+      1.10f, 0.35f, 0.26f, 0.48f, 0.0f, 0.06f, -0.07f, 0.00f,
+      1.14f, 0.78f, 0.22f, 0.36f, 0.0f, 0.08f, -0.06f, 0.00f,
+      // The top edge.
+      0.35f, -0.10f, 0.55f, 0.20f, 1.8f, 0.00f, 0.00f, 0.09f,
+      0.85f, -0.06f, 0.45f, 0.17f, -2.2f, 0.00f, 0.00f, 0.08f,
     )
     /** The wind (as a share of [MAX_SWAY]) follows restlessness, easing like a settling spring. */
     const val SWAY_EASE_SEC = 2.5
@@ -593,16 +633,19 @@ internal class BlossomMeter {
 
 /**
  * The golden light of settle, 0..1: rises over [FernScene.GLOW_RISE_SEC] while the latest scored
- * window is settled, holds at full for as long as settle is sustained, and eases away over
- * [FernScene.GLOW_FADE_SEC] when it breaks — so sustained settle keeps the light that reaching it
- * raised, and a single uncertain window only softens it.
+ * window is settled and holds at full for as long as settle is sustained — and for
+ * [FernScene.GLOW_HOLD_SEC] after it breaks, so a flicker of uncertain or drifting windows between
+ * settled ones doesn't pulse the light. After that it eases away over [FernScene.GLOW_FADE_SEC].
  */
 internal class SettleGlow {
   var level = 0f
     private set
 
+  private var sinceSettledSec = Double.MAX_VALUE
+
   fun update(dtSec: Float, settledNow: Boolean) {
-    val target = if (settledNow) 1f else 0f
+    sinceSettledSec = if (settledNow) 0.0 else sinceSettledSec + dtSec
+    val target = if (sinceSettledSec < FernScene.GLOW_HOLD_SEC) 1f else 0f
     val tau = if (target > level) FernScene.GLOW_RISE_SEC else FernScene.GLOW_FADE_SEC
     level += (target - level) * (1f - exp(-dtSec / tau.toFloat()))
   }

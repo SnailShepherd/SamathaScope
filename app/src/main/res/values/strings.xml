@@ -376,8 +376,8 @@
   <string name="guide_fern_blossom_why">Builds while you stay above your usual level. New flowers open near the tip and stay.</string>
   <string name="guide_fern_return">Golden flowers</string>
   <string name="guide_fern_return_why">A return: each time attention comes back, a soft golden light rises at the tip and a new pinna there flowers in gold: one golden flower for each return. The light holds while settle is sustained, and fades a few seconds after it breaks.</string>
-  <string name="guide_fern_grey">Fading to grey, low mist</string>
-  <string name="guide_fern_grey_why">Sinking: the mind dulling toward sleep.</string>
+  <string name="guide_fern_grey">Fading to grey, mist at the edges</string>
+  <string name="guide_fern_grey_why">Sinking: the mind dulling toward sleep. A soft mist gathers at all four edges of the screen, pressing in as the dullness lasts, and clears as attention returns.</string>
   <string name="guide_tower_start">Mist lifting at the start</string>
   <string name="guide_tower_start_why">Calibration: the scene waits in mist that lifts as your baseline is measured.</string>
   <string name="guide_tower_sway">Stone swinging on the rope</string>

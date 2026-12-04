@@ -68,16 +68,20 @@ class ReturnTest {
     // Sustained settle: it holds at full, however long the settle lasts.
     repeat(20 * 120) { glow.update(0.05f, settledNow = true) }
     assertThat(glow.level).isWithin(0.01f).of(1f)
-    // Settle breaks: it fades away over a few seconds, not at a jump.
-    repeat(20 * 10) { glow.update(0.05f, settledNow = false) }
+    // Settle breaks: the light lingers through the hold, then fades away, not at a jump.
+    repeat(20 * 3) { glow.update(0.05f, settledNow = false) }
+    assertThat(glow.level).isWithin(0.01f).of(1f)
+    repeat(20 * 7) { glow.update(0.05f, settledNow = false) }
+    assertThat(glow.level).isLessThan(0.2f)
+    repeat(20 * 6) { glow.update(0.05f, settledNow = false) }
     assertThat(glow.level).isLessThan(0.05f)
-    // A single uncertain window in a settle only softens it; the next settled window brings it back.
-    repeat(20) { glow.update(0.05f, settledNow = true) }
+    // A flicker of unsettled windows inside a settle doesn't pulse it: the light rides out
+    // anything shorter than the hold, and the next settled window changes nothing.
+    repeat(60) { glow.update(0.05f, settledNow = true) }
     val held = glow.level
     repeat(10) { glow.update(0.05f, settledNow = false) }
-    assertThat(glow.level).isGreaterThan(0.5f)
-    assertThat(glow.level).isLessThan(held)
-    repeat(60) { glow.update(0.05f, settledNow = true) }
+    assertThat(glow.level).isWithin(0.01f).of(held)
+    repeat(20) { glow.update(0.05f, settledNow = true) }
     assertThat(glow.level).isWithin(0.01f).of(1f)
   }
 }

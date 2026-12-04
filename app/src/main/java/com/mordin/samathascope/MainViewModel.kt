@@ -626,7 +626,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       refreshRawPreview()
       refreshMetricPlotSeries()
       ensureSessionAudioEngine(fadeIn = false)
-      syncFeedbackAudioState(fadeIn = false)
+      syncFeedbackAudioState()
     }
 
     // Reached only when the session actually started (the guard above returns from startSession).
@@ -793,7 +793,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     refreshRawPreview()
     refreshMetricPlotSeries()
-    syncFeedbackAudioState(fadeIn = true)
+    syncFeedbackAudioState()
   }
 
   fun toggleVisibleMetric(type: PlotType) = synchronized(lock) {
@@ -834,7 +834,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update { it.copy(audioRunning = false, audioMuted = true) }
     } else {
       ensureSessionAudioEngine(fadeIn = true)
-      syncFeedbackAudioState(fadeIn = true)
+      syncFeedbackAudioState()
     }
   }
 
@@ -1064,7 +1064,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
       )
     }
-    syncFeedbackAudioState(fadeIn = true)
+    syncFeedbackAudioState()
   }
 
   fun skipCalibration() = synchronized(lock) {
@@ -1412,7 +1412,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     if (!skipped) playCalibrationCue()
-    syncFeedbackAudioState(fadeIn = true)
+    syncFeedbackAudioState()
     // Calibration ran both eyes states itself; from now on the session may follow the app's visibility.
     scheduleAutoEyesMode()
   }
@@ -1443,7 +1443,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           )
         }
         playCalibrationCue()
-        syncFeedbackAudioState(fadeIn = true)
+        syncFeedbackAudioState()
         return
       }
       artefactPromptStartMs = now
@@ -1570,7 +1570,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun shutdownAudioEngine() = feedbackAudio.shutdown()
 
-  private fun syncFeedbackAudioState(fadeIn: Boolean = false) {
+  private fun syncFeedbackAudioState() {
     if (!_ui.value.audioEnabled || !_ui.value.sessionRunning) {
       shutdownAudioEngine()
       _ui.update { it.copy(audioRunning = false, audioMuted = true) }
@@ -1578,7 +1578,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val shouldNoiseRun = shouldNoiseAudioBeAudible()
-    ensureSessionAudioEngine(fadeIn = fadeIn)
+    // The fade-in belongs to the moment the sound turns on (muted until now). Re-running it while
+    // the sound is already audible — as skipping the artefact offer used to — cuts it to silence
+    // for a moment, heard as a burst of static.
+    ensureSessionAudioEngine(fadeIn = shouldNoiseRun && _ui.value.audioMuted)
     feedbackAudio.setMuted(!shouldNoiseRun)
     _ui.update { it.copy(audioRunning = shouldNoiseRun, audioMuted = !shouldNoiseRun) }
   }
