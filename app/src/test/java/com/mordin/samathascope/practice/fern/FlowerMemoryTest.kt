@@ -31,4 +31,31 @@ class FlowerMemoryTest {
     assertThat(memory.remembered).isEqualTo(1)
     assertThat(memory.flowerAge(7L, 0.5, 0.0)).isEqualTo(400)
   }
+
+  @Test
+  fun lastAge_countsFramesSinceFirstSeen_forFloweredAndBareBranches() {
+    val memory = FlowerMemory()
+    memory.beginFrame()
+    memory.flowerAge(id = 1L, lottery = 0.3, chance = 0.5, trait = 0.7f) // Flowers.
+    memory.flowerAge(id = 2L, lottery = 0.3, chance = 0.0, trait = 0.4f) // Bare.
+    assertThat(memory.lastAge).isEqualTo(0)
+    assertThat(memory.lastWasNew).isTrue()
+    repeat(7) { memory.beginFrame() }
+    memory.flowerAge(id = 1L, lottery = 0.3, chance = 0.5, trait = 0.7f)
+    assertThat(memory.lastAge).isEqualTo(7)
+    assertThat(memory.lastWasNew).isFalse()
+    memory.flowerAge(id = 2L, lottery = 0.3, chance = 0.0, trait = 0.4f)
+    assertThat(memory.lastAge).isEqualTo(7)
+  }
+
+  @Test
+  fun ageOf_givesTheFramesSinceFirstSeen_orOldEnoughWhenUnremembered() {
+    val memory = FlowerMemory()
+    memory.beginFrame()
+    memory.flowerAge(id = 5L, lottery = 0.5, chance = 0.0, trait = 0.5f)
+    repeat(3) { memory.beginFrame() }
+    assertThat(memory.ageOf(5L, oldEnough = 100)).isEqualTo(3)
+    // A branch the memory has never seen counts as fully grown, not newborn.
+    assertThat(memory.ageOf(9L, oldEnough = 100)).isEqualTo(100)
+  }
 }

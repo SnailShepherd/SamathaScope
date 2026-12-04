@@ -46,4 +46,12 @@ class KasinaParamsTest {
       listOf(p.steadiness, p.brightness, p.desaturation).forEach { assertThat(it).isIn(com.google.common.collect.Range.closed(0f, 1f)) }
     }
   }
+
+  @Test
+  fun restingFlame_isSmallerThanAnyLiveFlame_soLostReadsAsItsOwnState() {
+    val lost = KasinaParams.from(NeuroInput.IDLE)
+    assertThat(lost.brightness).isEqualTo(0.25f)
+    // Even a weak held flame burns brighter than the lost one: LOST is unmistakable.
+    assertThat(lost.brightness).isLessThan(KasinaParams.from(input(0.1f)).brightness)
+  }
 }

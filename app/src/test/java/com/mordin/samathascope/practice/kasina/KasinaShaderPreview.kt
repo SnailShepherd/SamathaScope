@@ -27,6 +27,7 @@ class KasinaShaderPreview {
     val desaturation: Float = 0f,
     val flame: Float = 1f,
     val smoke: Float = 0f,
+    val cool: Float = 0f,
     val ember: Float = 0f,
     val swell: Float = 0f,
     val halo: Float = 0f,
@@ -94,7 +95,7 @@ class KasinaShaderPreview {
     var r = mix(bg[0], bg[3], v); var g = mix(bg[1], bg[4], v); var b = mix(bg[2], bg[5], v)
     val wall = exp(-len(ux * 0.85f, uy - height * 0.5f) * 2.4f)
     val wk = wall * (0.05f + 0.06f * u.brightness + 0.07f * u.swell) * (0.92f + 0.16f * swayNoise) * lit * glare
-    r += 1f * wk; g += 0.70f * wk; b += 0.40f * wk
+    r += mix(1f, 0.72f, u.cool) * wk; g += mix(0.70f, 0.76f, u.cool) * wk; b += mix(0.40f, 0.86f, u.cool) * wk
     if (u.halo > 0.001f) {
       val d = len(ux, uy - height * 0.45f)
       val disc = 1f - ss(0.09f, 0.2f, d)
@@ -124,13 +125,13 @@ class KasinaShaderPreview {
       r += ek; g += 0.32f * ek; b += 0.06f * ek
     }
     val bk = body * (0.7f + 0.3f * u.brightness + 0.2f * u.swell) * (1f - 0.55f * low) * glare
-    r += bk; g += 0.42f * bk; b += 0.10f * bk
+    r += mix(1f, 0.62f, u.cool) * bk; g += mix(0.42f, 0.68f, u.cool) * bk; b += mix(0.10f, 0.82f, u.cool) * bk
     val blk = blue * (1f - core) * 0.42f * glare
     r += 0.28f * blk; g += 0.45f * blk; b += blk
     val ck = core * (1f + 0.15f * u.swell) * glare
-    r += ck; g += 0.88f * ck; b += 0.62f * ck
+    r += mix(1f, 0.80f, u.cool) * ck; g += mix(0.88f, 0.86f, u.cool) * ck; b += mix(0.62f, 0.97f, u.cool) * ck
     val gk = glow * glare
-    r += gk; g += 0.55f * gk; b += 0.20f * gk
+    r += mix(1f, 0.66f, u.cool) * gk; g += mix(0.55f, 0.72f, u.cool) * gk; b += mix(0.20f, 0.86f, u.cool) * gk
     val reach = u.wispAge * 0.16f
     if (u.wisp > 0.001f && uy > 0f && uy < reach && abs(ux) < 0.02f + 0.12f * uy) {
       val curl = (fbm(uy * 4f - u.time * 0.5f, 2.1f) - 0.5f) * 0.16f * uy + 0.012f * sin(uy * 22f - u.wispAge * 2.5f) * min(uy * 6f, 1f)
@@ -160,6 +161,7 @@ class KasinaShaderPreview {
       "2_catching" to U(flame = 0.35f, ember = 0.3f),
       "3_calm" to U(),
       "4_restless" to U(steadiness = 0.15f, brightness = 0.45f),
+      "4b_lost_small_cool" to U(steadiness = 0.55f, brightness = 0.25f, cool = 1f),
       "5_return_swell" to U(swell = 1f),
       "6_deep_calm_halo" to U(steadiness = 0.95f, brightness = 0.85f, halo = 1f),
       "7_snuffed_1s" to U(flame = 0f, ember = 0.4f, wisp = 1f, wispAge = 1.2f),

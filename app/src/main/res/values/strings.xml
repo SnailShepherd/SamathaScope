@@ -56,6 +56,9 @@
   <string name="calibration_phase_eyes_closed_now">Relax your face and close your eyes now.</string>
   <string name="calibration_phase_complete">Baseline calibration complete.</string>
   <string name="calibration_provisional_baseline">Calibration ended before it collected enough data. Scores stay neutral for about 20 seconds of clean signal while a baseline builds.</string>
+  <string name="calibration_drowsy_baseline">Your baseline came out drowsy: your resting alpha is already as slow as dullness usually is, so this sit will hardly register sinking. Sitting a minute, awake and upright, then recalibrating usually fixes it.</string>
+  <string name="calibration_drowsy_recalibrate">Recalibrate</string>
+  <string name="calibration_drowsy_keep">Keep this baseline</string>
   <string name="skip_calibration">Skip calibration</string>
   <string name="session_state_label">Calculated state</string>
   <string name="session_avg_proxy_label">Average Meditation Proxy</string>

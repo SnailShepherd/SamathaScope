@@ -590,6 +590,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           calibrationRemainingSec = calibration.calibrationSeconds,
           artefactCalibrationState = ArtefactCalibrationUiState(),
           baselineProvisional = false,
+          baselineDrowsy = false,
           sessionElapsedSec = 0,
           meditationProxy = 0f,
           settledness = 0f,
@@ -677,6 +678,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   fun stopSession() = synchronized(lock) { stopSessionLocked() }
 
+  /** Closes the drowsy-baseline note shown after a calibration that measured slow alpha. */
+  fun dismissBaselineDrowsyNotice() = synchronized(lock) {
+    _ui.update { it.copy(baselineDrowsy = false) }
+  }
+
+  /**
+   * Starts the session over, so its baseline is calibrated afresh: for the note that says the
+   * current baseline is too drowsy to score sinking against. The interrupted sit gets no summary.
+   */
+  fun recalibrateBaseline() {
+    stopSession()
+    dismissSessionSummary()
+    startSession()
+  }
+
   /** Closes the end-of-sit card. */
   fun dismissSessionSummary() {
     _ui.update { it.copy(sessionSummary = null) }
@@ -729,6 +745,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         calibrationRemainingSec = 0,
         artefactCalibrationState = ArtefactCalibrationUiState(),
         baselineProvisional = false,
+        baselineDrowsy = false,
         sessionElapsedSec = 0,
         hasScore = false,
         sessionSummary = summary ?: it.sessionSummary,
@@ -1390,6 +1407,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         calibrationRemainingSec = 0,
         artefactCalibrationState = ArtefactCalibrationUiState(available = true),
         baselineProvisional = baseline == null,
+        baselineDrowsy = baseline != null && baseline.alphaCentroid.median < DROWSY_ALPHA_CENTROID_HZ,
       )
     }
 
@@ -1726,6 +1744,13 @@ internal fun calibrationEyesClosedCountdownValue(remainingSeconds: Int): Int? {
 internal const val WHOLE_SESSION_WINDOW = 0
 /** A session shorter than this gets no closing card. */
 private const val SUMMARY_MIN_SECONDS = 30
+/**
+ * An eyes-open calibration whose alpha centroid median falls below this (Hz) measured a drowsy
+ * baseline: the user's alpha already sits as low as sinking does, so scoring against it will
+ * understate sinking until the next calibration. Calm eyes-open baselines measure about
+ * 9.8-10.5 Hz; drowsy ones about 8.9-9.4 Hz.
+ */
+internal const val DROWSY_ALPHA_CENTROID_HZ = 9.5f
 internal val METRIC_WINDOW_OPTIONS = listOf(60, 180, 300, 600, WHOLE_SESSION_WINDOW)
 /** Long series are averaged down to this many points for drawing. */
 internal const val MAX_PLOT_POINTS = 1_200

@@ -93,6 +93,8 @@ internal fun DashboardTab(
   onLaterArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
   onDismissSummary: () -> Unit,
+  onDismissBaselineDrowsy: () -> Unit,
+  onRecalibrateBaseline: () -> Unit,
 ) {
   val layout = LocalLayoutClass.current
   val sitCard: @Composable () -> Unit = {
@@ -108,6 +110,8 @@ internal fun DashboardTab(
       onLaterArtefactCalibration = onLaterArtefactCalibration,
       onSkipArtefactCalibration = onSkipArtefactCalibration,
       onDismissSummary = onDismissSummary,
+      onDismissBaselineDrowsy = onDismissBaselineDrowsy,
+      onRecalibrateBaseline = onRecalibrateBaseline,
     )
   }
   val headset: @Composable () -> Unit = {
@@ -351,6 +355,8 @@ private fun SitCard(
   onLaterArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
   onDismissSummary: () -> Unit,
+  onDismissBaselineDrowsy: () -> Unit,
+  onRecalibrateBaseline: () -> Unit,
 ) {
   InkWashCard {
     val summary = ui.sessionSummary
@@ -428,6 +434,31 @@ private fun SitCard(
     )
 
     if (ui.sessionRunning && !ui.calibrating) {
+      // A drowsy baseline: scoring against it understates sinking, so offer a fresh calibration.
+      if (ui.baselineDrowsy) {
+        Text(
+          stringResource(R.string.calibration_drowsy_baseline),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag("dashboard_drowsy_baseline"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          CompactActionButton(
+            label = stringResource(R.string.calibration_drowsy_recalibrate),
+            enabled = true,
+            filled = true,
+            onClick = onRecalibrateBaseline,
+            modifier = Modifier.weight(1f),
+          )
+          CompactActionButton(
+            label = stringResource(R.string.calibration_drowsy_keep),
+            enabled = true,
+            filled = false,
+            onClick = onDismissBaselineDrowsy,
+            modifier = Modifier.weight(1f),
+          )
+        }
+      }
       if (ui.baselineProvisional) {
         Text(
           stringResource(R.string.calibration_provisional_baseline),

@@ -86,7 +86,7 @@ internal class InkPalette(
       stoneLight = rgb(206, 228, 224), stoneDark = rgb(52, 100, 106), shadow = rgb(16, 42, 46), ink = rgb(18, 50, 56),
       fleck = rgb(246, 250, 248),
       moss = intArrayOf(rgb(86, 140, 116), rgb(122, 172, 140), rgb(62, 112, 98)), flower = rgb(214, 96, 70),
-      vine = rgb(34, 78, 70), bird = rgb(40, 72, 74), bestLine = argb(120, 214, 96, 70), mist = rgb(232, 242, 240),
+      vine = rgb(34, 78, 70), bird = rgb(40, 72, 74), bestLine = argb(170, 214, 96, 70), mist = rgb(232, 242, 240),
     )
     val DARK = InkPalette(
       skyTop = rgb(8, 28, 32), skyBottom = rgb(26, 64, 68), skyRestless = rgb(22, 38, 42),
@@ -97,7 +97,7 @@ internal class InkPalette(
       stoneLight = rgb(142, 176, 172), stoneDark = rgb(28, 60, 66), shadow = rgb(4, 16, 18), ink = rgb(6, 20, 24),
       fleck = rgb(190, 214, 210),
       moss = intArrayOf(rgb(64, 108, 94), rgb(88, 132, 112), rgb(50, 88, 80)), flower = rgb(196, 112, 88),
-      vine = rgb(28, 62, 56), bird = rgb(120, 156, 150), bestLine = argb(110, 196, 112, 88), mist = rgb(58, 92, 94),
+      vine = rgb(28, 62, 56), bird = rgb(120, 156, 150), bestLine = argb(160, 196, 112, 88), mist = rgb(58, 92, 94),
     )
   }
 }
@@ -965,11 +965,12 @@ internal class InkTowerPainter(private val seed: Long) {
         val f = (k + 0.5 * (hash(s.id, 500 + id) - 0.5)) / count
         val x = lx(a.x + dx * f)
         val y = ly(a.y + (b.y - a.y) * f)
-        val r = own * (0.016f + 0.018f * hash(s.id, 600 + id).toFloat()) * scale
-        paint.color = withAlpha(p.moss[(hash(s.id, 700 + id) * 3).toInt().coerceAtMost(2)], 225)
+        // The moss is the calm the tower records, so its cushions read clearly from across the room.
+        val r = own * (0.024f + 0.024f * hash(s.id, 600 + id).toFloat()) * scale
+        paint.color = withAlpha(p.moss[(hash(s.id, 700 + id) * 3).toInt().coerceAtMost(2)], 242)
         t.rect.set(x - r, y - r * 0.8f, x + r, y + r * 0.8f)
         c.drawOval(t.rect, paint)
-        paint.color = withAlpha(p.moss[1], 200)
+        paint.color = withAlpha(p.moss[1], 215)
         c.drawCircle(x, y - r * 0.25f, r * 0.35f, paint)
         if (own > 0.85f && hash(s.id, 800 + id) < 0.15) {
           paint.color = withAlpha(p.flower, 235)
@@ -996,7 +997,7 @@ internal class InkTowerPainter(private val seed: Long) {
     paint.reset()
     paint.isAntiAlias = true
     fun cushion(x: Double, y: Double, r: Double) {
-      paint.color = withAlpha(p.moss[rnd.nextInt(3)], 225)
+      paint.color = withAlpha(p.moss[rnd.nextInt(3)], 242)
       val cx = lx(x)
       val cy = ly(y)
       val rr = (r * scale).toFloat()
@@ -1004,7 +1005,7 @@ internal class InkTowerPainter(private val seed: Long) {
       c.drawOval(t.rect, paint)
     }
     val left = max(lo.minOf { it.x }, up.minOf { it.x })
-    val right = min(lo.maxOf { it.x }, up.maxOf { it.x })
+    val right = min(up.maxOf { it.x }, lo.maxOf { it.x })
     var x = left - 0.01
     while (x <= right + 0.01) {
       val ly0 = outlineAt(lo, x, top = true)
@@ -1012,11 +1013,11 @@ internal class InkTowerPainter(private val seed: Long) {
       if (ly0 != null && uy != null && uy - ly0 > 0.01) {
         var y = ly0 - 0.004
         while (y < uy + 0.006) {
-          if (rnd.nextDouble() < 0.8 * growth) cushion(x + 0.008 * (rnd.nextDouble() * 2 - 1), y, 0.009 + 0.007 * rnd.nextDouble())
+          if (rnd.nextDouble() < 0.8 * growth) cushion(x + 0.008 * (rnd.nextDouble() * 2 - 1), y, 0.012 + 0.009 * rnd.nextDouble())
           y += 0.014
         }
       }
-      x += 0.022
+      x += 0.018
     }
     for (side in intArrayOf(-1, 1)) {
       if (rnd.nextDouble() < 0.25) continue
@@ -1027,7 +1028,7 @@ internal class InkTowerPainter(private val seed: Long) {
         val xs = sideAt(lo, y) ?: break
         val edge = if (side > 0) xs.second else xs.first
         val shrink = 1 - (anchor.y - y) / length
-        cushion(edge - side * (0.004 + 0.012 * rnd.nextDouble()), y, (0.006 + 0.009 * shrink) * (0.7 + 0.5 * rnd.nextDouble()))
+        cushion(edge - side * (0.004 + 0.012 * rnd.nextDouble()), y, (0.008 + 0.012 * shrink) * (0.7 + 0.5 * rnd.nextDouble()))
         y -= 0.01 + 0.01 * rnd.nextDouble()
       }
     }
@@ -1104,7 +1105,7 @@ internal class InkTowerPainter(private val seed: Long) {
     /** After this long, a frozen stone's moss has stopped visibly growing. */
     const val MOSS_DONE_SEC = 120.0
     const val VINE_DELAY_SEC = 8.0
-    const val CLUMP_SPACING = 0.035
+    const val CLUMP_SPACING = 0.026
     const val UPWARD_FACE = 0.35
   }
 }

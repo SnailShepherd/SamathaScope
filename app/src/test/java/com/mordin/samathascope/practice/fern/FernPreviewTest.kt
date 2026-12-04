@@ -129,12 +129,14 @@ class FernPreviewTest {
           fun lushOf(id: Long) = (lushness + (FernMath.unit(id, 31).toFloat() - 0.5f) * 0.3f).coerceIn(0f, 1f)
           val lush = FloatArray(n) { i -> lushOf(if (segments[i].kind == CrozierFern.LEAFLET) segments[i].parentId else segments[i].id) }
           val parentLush = FloatArray(n) { i -> lushOf(segments[i].parentId) }
+          val youth = FloatArray(n) { 1f }
           val painter = FernPainter()
           for (k in 0 until FernPainter.LEAF_HUES) {
             painter.leafPale[k] = palette.leafPale[k].toArgb() and 0xFFFFFF
             painter.leafDeep[k] = palette.leafDeep[k].toArgb() and 0xFFFFFF
           }
-          painter.paint(segments, ages, golden, lush, parentLush, dp)
+          painter.stemInk = palette.inks[FernPainter.STEM].toArgb() and 0xFFFFFF
+          painter.paint(segments, ages, golden, lush, parentLush, youth, dp)
 
           val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
           val g = image.createGraphics()

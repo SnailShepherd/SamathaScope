@@ -33,6 +33,10 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
   var lastTrait = 0f
     private set
 
+  /** Frames since the branch of the last [flowerAge] call was first seen. */
+  var lastAge = 0
+    private set
+
   /** Whether the branch of the last [flowerAge] call was seen for the first time. */
   var lastWasNew = false
     private set
@@ -54,6 +58,7 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
         lastSeen[i] = frame
         lastMarked = marked[i]
         lastTrait = traits[i]
+        lastAge = frame - firstSeen[i]
         lastWasNew = false
         return if (flowered[i]) frame - firstSeen[i] else -1
       }
@@ -66,6 +71,7 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
     lastMarked = marked[i]
     traits[i] = trait
     lastTrait = trait
+    lastAge = 0
     lastWasNew = true
     firstSeen[i] = frame
     lastSeen[i] = frame
@@ -82,6 +88,19 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
       i = (i + 1) and (ids.size - 1)
     }
     return fallback
+  }
+
+  /**
+   * Frames since branch [id] was first seen, or [oldEnough] if it isn't remembered (an unremembered
+   * branch is one that predates the memory, so it counts as fully grown).
+   */
+  fun ageOf(id: Long, oldEnough: Int): Int {
+    var i = slot(id)
+    while (used[i]) {
+      if (ids[i] == id) return frame - firstSeen[i]
+      i = (i + 1) and (ids.size - 1)
+    }
+    return oldEnough
   }
 
   fun clear() {

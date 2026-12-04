@@ -154,6 +154,12 @@ data class UiState(
   val artefactCalibrationState: ArtefactCalibrationUiState = ArtefactCalibrationUiState(),
   /** True after an early calibration skip, until the adaptive window has enough clean windows for a baseline. */
   val baselineProvisional: Boolean = false,
+  /**
+   * The calibration just measured a drowsy baseline (slow alpha centroid): scores against it will
+   * understate sinking until the next calibration. Shown as a dismissible note; cleared on dismiss,
+   * on a new calibration and when the session ends.
+   */
+  val baselineDrowsy: Boolean = false,
   val sessionElapsedSec: Int = 0,
   /** True once the running session has scored a window; until then measured values show as dashes. */
   val hasScore: Boolean = false,

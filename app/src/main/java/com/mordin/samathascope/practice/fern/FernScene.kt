@@ -29,7 +29,9 @@ import kotlin.math.max
  * sinking greys the colours. Each pinna is also born with a character from the state when it first
  * appears: broad, round, deeper-toned leaflets when calm, narrow, pointed, paler ones when
  * restless. It keeps them as it drifts out, so the new growth shows the present and the grown
- * frond remembers the session.
+ * frond remembers the session. A newborn pinna starts in the stem's colour and takes on its own
+ * over its first few seconds, so the colour of the new growth reads as live feedback, not as a
+ * settled fact about the past.
  *
  * And it greets every return. When attention comes back (a settled window after mind wandering or
  * sinking, counted as on the closing card), a soft light rises at the centre, the frond nods, and a
@@ -42,7 +44,9 @@ import kotlin.math.max
  * growing and rising until its centre lands on the still point; only then does the zoom begin,
  * easing in. Only once the calibration is done does the frond have a fixed point: a small fixed
  * mark at the centre, as the background's glow settles on it, so the gaze can rest there while the
- * frond flows out of it. While the fiddlehead uncurls there is no mark.
+ * frond flows out of it. While the fiddlehead uncurls there is no mark. Once the zoom has eased in,
+ * the outward flow itself settles to half its pace, so the frond lingers and its small movements
+ * (sway, mist, returns) can be seen against it.
  */
 internal class FernScene(seed: Long) : PracticeScene {
   // 20 frames a second: the zoom and sway are slow, and on a 60 Hz screen every frame still lasts
@@ -71,11 +75,13 @@ internal class FernScene(seed: Long) : PracticeScene {
   private val inks = Array(InkBatches.COLORS) { Color.Black }
 
   private val flowers = FlowerMemory()
-  // Per visible segment, this frame: flower age (-1 none), gold or not, and the branch's lushness.
+  // Per visible segment, this frame: flower age (-1 none), gold or not, the branch's lushness, and
+  // how far a newborn leaflet has coloured in from the stem ink to its own colour (1 = fully).
   private var ages = IntArray(0)
   private var golden = BooleanArray(0)
   private var lush = FloatArray(0)
   private var parentLush = FloatArray(0)
+  private var youth = FloatArray(0)
   private val events = ArrayList<SceneEvent>()
   private val blossom = BlossomMeter()
   private var time = 0.0
@@ -90,6 +96,11 @@ internal class FernScene(seed: Long) : PracticeScene {
   private var unfurled = START_UNFURL
   /** 0..1 as the zoom eases in after the frond has opened. */
   private var zoomIn = 0.0
+  /**
+   * 0..1 as the flow settles to its calmer pace once the zoom is fully in: the outward drift halves,
+   * so the frond lingers and every motion cue (sway, mist, returns) reads more clearly.
+   */
+  private var settled = 0.0
   /** The low mist of sinking, 0..1. */
   private var mist = 0.0
   private val mistPaint = android.graphics.Paint().apply { isAntiAlias = true }
@@ -135,7 +146,9 @@ internal class FernScene(seed: Long) : PracticeScene {
     }
     zoomIn = minOf(1.0, zoomIn + dt / ZOOM_EASE_IN_SEC)
     fern.bendGain = FernMath.smoothstep(0.0, 1.0, zoomIn)
-    fern.advance(dt.toDouble() * FernMath.smoothstep(0.0, 1.0, zoomIn))
+    // Once the zoom is fully in the flow eases to half its pace, over [FLOW_SETTLE_SEC].
+    settled = minOf(1.0, settled + dt / FLOW_SETTLE_SEC * zoomIn)
+    fern.advance(dt.toDouble() * FernMath.smoothstep(0.0, 1.0, zoomIn) * (1.0 - MATURE_FLOW_SLOWDOWN * settled))
     if (fern.turns != lastTurns) {
       lastTurns = fern.turns
       events += SceneEvent("fern_cycle", blossom.level)
@@ -232,6 +245,7 @@ internal class FernScene(seed: Long) : PracticeScene {
       golden = BooleanArray(segments.size * 2)
       lush = FloatArray(segments.size * 2)
       parentLush = FloatArray(segments.size * 2)
+      youth = FloatArray(segments.size * 2)
     }
     for (i in segments.indices) {
       val seg = segments[i]
@@ -250,6 +264,7 @@ internal class FernScene(seed: Long) : PracticeScene {
           golden[i] = flowers.lastMarked
           lush[i] = flowers.lastTrait
           parentLush[i] = flowers.traitOf(seg.parentId, lush[i])
+          youth[i] = colourIn(flowers.lastAge)
         }
         else -> {
           // A leaflet's chain comes before it in the list, so its trait is already remembered.
@@ -257,6 +272,7 @@ internal class FernScene(seed: Long) : PracticeScene {
           golden[i] = false
           lush[i] = if (seg.kind == CrozierFern.LEAFLET) flowers.traitOf(seg.parentId, lushNow) else lushNow
           parentLush[i] = lush[i]
+          youth[i] = if (seg.kind == CrozierFern.LEAFLET) colourIn(flowers.ageOf(seg.parentId, COLOUR_IN_FRAMES)) else 1f
         }
       }
     }
@@ -265,7 +281,8 @@ internal class FernScene(seed: Long) : PracticeScene {
       painter.leafPale[k] = greyed(p.leafPale[k], desat).toArgb() and 0xFFFFFF
       painter.leafDeep[k] = greyed(p.leafDeep[k], desat).toArgb() and 0xFFFFFF
     }
-    painter.paint(segments, ages, golden, lush, parentLush, density)
+    painter.stemInk = greyed(p.inks[FernPainter.STEM], desat).toArgb() and 0xFFFFFF
+    painter.paint(segments, ages, golden, lush, parentLush, youth, density)
     for (k in 0 until InkBatches.COLORS) inks[k] = greyed(p.inks[k], if (k >= FernPainter.BLOOM) desat * 0.8f else desat)
     drawIntoCanvas { canvas ->
       val native = canvas.nativeCanvas
@@ -300,7 +317,7 @@ internal class FernScene(seed: Long) : PracticeScene {
       val span = w * 1.8f
       val x = ((MIST_BANKS[k] * w + drift) % span + span) % span - w * 0.4f
       // Banks rise a little as the mist thickens.
-      val y = h * (MIST_BANKS[k + 1] - 0.08f * level)
+      val y = h * (MIST_BANKS[k + 1] - 0.16f * level)
       mistPaint.alpha = (255f * MIST_ALPHA * level).toInt().coerceIn(0, 255)
       canvas.save()
       canvas.translate(x, y)
@@ -396,6 +413,10 @@ internal class FernScene(seed: Long) : PracticeScene {
     val returnGlow: Color,
   )
 
+  /** How far a branch [COLOUR_IN_FRAMES] old has coloured in from the stem ink to its own colour. */
+  private fun colourIn(ageFrames: Int): Float =
+    FernMath.smoothstep(0.0, COLOUR_IN_FRAMES.toDouble(), ageFrames.toDouble()).toFloat()
+
   internal companion object {
     /** Chance that a newly appearing branch flowers, for a blossom level 0..1. */
     fun blossomDensity(level: Double): Double = MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * level.coerceIn(0.0, 1.0)
@@ -441,25 +462,33 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val LUSH_TO = 0.8
     const val LUSH_JITTER = 0.3f
     const val CALM_EASE_SEC = 4.0
+    /**
+     * How many frames a newborn pinna takes to colour in from the stem ink to its own colour
+     * (at [maxFps] frames a second), so the colour reads as feedback within seconds.
+     */
+    const val COLOUR_IN_FRAMES = 80
     /** The fiddlehead follows the calibration this far behind, and never opens faster than this. */
     const val UNFURL_FOLLOW_SEC = 1.2
     const val UNFURL_MIN_SEC = 6.0
     /** How far uncurled the fiddlehead starts: tight, on the bottom edge. */
     const val START_UNFURL = 0.0
     const val ZOOM_EASE_IN_SEC = 4.0
+    /** Once the zoom is fully in, the outward flow eases to this much slower a pace over [FLOW_SETTLE_SEC]. */
+    const val FLOW_SETTLE_SEC = 12.0
+    const val MATURE_FLOW_SLOWDOWN = 0.5
     const val MIST_RISE_SEC = 5.0
     const val MIST_CLEAR_SEC = 7.0
-    const val MIST_ALPHA = 0.5f
+    const val MIST_ALPHA = 0.8f
     /**
      * Mist banks: x (share of width), y (share of height), half-width (share of width), half-height
      * (share of height), drift (dp per second, either way).
      */
     val MIST_BANKS = floatArrayOf(
-      0.0f, 1.02f, 0.75f, 0.24f, 3.0f,
-      0.55f, 0.98f, 0.6f, 0.18f, -4.5f,
-      1.1f, 1.0f, 0.7f, 0.22f, 2.2f,
-      0.3f, 0.93f, 0.45f, 0.12f, -6.0f,
-      0.85f, 0.9f, 0.4f, 0.1f, 5.0f,
+      0.0f, 1.02f, 0.75f, 0.31f, 3.0f,
+      0.55f, 0.98f, 0.6f, 0.23f, -4.5f,
+      1.1f, 1.0f, 0.7f, 0.29f, 2.2f,
+      0.3f, 0.93f, 0.45f, 0.16f, -6.0f,
+      0.85f, 0.9f, 0.4f, 0.13f, 5.0f,
     )
     /** The wind (as a share of [MAX_SWAY]) follows restlessness, easing like a settling spring. */
     const val SWAY_EASE_SEC = 2.5
