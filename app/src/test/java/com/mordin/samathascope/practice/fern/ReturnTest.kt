@@ -42,12 +42,42 @@ class ReturnTest {
   }
 
   @Test
-  fun returnGlow_risesQuickly_peaksAtOne_andFadesAway() {
-    assertThat(FernScene.returnGlow(0.0)).isEqualTo(0f)
-    val samples = (0..200).map { FernScene.returnGlow(it * 0.05) }
-    assertThat(samples.max()).isWithin(0.01f).of(1f)
-    assertThat(samples.indexOf(samples.max()) * 0.05).isLessThan(1.2)
-    assertThat(FernScene.returnGlow(10.0)).isLessThan(0.1f)
-    assertThat(FernScene.returnGlow(Double.MAX_VALUE)).isEqualTo(0f)
+  fun settledNow_followsTheLatestScoredWindow() {
+    val watch = ReturnWatch()
+    assertThat(watch.settledNow).isFalse()
+    watch.update(window(StateLabel.MIND_WANDERING, 1_000))
+    assertThat(watch.settledNow).isFalse()
+    watch.update(window(StateLabel.SETTLED, 2_000))
+    assertThat(watch.settledNow).isTrue()
+    // Steps between windows keep the last window's verdict; IDLE (no session) never counts.
+    watch.update(window(StateLabel.SETTLED, 2_000))
+    assertThat(watch.settledNow).isTrue()
+    watch.update(window(StateLabel.UNCERTAIN, 3_000))
+    assertThat(watch.settledNow).isFalse()
+  }
+
+  @Test
+  fun settleGlow_risesQuickly_holdsWhileSettleLasts_andFadesWhenItBreaks() {
+    val glow = SettleGlow()
+    // No settle yet: dark.
+    repeat(60) { glow.update(0.05f, settledNow = false) }
+    assertThat(glow.level).isEqualTo(0f)
+    // Settle arrives: nearly full within a second.
+    repeat(20) { glow.update(0.05f, settledNow = true) }
+    assertThat(glow.level).isGreaterThan(0.9f)
+    // Sustained settle: it holds at full, however long the settle lasts.
+    repeat(20 * 120) { glow.update(0.05f, settledNow = true) }
+    assertThat(glow.level).isWithin(0.01f).of(1f)
+    // Settle breaks: it fades away over a few seconds, not at a jump.
+    repeat(20 * 10) { glow.update(0.05f, settledNow = false) }
+    assertThat(glow.level).isLessThan(0.05f)
+    // A single uncertain window in a settle only softens it; the next settled window brings it back.
+    repeat(20) { glow.update(0.05f, settledNow = true) }
+    val held = glow.level
+    repeat(10) { glow.update(0.05f, settledNow = false) }
+    assertThat(glow.level).isGreaterThan(0.5f)
+    assertThat(glow.level).isLessThan(held)
+    repeat(60) { glow.update(0.05f, settledNow = true) }
+    assertThat(glow.level).isWithin(0.01f).of(1f)
   }
 }

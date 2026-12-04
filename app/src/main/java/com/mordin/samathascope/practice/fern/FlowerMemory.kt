@@ -2,9 +2,10 @@ package com.mordin.samathascope.practice.fern
 
 /**
  * Remembers, per branch id, whether the branch flowered, when it was first seen, and its character
- * (a trait 0..1, see FernScene). Flower and trait are decided once, when the branch first appears
- * (normally as one of the newest, smallest twigs), from the state at that moment; after that the
- * branch keeps them as it grows and drifts outward.
+ * (a trait 0..1, see FernScene). Flower and trait are decided once, when the branch is first
+ * presented through [flowerAge] (normally as one of the newest, smallest twigs; the scene waits
+ * until a young pinna has left the quiet heart at the still centre), from the state at that moment;
+ * after that the branch keeps them as it grows and drifts outward.
  *
  * An open-addressing hash table on primitive arrays, so drawing thousands of branches a frame
  * allocates nothing. Entries not seen for [forgetAfterFrames] are dropped.
@@ -88,6 +89,16 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
       i = (i + 1) and (ids.size - 1)
     }
     return fallback
+  }
+
+  /** Whether branch [id] is remembered: seen before and not yet forgotten. */
+  fun isKnown(id: Long): Boolean {
+    var i = slot(id)
+    while (used[i]) {
+      if (ids[i] == id) return true
+      i = (i + 1) and (ids.size - 1)
+    }
+    return false
   }
 
   /**

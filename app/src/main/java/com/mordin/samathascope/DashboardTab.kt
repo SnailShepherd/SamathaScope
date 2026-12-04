@@ -191,17 +191,33 @@ private fun HeadsetSection(
   onConnectToggle: () -> Unit,
   onDebugRawLoopEnabledChange: (Boolean) -> Unit,
 ) {
-  // Once the signal is flowing there is nothing to do here, so the card folds to one line.
+  // Once the signal is flowing there is nothing to do here, so the card folds to one line — and
+  // stays folded when the stream flickers (Bluetooth delivery with audio sharing is bursty), so
+  // the Dashboard never jumps under the user's eyes. The one line itself reports the status.
   var manage by rememberSaveable { mutableStateOf(false) }
+  var wasWorking by rememberSaveable { mutableStateOf(false) }
   val working = ui.eegStreamReady && ui.connectionError == null && ui.btPermissionGranted
-  if (working && !manage) {
+  if (working) wasWorking = true
+  if (wasWorking && !manage) {
     Panel {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(
-          stringResource(if (ui.debugRawLoopEnabled) R.string.headset_compact_replay else R.string.headset_compact_live),
-          style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier.weight(1f),
-        )
+        if (working) {
+          Text(
+            stringResource(if (ui.debugRawLoopEnabled) R.string.headset_compact_replay else R.string.headset_compact_live),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+          )
+        } else {
+          // Transient trouble, inline: the stream state in the app's warning colour, still one line.
+          Text(
+            stringResource(eegStreamStatusLabel(ui.eegStreamStatus)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier
+              .weight(1f)
+              .testTag("dashboard_headset_compact_trouble"),
+          )
+        }
         TextButton(onClick = { manage = true }, modifier = Modifier.testTag("dashboard_headset_manage")) {
           Text(stringResource(R.string.headset_manage))
         }

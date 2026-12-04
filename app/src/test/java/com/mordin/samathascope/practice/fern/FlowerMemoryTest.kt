@@ -6,6 +6,19 @@ import org.junit.Test
 class FlowerMemoryTest {
 
   @Test
+  fun isKnown_tellsAPresentedBranchFromOneStillWaiting() {
+    val memory = FlowerMemory()
+    memory.beginFrame()
+    assertThat(memory.isKnown(5L)).isFalse()
+    memory.flowerAge(id = 5L, lottery = 0.3, chance = 0.5)
+    assertThat(memory.isKnown(5L)).isTrue()
+    assertThat(memory.isKnown(6L)).isFalse()
+    // Known stays known (the quiet heart only defers the first presentation).
+    memory.beginFrame()
+    assertThat(memory.isKnown(5L)).isTrue()
+  }
+
+  @Test
   fun aBranchKeepsItsFlower_whateverTheLevelLater() {
     val memory = FlowerMemory()
     memory.beginFrame()

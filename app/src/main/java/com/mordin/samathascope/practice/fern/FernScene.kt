@@ -26,18 +26,21 @@ import kotlin.math.max
  *
  * The signal moves what lives on the frond: restlessness raises a gusty wind that flexes its turns
  * around the pinned centre (the stalk stays rooted) and sets the pinnae swaying, sustained calm builds blossom,
- * sinking greys the colours. Each pinna is also born with a character from the state when it first
- * appears: broad, round, deeper-toned leaflets when calm, narrow, pointed, paler ones when
+ * sinking greys the colours. Each pinna is born with a character from the state when it first comes
+ * into its own: broad, round, deeper-toned leaflets when calm, narrow, pointed, paler ones when
  * restless. It keeps them as it drifts out, so the new growth shows the present and the grown
- * frond remembers the session. A newborn pinna starts in the stem's colour and takes on its own
- * over its first few seconds, so the colour of the new growth reads as live feedback, not as a
- * settled fact about the past.
+ * frond remembers the session. Birth happens a little out from the still centre: inside the quiet
+ * heart around the tip nothing is born, and a pinna is stem-coloured and flowerless there; only as
+ * it crosses out does it take its flower (or none) and, over its first few seconds, its own colour,
+ * so the colour of the new growth reads as live feedback, not as a settled fact about the past —
+ * and nothing appears or becomes fixed at the point the gaze rests on.
  *
  * And it greets every return. When attention comes back (a settled window after mind wandering or
  * sinking, counted as on the closing card), a soft light rises at the centre, the frond nods, and a
  * new pinna there flowers in gold: one golden flower per return. They drift outward too, a quiet
- * record of each return: the app rewards coming back, not only staying. While the mind sinks,
- * besides the greying, a low mist gathers and clears again.
+ * record of each return: the app rewards coming back, not only staying. The light is also the
+ * light of settle itself: it holds at full while settle is sustained and fades a few seconds after
+ * it breaks. While the mind sinks, besides the greying, a low mist gathers and clears again.
  *
  * Each session begins with a tight fiddlehead sitting on the bottom edge. It unrolls while the
  * baseline is calibrated (or over a few seconds without one), from the base outward, its coil
@@ -91,6 +94,11 @@ internal class FernScene(seed: Long) : PracticeScene {
   private var lastTurns = 0
   private var palette = DARK
   private val returns = ReturnWatch()
+  /**
+   * The golden light of settle: rises as a return's light does, holds at full while settle is
+   * sustained, and fades over [GLOW_FADE_SEC] when settle breaks.
+   */
+  private val settleGlow = SettleGlow()
   /** Calibration progress, and how far the fiddlehead has unrolled towards it. */
   private var calibration = 1f
   private var unfurled = START_UNFURL
@@ -113,6 +121,9 @@ internal class FernScene(seed: Long) : PracticeScene {
   /** 0..1, for the guide and tests. */
   internal val blossomLevel: Float get() = blossom.level
 
+  /** The golden light of settle this frame, 0..1, for tests. */
+  internal val settleGlowLevel: Float get() = settleGlow.level
+
   override fun step(dt: Float, input: NeuroInput) {
     time += dt
     val targetCalm = if (input.quality == SignalQuality.LOST) 0.5 else input.value.toDouble()
@@ -128,6 +139,9 @@ internal class FernScene(seed: Long) : PracticeScene {
     blossom.update(dt, input)
     sinceReturnSec += dt
     if (returns.update(input)) greetReturn()
+    // The light of settle: full while the latest scored window is settled, whatever made it
+    // arrive — a return's greeting or simply staying with it.
+    settleGlow.update(dt, returns.settledNow)
     springs.step(dt.toDouble(), swayAmplitude / MAX_SWAY)
 
     // The fiddlehead unrolls after the calibration, a second or so behind it, and never faster than
@@ -211,12 +225,11 @@ internal class FernScene(seed: Long) : PracticeScene {
     }
 
     fern.visibleSegments(size.width, size.height, segments, density)
-    // The light of a return and its gold flower gather at the view's focus: the spiral's centre.
+    // The light of settle gathers at the view's focus: the spiral's centre. A return greets it
+    // (a nod, a gold flower); staying with it keeps it lit.
     val hx = focusX.toFloat()
     val hy = focusY.toFloat()
-
-    // The light of a return: rises in under a second, then fades over a few, behind the frond.
-    val glow = returnGlow(sinceReturnSec)
+    val glow = settleGlow.level
     if (glow > 0.01f) {
       val radius = minOf(size.width, size.height) * GLOW_RADIUS
       drawCircle(
@@ -230,15 +243,20 @@ internal class FernScene(seed: Long) : PracticeScene {
       )
     }
 
-    // Each pinna and pinnule is born with its flower (or none) and its lushness, decided once, when
-    // it first comes into view, from the state at that moment, plus a little of its own. Its
-    // leaflets take after it.
+    // Each pinna and pinnule is born with its flower (or none) and its lushness, decided once,
+    // from the state at that moment, plus a little of its own. Its leaflets take after it. The
+    // decision waits: within the quiet heart (this much of the short side around the tip) nothing
+    // is born — a pinna there is stem-coloured and flowerless, and only as it crosses out does it
+    // come into its own: flower (or none), character, and its colour over the next few seconds. So
+    // nothing appears or becomes fixed at the still point the gaze rests on; growth becomes itself
+    // a little way out, where it can be seen.
     val share = blossomDensity(blossom.level.toDouble())
     flowers.beginFrame()
     if (sinceReturnSec > RETURN_FLOWERS_SEC) goldLeft = 0
     // Gold goes only to the newest pinnae at the centre, so it opens where growth begins and drifts
     // outward; elsewhere pinnules come into view all over the screen at once.
     val heartPx = minOf(size.width, size.height) * HEART_RADIUS
+    val quietPx = minOf(size.width, size.height) * QUIET_RADIUS
     val lushNow = FernMath.smoothstep(LUSH_FROM, LUSH_TO, calm).toFloat()
     if (ages.size < segments.size) {
       ages = IntArray(segments.size * 2)
@@ -253,18 +271,28 @@ internal class FernScene(seed: Long) : PracticeScene {
         CrozierFern.PINNA, CrozierFern.PINNULE -> {
           val dx = seg.x1 - hx
           val dy = seg.y1 - hy
-          val giveGold = goldLeft > 0 && seg.kind == CrozierFern.PINNA && time - lastGoldAt >= GOLD_INTERVAL_SEC &&
-            dx * dx + dy * dy < heartPx * heartPx
-          val trait = clamp01(lushNow + (FernMath.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER)
-          ages[i] = flowers.flowerAge(seg.id, FernMath.unit(seg.id, 11), if (giveGold) 1.0 else share, mark = giveGold, trait = trait)
-          if (giveGold && flowers.lastWasNew) {
-            goldLeft--
-            lastGoldAt = time
+          val insideQuiet = dx * dx + dy * dy < quietPx * quietPx
+          if (insideQuiet && !flowers.isKnown(seg.id)) {
+            // Still in the quiet heart: indistinct — stem ink, no flower, nothing decided yet.
+            ages[i] = -1
+            golden[i] = false
+            lush[i] = lushNow
+            parentLush[i] = lushNow
+            youth[i] = 0f
+          } else {
+            val giveGold = goldLeft > 0 && seg.kind == CrozierFern.PINNA && time - lastGoldAt >= GOLD_INTERVAL_SEC &&
+              !insideQuiet && dx * dx + dy * dy < heartPx * heartPx
+            val trait = clamp01(lushNow + (FernMath.unit(seg.id, 31).toFloat() - 0.5f) * LUSH_JITTER)
+            ages[i] = flowers.flowerAge(seg.id, FernMath.unit(seg.id, 11), if (giveGold) 1.0 else share, mark = giveGold, trait = trait)
+            if (giveGold && flowers.lastWasNew) {
+              goldLeft--
+              lastGoldAt = time
+            }
+            golden[i] = flowers.lastMarked
+            lush[i] = flowers.lastTrait
+            parentLush[i] = flowers.traitOf(seg.parentId, lush[i])
+            youth[i] = colourIn(flowers.lastAge)
           }
-          golden[i] = flowers.lastMarked
-          lush[i] = flowers.lastTrait
-          parentLush[i] = flowers.traitOf(seg.parentId, lush[i])
-          youth[i] = colourIn(flowers.lastAge)
         }
         else -> {
           // A leaflet's chain comes before it in the list, so its trait is already remembered.
@@ -272,7 +300,13 @@ internal class FernScene(seed: Long) : PracticeScene {
           golden[i] = false
           lush[i] = if (seg.kind == CrozierFern.LEAFLET) flowers.traitOf(seg.parentId, lushNow) else lushNow
           parentLush[i] = lush[i]
-          youth[i] = if (seg.kind == CrozierFern.LEAFLET) colourIn(flowers.ageOf(seg.parentId, COLOUR_IN_FRAMES)) else 1f
+          youth[i] = if (seg.kind == CrozierFern.LEAFLET) {
+            val dx = seg.x1 - hx
+            val dy = seg.y1 - hy
+            if (dx * dx + dy * dy < quietPx * quietPx) 0f else colourIn(flowers.ageOf(seg.parentId, COLOUR_IN_FRAMES))
+          } else {
+            1f
+          }
         }
       }
     }
@@ -421,28 +455,14 @@ internal class FernScene(seed: Long) : PracticeScene {
     /** Chance that a newly appearing branch flowers, for a blossom level 0..1. */
     fun blossomDensity(level: Double): Double = MIN_BLOSSOM + (MAX_BLOSSOM - MIN_BLOSSOM) * level.coerceIn(0.0, 1.0)
 
-    /**
-     * The light of a return, 0..1: rises over about [GLOW_RISE_SEC], peaks near 0.8 s, then fades
-     * over a few seconds ([GLOW_FADE_SEC]).
-     */
-    fun returnGlow(sinceSec: Double): Float {
-      if (sinceSec > GLOW_FADE_SEC * 5) return 0f
-      val raw = (1.0 - exp(-sinceSec / GLOW_RISE_SEC)) * exp(-sinceSec / GLOW_FADE_SEC)
-      return (raw / GLOW_PEAK).toFloat().coerceIn(0f, 1f)
-    }
-
-    const val GLOW_RISE_SEC = 0.35
-    const val GLOW_FADE_SEC = 3.0
     /** The still mark at the zoom centre: a halo and a dot, in dp and alpha. */
     const val STILL_HALO_DP = 7.0f
     const val STILL_HALO_ALPHA = 0.30f
     const val STILL_DOT_DP = 1.8f
     const val STILL_DOT_ALPHA = 0.85f
-    /** The peak of the raw envelope, so [returnGlow] reaches 1. */
-    val GLOW_PEAK = run {
-      val tPeak = GLOW_RISE_SEC * kotlin.math.ln(1.0 + GLOW_FADE_SEC / GLOW_RISE_SEC)
-      (1.0 - exp(-tPeak / GLOW_RISE_SEC)) * exp(-tPeak / GLOW_FADE_SEC)
-    }
+    /** The light of settle rises over [GLOW_RISE_SEC] and, when settle breaks, eases away over [GLOW_FADE_SEC]. */
+    const val GLOW_RISE_SEC = 0.35
+    const val GLOW_FADE_SEC = 3.0
     const val GLOW_RADIUS = 0.3f
     const val GLOW_ALPHA = 0.3f
     /**
@@ -454,6 +474,12 @@ internal class FernScene(seed: Long) : PracticeScene {
     const val GOLD_INTERVAL_SEC = 0.35
     const val RETURN_FLOWERS_SEC = 8.0
     const val HEART_RADIUS = 0.22f
+    /**
+     * The quiet heart: within this much of the short side around the tip nothing is born. A pinna
+     * is stem-coloured and flowerless inside it, and is first seen to itself — flower, character,
+     * colour — only once it has crossed out.
+     */
+    const val QUIET_RADIUS = 0.15f
 
     const val MIN_BLOSSOM = 0.025
     const val MAX_BLOSSOM = 0.34
@@ -566,6 +592,23 @@ internal class BlossomMeter {
 }
 
 /**
+ * The golden light of settle, 0..1: rises over [FernScene.GLOW_RISE_SEC] while the latest scored
+ * window is settled, holds at full for as long as settle is sustained, and eases away over
+ * [FernScene.GLOW_FADE_SEC] when it breaks — so sustained settle keeps the light that reaching it
+ * raised, and a single uncertain window only softens it.
+ */
+internal class SettleGlow {
+  var level = 0f
+    private set
+
+  fun update(dtSec: Float, settledNow: Boolean) {
+    val target = if (settledNow) 1f else 0f
+    val tau = if (target > level) FernScene.GLOW_RISE_SEC else FernScene.GLOW_FADE_SEC
+    level += (target - level) * (1f - exp(-dtSec / tau.toFloat()))
+  }
+}
+
+/**
  * Spots a return: a settled window after mind wandering, sinking or being off the object, the same
  * closing card. Each scored window counts once, however many simulation steps it spans.
  */
@@ -573,10 +616,18 @@ internal class ReturnWatch {
   private var lastWindowAtMs = Long.MIN_VALUE
   private var drifted = false
 
+  /**
+   * Whether the latest scored window is settled. The scene's golden light holds at full while
+   * this is true, so sustained settle keeps the light that reaching it raised.
+   */
+  var settledNow = false
+    private set
+
   /** True on the step whose new window is a return. */
   fun update(input: NeuroInput): Boolean {
     if (input.atMs == 0L || input.atMs == lastWindowAtMs) return false
     lastWindowAtMs = input.atMs
+    settledNow = input.state == StateLabel.SETTLED
     when (input.state) {
       StateLabel.SETTLED -> if (drifted) {
         drifted = false
