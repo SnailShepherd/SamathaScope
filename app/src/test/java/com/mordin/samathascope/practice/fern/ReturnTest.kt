@@ -25,6 +25,17 @@ class ReturnTest {
   }
 
   @Test
+  fun aSettledWindowAfterBeingOffTheObject_isAReturn() {
+    val watch = ReturnWatch()
+    assertThat(watch.update(window(StateLabel.OFF_OBJECT, 1_000))).isFalse()
+    assertThat(watch.update(window(StateLabel.SETTLED, 2_000))).isTrue()
+    // Wandering also ends in a return, and off-object windows keep the drift alive.
+    assertThat(watch.update(window(StateLabel.MIND_WANDERING, 3_000))).isFalse()
+    assertThat(watch.update(window(StateLabel.OFF_OBJECT, 4_000))).isFalse()
+    assertThat(watch.update(window(StateLabel.SETTLED, 5_000))).isTrue()
+  }
+
+  @Test
   fun idleInput_neverCounts() {
     val watch = ReturnWatch()
     repeat(10) { assertThat(watch.update(NeuroInput.IDLE)).isFalse() }

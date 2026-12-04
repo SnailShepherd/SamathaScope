@@ -2,7 +2,7 @@
 
 SamathaScope is an Android neurofeedback app for the NeuroSky MindWave Mobile 2 headset. It reads the raw single-channel frontal EEG over Bluetooth, builds a personal baseline, and classifies each second of signal with a frontal-state model that rewards relaxed alertness (settled, awake attention) and treats sinking separately. Feedback is delivered as calm background noise whose volume follows the metric you choose, as an eyes-closed generative soundscape, or as a visual practice scene.
 
-Current version: `0.82` (`versionCode 12`)
+Current version: `0.90` (`versionCode 13`)
 
 ## Features
 
@@ -123,11 +123,12 @@ Features computed for each window:
 | `P_theta` | power 4–8 Hz |
 | `P_alpha` | power 8–13 Hz |
 | `P_beta` | power 13–30 Hz |
-| `P_hf` | power 20–40 Hz |
-| `TBR` | theta / beta |
-| `TAR` | theta / alpha |
-| `ABR` | alpha / beta |
-| entropy | spectral entropy over 4–30 Hz |
+| `P_beta_low` | power 13–20 Hz (the beta input to the scores) |
+| alpha centroid | power-weighted mean frequency over 7–14 Hz |
+| `TBR` | theta / beta (recorded diagnostic) |
+| `TAR` | theta / alpha (recorded diagnostic) |
+| `ABR` | alpha / beta (recorded diagnostic) |
+| entropy | spectral entropy over 4–30 Hz (recorded diagnostic) |
 | quality | blink/transient rate, clipping, signal gaps, line noise, poor-signal value |
 
 Bands are half-open (each includes its lower edge, not its upper one), so they are contiguous: theta + alpha + beta = 4–30 Hz.
@@ -137,16 +138,23 @@ Bands are half-open (each includes its lower edge, not its upper one), so they a
 1. **Quality gate:**
    - Inputs: poor contact, blinks and transients, EMG-like high-frequency power, clipping, and signal gaps.
    - Contaminated windows are labelled `SIGNAL_CONTAMINATED`, and reward is faded down.
-2. **Sinking first:** `SINKING` is estimated before any meditation-style reward is given.
-3. **State classification:** clean, awake windows are labelled `SETTLED`, `EFFORTFUL_FOCUS`, `MIND_WANDERING` or `UNCERTAIN`.
+2. **Drift first:** from log band powers, `Drift` estimates whether attention has left the object, towards thought or towards sleep, before any meditation-style reward is given.
+3. **Direction, tentatively:** within drift, the alpha centroid splits `Mind Wandering` (faster-than-baseline alpha) from `Sinking` (slower); `W + Sinking = Drift`. An off-the-object window whose direction is unclear is labelled `OFF_OBJECT`.
+4. **State classification:** clean windows are labelled `MIND_WANDERING`, `SINKING`, `OFF_OBJECT`, `SETTLED` or `UNCERTAIN`.
 
-Continuous dimensions (each `z(...)` is a z-score against your baseline):
+Scores, each `z(...)` a robust z-score against the baseline for the session's eyes state (`s` is the eyes-state sign, −1 closed, +1 open):
 
-- `Alertness = 1 - SinkingScore`
-- `Control = sigmoid(-z(TBR))`
-- `Settledness = sigmoid(z(ABR) - 0.5 * z(TAR))`
+- `Dr = sigmoid(zT + s*zA - 0.5*zBl)` (theta up, alpha the drifting way, low beta down)
+- `W = Dr * sigmoid(zFa)`, `Sinking = Dr * sigmoid(-zFa)` (`zFa`: alpha centroid, 7–14 Hz)
+- `Settledness = sigmoid(-s*zA - 0.5*zT)`
+
+Continuous dimensions:
+
+- `Alertness = 1 - Sinking` (about 75% at your baseline)
+- `Control = sigmoid(-(zT - zBl))` (display only)
+- `FrontalTension = z(EMG)`, shown as `(z + 4) / 8` (display only)
 - `QualityConfidence = 1 - ArtefactScore`
-- `MeditationProxy = sqrt(Settledness * Alertness) * QualityConfidence` (about 50% × quality at your baseline)
+- `MeditationProxy = sqrt(Settledness * Alertness) * QualityConfidence` (about 61% × quality at your baseline)
 
 The methodology in full is in [docs/samatha_score_methodology.md](docs/samatha_score_methodology.md).
 
@@ -160,8 +168,8 @@ When recording is on, each session is written to:
 - `features.csv`: one row per analysis window, with:
   - wall-clock timestamps
   - signal gap (ms) and detected mains frequency
-  - band powers and ratios, and their z-scores
-  - artefact terms and sinking evidence terms
+  - band powers, the alpha centroid, and their z-scores
+  - artefact terms and drift model terms
   - classifier probabilities and state
   - the selected feedback source and its value
 - `practice_events.csv`: what a Practice scene did (`timestamp_ms,scene,event,value`), e.g. `stone_dropped`, `stone_lost`, `height`, `fern_cycle`; only written when a scene ran

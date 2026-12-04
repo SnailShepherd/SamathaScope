@@ -537,7 +537,7 @@ internal class BlossomMeter {
 }
 
 /**
- * Spots a return: a settled window after mind wandering or sinking, the same rule as the session's
+ * Spots a return: a settled window after mind wandering, sinking or being off the object, the same
  * closing card. Each scored window counts once, however many simulation steps it spans.
  */
 internal class ReturnWatch {
@@ -553,7 +553,7 @@ internal class ReturnWatch {
         drifted = false
         return true
       }
-      StateLabel.MIND_WANDERING, StateLabel.SINKING -> drifted = true
+      StateLabel.MIND_WANDERING, StateLabel.SINKING, StateLabel.OFF_OBJECT -> drifted = true
       else -> Unit
     }
     return false

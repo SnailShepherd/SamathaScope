@@ -5,10 +5,10 @@ import kotlin.math.sqrt
 
 enum class StateLabel {
   SIGNAL_CONTAMINATED,
-  SINKING,
-  SETTLED,
-  EFFORTFUL_FOCUS,
   MIND_WANDERING,
+  SINKING,
+  OFF_OBJECT,
+  SETTLED,
   UNCERTAIN,
 }
 
@@ -48,33 +48,43 @@ data class ArtefactCalibrationProfile(
 )
 
 data class FeatureZScores(
-  val logBeta: Float,
-  val tbr: Float,
-  val tar: Float,
-  val abr: Float,
-  val entropy: Float,
-  val emg: Float,
+  /** z(ln theta power), 4-8 Hz. */
+  val zTheta: Float,
+  /** z(ln alpha power), 8-13 Hz. */
+  val zAlpha: Float,
+  /** z(ln low-beta power), 13-20 Hz. */
+  val zBetaLow: Float,
+  /** z(alpha centroid frequency), 7-14 Hz. */
+  val zAlphaCentroid: Float,
+  /** Recorded diagnostics, not used by the scores. */
+  val zTbr: Float,
+  val zTar: Float,
+  val zAbr: Float,
+  val zEntropy: Float,
+  /** z(EMG); feeds Frontal Tension. */
+  val zEmg: Float,
 ) {
   companion object {
-    fun zero(): FeatureZScores = FeatureZScores(0f, 0f, 0f, 0f, 0f, 0f)
+    fun zero(): FeatureZScores =
+      FeatureZScores(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
   }
 }
 
 data class StateProbabilities(
   val contaminated: Float,
+  val drift: Float,
+  val mindWandering: Float,
   val sinking: Float,
   val settled: Float,
-  val effortfulFocus: Float,
-  val mindWandering: Float,
   val uncertain: Float,
 ) {
   fun valueFor(label: StateLabel): Float {
     return when (label) {
       StateLabel.SIGNAL_CONTAMINATED -> contaminated
-      StateLabel.SINKING -> sinking
-      StateLabel.SETTLED -> settled
-      StateLabel.EFFORTFUL_FOCUS -> effortfulFocus
       StateLabel.MIND_WANDERING -> mindWandering
+      StateLabel.SINKING -> sinking
+      StateLabel.OFF_OBJECT -> drift
+      StateLabel.SETTLED -> settled
       StateLabel.UNCERTAIN -> uncertain
     }
   }
@@ -85,24 +95,26 @@ data class ClassifierOutput(
   val quality: QualityMetrics,
   val zScores: FeatureZScores,
   val probabilities: StateProbabilities,
-  val sinkingEvidence: SinkingEvidence,
-  val sinkingScore: Float,
-  val settledScore: Float,
-  val effortfulFocusScore: Float,
-  val mindWanderingScore: Float,
+  val driftEvidence: DriftEvidence,
   val alertness: Float,
   val control: Float,
   val settledness: Float,
+  /** z(EMG) clamped to [-4, 4]; shown as (z + 4) / 8. */
+  val frontalTension: Float,
   val qualityConfidence: Float,
   val meditationProxy: Float,
 )
 
-data class SinkingEvidence(
-  val tarContribution: Float,
-  val tbrContribution: Float,
-  val entropyContribution: Float,
-  val abrContribution: Float,
-  val logit: Float,
+/** The drift model's inputs and outputs, logged per window as the "drift terms". */
+data class DriftEvidence(
+  val zTheta: Float,
+  val zAlpha: Float,
+  val zBetaLow: Float,
+  val zAlphaCentroid: Float,
+  val drift: Float,
+  val mindWandering: Float,
+  val sinking: Float,
+  val settled: Float,
 )
 
 class ScoreModel {
@@ -182,65 +194,71 @@ class ScoreModel {
     return calibration?.zScores(features) ?: FeatureZScores.zero()
   }
 
-  fun classify(poorSignal: Int, features: EegFeatures): ClassifierOutput {
+  /**
+   * The two-step drift model. Step 1, Drift: has attention left the object (theta up, alpha moving
+   * the way that marks drifting for the eyes state, a little less beta)? Step 2, direction: is the
+   * alpha frequency faster than baseline (wandering) or slower (sinking)? At baseline Dr = S = 0.5
+   * and the drift splits evenly (W = Sk = 0.25), which states that its direction is unknown.
+   *
+   * [eyesClosed] sets the sign of the alpha term: with eyes closed higher alpha marks settled
+   * attention, with eyes open it marks drifting (Practice-tab sessions run eyes open).
+   */
+  fun classify(poorSignal: Int, features: EegFeatures, eyesClosed: Boolean = false): ClassifierOutput {
     val quality = quality(poorSignal = poorSignal, features = features)
     val z = zScores(features)
 
-    val tarContribution = 1.3f * z.tar
-    val tbrContribution = 0.9f * z.tbr
-    val entropyContribution = -0.7f * z.entropy
-    val abrContribution = -0.4f * z.abr
-    val sinkingLogit = tarContribution + tbrContribution + entropyContribution + abrContribution
-    val d = sigmoid(sinkingLogit)
-    val m = sigmoid((1.0f * z.abr) - (0.6f * z.tar) + (0.4f * z.entropy) - (0.3f * z.emg))
-    val f = sigmoid((-0.9f * z.abr) - (0.7f * z.tbr) + (0.4f * z.logBeta) - (0.2f * z.entropy))
-    val w = sigmoid((0.9f * z.tbr) - (0.4f * z.abr) - (0.2f * z.entropy))
+    val s = if (eyesClosed) -1f else 1f
+    val drift = sigmoid(z.zTheta + s * z.zAlpha - (0.5f * z.zBetaLow))
+    val mindWandering = drift * sigmoid(z.zAlphaCentroid)
+    val sinking = drift * sigmoid(-z.zAlphaCentroid)
+    val settled = sigmoid(-s * z.zAlpha - (0.5f * z.zTheta))
 
     val cleanProbabilities = StateProbabilities(
       contaminated = if (quality.isContaminated) 1f else quality.artefactScore,
-      sinking = if (quality.isContaminated) 0f else d,
-      settled = if (quality.isContaminated || d > 0.65f) 0f else m,
-      effortfulFocus = if (quality.isContaminated || d > 0.65f) 0f else f,
-      mindWandering = if (quality.isContaminated || d > 0.65f) 0f else w,
-      uncertain = if (quality.isContaminated || d > 0.65f) 0f else 1f - ((maxOf(m, f, w) / 0.55f).coerceIn(0f, 1f)),
+      drift = if (quality.isContaminated) 0f else drift,
+      mindWandering = if (quality.isContaminated) 0f else mindWandering,
+      sinking = if (quality.isContaminated) 0f else sinking,
+      settled = if (quality.isContaminated) 0f else settled,
+      uncertain = if (quality.isContaminated) 0f else 1f - clamp01(maxOf(drift, settled) / DRIFT_LABEL_THRESHOLD),
     )
 
     val rawStateLabel = when {
       quality.isContaminated -> StateLabel.SIGNAL_CONTAMINATED
-      d > 0.65f -> StateLabel.SINKING
-      m >= f && m >= w && m > 0.55f -> StateLabel.SETTLED
-      f >= m && f >= w && f > 0.55f -> StateLabel.EFFORTFUL_FOCUS
-      w > 0.55f -> StateLabel.MIND_WANDERING
+      drift > DRIFT_LABEL_THRESHOLD && z.zAlphaCentroid > WANDERING_CENTROID_THRESHOLD -> StateLabel.MIND_WANDERING
+      drift > DRIFT_LABEL_THRESHOLD && z.zAlphaCentroid < -WANDERING_CENTROID_THRESHOLD -> StateLabel.SINKING
+      drift > DRIFT_LABEL_THRESHOLD -> StateLabel.OFF_OBJECT
+      settled > SETTLED_LABEL_THRESHOLD -> StateLabel.SETTLED
       else -> StateLabel.UNCERTAIN
     }
 
-    val alertness = clamp01(1f - d)
-    val control = sigmoid(-z.tbr)
-    // Settledness aims for relaxed-but-awake balance rather than theta-heavy sinking.
-    val settledness = sigmoid(z.abr - (0.5f * z.tar))
-    // Geometric mean, so a neutral baseline (both factors at 0.5) reads 50% before quality weighting,
-    // and a high reading needs both settledness and alertness high together.
+    val alertness = clamp01(1f - sinking)
+    val control = sigmoid(-(z.zTheta - z.zBetaLow))
+    // Settledness is the awake-and-on-the-object score, not a meditation-depth claim.
+    val settledness = settled
+    // Geometric mean, so a high reading needs settledness and alertness high together. At baseline
+    // Alertness is 0.75, so MP reads about 0.61 x QualityConfidence there.
     val meditationProxy = clamp01(sqrt(settledness * alertness) * quality.qualityConfidence)
+    val frontalTension = z.zEmg.coerceIn(-4f, 4f)
 
     return ClassifierOutput(
       rawStateLabel = rawStateLabel,
       quality = quality,
       zScores = z,
       probabilities = cleanProbabilities,
-      sinkingEvidence = SinkingEvidence(
-        tarContribution = tarContribution,
-        tbrContribution = tbrContribution,
-        entropyContribution = entropyContribution,
-        abrContribution = abrContribution,
-        logit = sinkingLogit,
+      driftEvidence = DriftEvidence(
+        zTheta = z.zTheta,
+        zAlpha = z.zAlpha,
+        zBetaLow = z.zBetaLow,
+        zAlphaCentroid = z.zAlphaCentroid,
+        drift = drift,
+        mindWandering = mindWandering,
+        sinking = sinking,
+        settled = settled,
       ),
-      sinkingScore = d,
-      settledScore = m,
-      effortfulFocusScore = f,
-      mindWanderingScore = w,
       alertness = alertness,
       control = control,
       settledness = settledness,
+      frontalTension = frontalTension,
       qualityConfidence = quality.qualityConfidence,
       meditationProxy = meditationProxy,
     )
@@ -277,3 +295,12 @@ internal const val DEFAULT_EMG_GATE = 0.45f
 
 /** Muscle ratios below this add nothing to the artefact score. */
 internal const val EMG_FLOOR = 0.2f
+
+/** Drift above this takes the window off the object; the alpha centroid then decides where it went. */
+internal const val DRIFT_LABEL_THRESHOLD = 0.60f
+
+/** Settledness above this labels the window SETTLED. */
+internal const val SETTLED_LABEL_THRESHOLD = 0.60f
+
+/** The alpha-centroid z-score beyond which drift counts as wandering (above) or sinking (below). */
+internal const val WANDERING_CENTROID_THRESHOLD = 0.5f

@@ -11,8 +11,8 @@ android {
     applicationId = "com.mordin.samathascope"
     minSdk = 33
     targetSdk = 36
-    versionCode = 12
-    versionName = "0.82"
+    versionCode = 13
+    versionName = "0.90"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

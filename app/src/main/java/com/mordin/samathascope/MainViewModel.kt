@@ -598,13 +598,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           sinkingScore = 0f,
           artefactScore = 0f,
           qualityConfidence = 0f,
-          effortfulFocusScore = 0f,
+          driftScore = 0f,
           mindWanderingScore = 0f,
+          frontalTension = 0f,
           displayedStateLabel = StateLabel.UNCERTAIN,
-          sinkingTarContribution = 0f,
-          sinkingTbrContribution = 0f,
-          sinkingEntropyContribution = 0f,
-          sinkingAbrContribution = 0f,
+          driftTermZTheta = 0f,
+          driftTermZAlpha = 0f,
+          driftTermZBetaLow = 0f,
+          driftTermZAlphaCentroid = 0f,
+          driftTermDrift = 0f,
+          driftTermMindWandering = 0f,
+          driftTermSinking = 0f,
+          driftTermSettled = 0f,
           avgMeditationProxy = 0f,
           timeMeditationProxyOver80Seconds = 0,
           hasScore = false,
@@ -1273,8 +1278,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       return
     }
 
-    val output = scorer.classify(poorSignal = poorSignal, features = features)
-    calibration.addAdaptiveSample(features = features, quality = output.quality, mode = _ui.value.sessionMode)
+    val output = scorer.classify(
+      poorSignal = poorSignal,
+      features = features,
+      eyesClosed = _ui.value.sessionMode == SessionMode.EYES_CLOSED,
+    )
+    calibration.addAdaptiveSample(
+      features = features,
+      quality = output.quality,
+      mode = _ui.value.sessionMode,
+      settledScore = output.probabilities.settled,
+      sinkingScore = output.probabilities.sinking,
+      hasCalibrationBaseline = sessionBaseline != null,
+    )
     maybeUpdateAdaptiveCalibration(now)
 
     val smoothed = outputSmoother.update(output)
