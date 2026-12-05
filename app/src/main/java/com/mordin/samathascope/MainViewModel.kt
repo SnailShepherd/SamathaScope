@@ -590,6 +590,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           calibrationRemainingSec = calibration.calibrationSeconds,
           artefactCalibrationState = ArtefactCalibrationUiState(),
           baselineProvisional = false,
+          baselineDrowsy = false,
           sessionElapsedSec = 0,
           meditationProxy = 0f,
           settledness = 0f,
@@ -598,13 +599,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           sinkingScore = 0f,
           artefactScore = 0f,
           qualityConfidence = 0f,
-          effortfulFocusScore = 0f,
+          driftScore = 0f,
           mindWanderingScore = 0f,
+          frontalTension = 0f,
           displayedStateLabel = StateLabel.UNCERTAIN,
-          sinkingTarContribution = 0f,
-          sinkingTbrContribution = 0f,
-          sinkingEntropyContribution = 0f,
-          sinkingAbrContribution = 0f,
+          driftTermZTheta = 0f,
+          driftTermZAlpha = 0f,
+          driftTermZBetaLow = 0f,
+          driftTermZAlphaCentroid = 0f,
+          driftTermDrift = 0f,
+          driftTermMindWandering = 0f,
+          driftTermSinking = 0f,
+          driftTermSettled = 0f,
           avgMeditationProxy = 0f,
           timeMeditationProxyOver80Seconds = 0,
           hasScore = false,
@@ -620,7 +626,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       refreshRawPreview()
       refreshMetricPlotSeries()
       ensureSessionAudioEngine(fadeIn = false)
-      syncFeedbackAudioState(fadeIn = false)
+      syncFeedbackAudioState()
     }
 
     // Reached only when the session actually started (the guard above returns from startSession).
@@ -671,6 +677,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun stopSession() = synchronized(lock) { stopSessionLocked() }
+
+  /** Closes the drowsy-baseline note shown after a calibration that measured slow alpha. */
+  fun dismissBaselineDrowsyNotice() = synchronized(lock) {
+    _ui.update { it.copy(baselineDrowsy = false) }
+  }
+
+  /**
+   * Starts the session over, so its baseline is calibrated afresh: for the note that says the
+   * current baseline is too drowsy to score sinking against. The interrupted sit gets no summary.
+   */
+  fun recalibrateBaseline() {
+    stopSession()
+    dismissSessionSummary()
+    startSession()
+  }
 
   /** Closes the end-of-sit card. */
   fun dismissSessionSummary() {
@@ -724,6 +745,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         calibrationRemainingSec = 0,
         artefactCalibrationState = ArtefactCalibrationUiState(),
         baselineProvisional = false,
+        baselineDrowsy = false,
         sessionElapsedSec = 0,
         hasScore = false,
         sessionSummary = summary ?: it.sessionSummary,
@@ -771,7 +793,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     refreshRawPreview()
     refreshMetricPlotSeries()
-    syncFeedbackAudioState(fadeIn = true)
+    syncFeedbackAudioState()
   }
 
   fun toggleVisibleMetric(type: PlotType) = synchronized(lock) {
@@ -812,7 +834,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update { it.copy(audioRunning = false, audioMuted = true) }
     } else {
       ensureSessionAudioEngine(fadeIn = true)
-      syncFeedbackAudioState(fadeIn = true)
+      syncFeedbackAudioState()
     }
   }
 
@@ -1042,7 +1064,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
       )
     }
-    syncFeedbackAudioState(fadeIn = true)
+    syncFeedbackAudioState()
   }
 
   fun skipCalibration() = synchronized(lock) {
@@ -1273,8 +1295,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       return
     }
 
-    val output = scorer.classify(poorSignal = poorSignal, features = features)
-    calibration.addAdaptiveSample(features = features, quality = output.quality, mode = _ui.value.sessionMode)
+    val output = scorer.classify(
+      poorSignal = poorSignal,
+      features = features,
+      eyesClosed = _ui.value.sessionMode == SessionMode.EYES_CLOSED,
+    )
+    calibration.addAdaptiveSample(
+      features = features,
+      quality = output.quality,
+      mode = _ui.value.sessionMode,
+      settledScore = output.probabilities.settled,
+      sinkingScore = output.probabilities.sinking,
+      hasCalibrationBaseline = sessionBaseline != null,
+    )
     maybeUpdateAdaptiveCalibration(now)
 
     val smoothed = outputSmoother.update(output)
@@ -1374,11 +1407,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         calibrationRemainingSec = 0,
         artefactCalibrationState = ArtefactCalibrationUiState(available = true),
         baselineProvisional = baseline == null,
+        baselineDrowsy = baseline != null && baseline.alphaCentroid.median < DROWSY_ALPHA_CENTROID_HZ,
       )
     }
 
     if (!skipped) playCalibrationCue()
-    syncFeedbackAudioState(fadeIn = true)
+    syncFeedbackAudioState()
     // Calibration ran both eyes states itself; from now on the session may follow the app's visibility.
     scheduleAutoEyesMode()
   }
@@ -1409,7 +1443,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           )
         }
         playCalibrationCue()
-        syncFeedbackAudioState(fadeIn = true)
+        syncFeedbackAudioState()
         return
       }
       artefactPromptStartMs = now
@@ -1536,7 +1570,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun shutdownAudioEngine() = feedbackAudio.shutdown()
 
-  private fun syncFeedbackAudioState(fadeIn: Boolean = false) {
+  private fun syncFeedbackAudioState() {
     if (!_ui.value.audioEnabled || !_ui.value.sessionRunning) {
       shutdownAudioEngine()
       _ui.update { it.copy(audioRunning = false, audioMuted = true) }
@@ -1544,7 +1578,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val shouldNoiseRun = shouldNoiseAudioBeAudible()
-    ensureSessionAudioEngine(fadeIn = fadeIn)
+    // The fade-in belongs to the moment the sound turns on (muted until now). Re-running it while
+    // the sound is already audible — as skipping the artefact offer used to — cuts it to silence
+    // for a moment, heard as a burst of static.
+    ensureSessionAudioEngine(fadeIn = shouldNoiseRun && _ui.value.audioMuted)
     feedbackAudio.setMuted(!shouldNoiseRun)
     _ui.update { it.copy(audioRunning = shouldNoiseRun, audioMuted = !shouldNoiseRun) }
   }
@@ -1710,6 +1747,13 @@ internal fun calibrationEyesClosedCountdownValue(remainingSeconds: Int): Int? {
 internal const val WHOLE_SESSION_WINDOW = 0
 /** A session shorter than this gets no closing card. */
 private const val SUMMARY_MIN_SECONDS = 30
+/**
+ * An eyes-open calibration whose alpha centroid median falls below this (Hz) measured a drowsy
+ * baseline: the user's alpha already sits as low as sinking does, so scoring against it will
+ * understate sinking until the next calibration. Calm eyes-open baselines measure about
+ * 9.8-10.5 Hz; drowsy ones about 8.9-9.4 Hz.
+ */
+internal const val DROWSY_ALPHA_CENTROID_HZ = 9.5f
 internal val METRIC_WINDOW_OPTIONS = listOf(60, 180, 300, 600, WHOLE_SESSION_WINDOW)
 /** Long series are averaged down to this many points for drawing. */
 internal const val MAX_PLOT_POINTS = 1_200

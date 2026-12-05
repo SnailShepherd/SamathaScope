@@ -6,10 +6,11 @@ enum class PlotType {
   SETTLEDNESS,
   CONTROL,
   ALERTNESS,
+  DRIFT_SCORE,
   SINKING_SCORE,
   ARTEFACT_SCORE,
   QUALITY_CONFIDENCE,
-  EFFORTFUL_FOCUS_SCORE,
+  FRONTAL_TENSION,
   MIND_WANDERING_SCORE,
   ESENSE_MEDITATION,
   ESENSE_ATTENTION,
@@ -153,6 +154,12 @@ data class UiState(
   val artefactCalibrationState: ArtefactCalibrationUiState = ArtefactCalibrationUiState(),
   /** True after an early calibration skip, until the adaptive window has enough clean windows for a baseline. */
   val baselineProvisional: Boolean = false,
+  /**
+   * The calibration just measured a drowsy baseline (slow alpha centroid): scores against it will
+   * understate sinking until the next calibration. Shown as a dismissible note; cleared on dismiss,
+   * on a new calibration and when the session ends.
+   */
+  val baselineDrowsy: Boolean = false,
   val sessionElapsedSec: Int = 0,
   /** True once the running session has scored a window; until then measured values show as dashes. */
   val hasScore: Boolean = false,
@@ -166,13 +173,20 @@ data class UiState(
   val sinkingScore: Float = 0f,
   val artefactScore: Float = 0f,
   val qualityConfidence: Float = 0f,
+  val driftScore: Float = 0f,
   val mindWanderingScore: Float = 0f,
-  val effortfulFocusScore: Float = 0f,
+  /** Frontal tension shown as (z + 4) / 8, so 0..1. */
+  val frontalTension: Float = 0f,
   val displayedStateLabel: StateLabel = StateLabel.UNCERTAIN,
-  val sinkingTarContribution: Float = 0f,
-  val sinkingTbrContribution: Float = 0f,
-  val sinkingEntropyContribution: Float = 0f,
-  val sinkingAbrContribution: Float = 0f,
+  // The drift model's per-window terms: z-scores in, Dr/W/Sk/S out.
+  val driftTermZTheta: Float = 0f,
+  val driftTermZAlpha: Float = 0f,
+  val driftTermZBetaLow: Float = 0f,
+  val driftTermZAlphaCentroid: Float = 0f,
+  val driftTermDrift: Float = 0f,
+  val driftTermMindWandering: Float = 0f,
+  val driftTermSinking: Float = 0f,
+  val driftTermSettled: Float = 0f,
 
   val avgMeditationProxy: Float = 0f,
   val timeMeditationProxyOver80Seconds: Int = 0,
@@ -245,10 +259,11 @@ fun defaultPlotSettings(): Map<PlotType, PlotSettings> {
     PlotType.SETTLEDNESS to defaultMetric,
     PlotType.CONTROL to defaultMetric,
     PlotType.ALERTNESS to defaultMetric,
+    PlotType.DRIFT_SCORE to defaultMetric,
     PlotType.SINKING_SCORE to defaultMetric,
     PlotType.ARTEFACT_SCORE to defaultMetric,
     PlotType.QUALITY_CONFIDENCE to defaultMetric,
-    PlotType.EFFORTFUL_FOCUS_SCORE to defaultMetric,
+    PlotType.FRONTAL_TENSION to defaultMetric,
     PlotType.MIND_WANDERING_SCORE to defaultMetric,
     PlotType.ESENSE_MEDITATION to defaultMetric,
     PlotType.ESENSE_ATTENTION to defaultMetric,

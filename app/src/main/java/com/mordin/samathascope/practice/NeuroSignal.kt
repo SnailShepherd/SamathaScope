@@ -130,8 +130,9 @@ class NeuroSignalAdapter(
 
 /**
  * How grey a scene should turn for a sinking score: nothing below [SINKING_GREY_ONSET], fully grey
- * at [SINKING_GREY_FULL]. Deliberately strict: an awake, eyes-open sitter often reads 40-60%, and the
- * Sinking state label alone flickers too much to drive a visible change.
+ * at [SINKING_GREY_FULL]. Sinking (Sk) reads 0.25 at baseline and only passes 0.55 when drift is
+ * strong and the alpha frequency has slowed below its baseline, so the mist marks real drowsiness;
+ * the state label alone flickers too much to drive a visible change.
  */
 fun sinkingGrey(sinking: Float): Float =
   ((sinking - SINKING_GREY_ONSET) / (SINKING_GREY_FULL - SINKING_GREY_ONSET)).coerceIn(0f, 1f)

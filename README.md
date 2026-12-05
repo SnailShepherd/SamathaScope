@@ -1,171 +1,73 @@
 # SamathaScope
 
-SamathaScope is an Android neurofeedback app for the NeuroSky MindWave Mobile 2 headset. It reads the raw single-channel frontal EEG over Bluetooth, builds a personal baseline, and classifies each second of signal with a frontal-state model that rewards relaxed alertness (settled, awake attention) and treats sinking separately. Feedback is delivered as calm background noise whose volume follows the metric you choose, as an eyes-closed generative soundscape, or as a visual practice scene.
+SamathaScope is an Android neurofeedback app for the NeuroSky MindWave Mobile 2 headset. It reads the raw single-channel frontal EEG over Bluetooth, builds a personal baseline, and classifies each second of signal with a frontal-state model that rewards relaxed alertness (settled, awake attention) and treats sinking separately. Feedback is calm background noise whose volume follows the metric you choose, an eyes-closed generative soundscape, or a visual practice scene.
 
-Current version: `0.82` (`versionCode 12`)
+Current version: `0.90` (`versionCode 13`)
 
-## Features
+## Dashboard
 
-### Dashboard
-The Dashboard is the screen you practise from: one large action first, the instrumentation one tap away.
+The screen you practise from: one large action first, the instrumentation one tap away.
 
-- **Practice card** (top, in the Practice tower's ink-wash teal)
-  - Says whether you're ready to practise, and if not, why (connect the headset, waiting for the signal, and so on).
-  - Eyes closed or open for the session (the ⓘ explains how calibration and switching work), and **Switch automatically**.
-  - One large **Start session** button. It unlocks once a live stream has been confirmed: about 2 s of samples measured at 512 per second (±10%).
-  - While calibrating: the countdown, the instruction and **Skip calibration**. While practising: the elapsed time as a clock, the calculated state and the average Meditation Proxy (dashes until the first scored window), with **Pause** and **Stop**.
-  - **After a session** of 30 seconds or more, a short closing card: how long you practised, how long you were settled, and about how many times you came back (a settled window after mind wandering or sinking). Lines with nothing to say are left out, and there is no score. **Done** closes it.
-  - A running session keeps going with the screen off; an ongoing notification shows while it runs.
-- **Headset**
-  - Folds to one line ("Headset connected, live stream") once the signal flows; **Manage** opens it.
-  - Open, it lists your paired devices, remembers the last one across restarts, shows the link and stream state (waiting, confirming, live, stalled, or an unexpected sample rate) and explains connection problems: Bluetooth off, connection failed, or connection lost.
-- **Metric explorer**
-  - Overlays any number of metric traces, each with a stable colour. Tap a name to show or hide its line; hold a name to read what it means just below the names; the window buttons under the plot pick 60, 180, 300 or 600 seconds, or the whole session.
-  - Drag the plot sideways to look back, also during a session.
-- **Signal details** (folded by default)
-  - The live raw signal (draggable while paused or stopped) and the diagnostics: signal reliability, Settledness, Control, Alertness, Sinking and Quality confidence, the sinking evidence terms, the artefact breakdown, the personal blink and muscle references, battery, poor signal, samples per second and stall time, and the headset's own eSense values.
-  - Values show as dashes and the reliability badge says "Waiting for the session" until a running session has scored its first window, so nothing unmeasured reads as a measurement.
-  - Sinking (formerly "Drowsiness") is the mind sinking toward dullness or sleep, as opposed to restless mind wandering.
+- **Practice card:** whether you're ready to practise (and if not, why), eyes closed or open — switchable during a session, by hand or automatically — and one large **Start session** button, which unlocks once a live stream is confirmed. While calibrating: the countdown and **Skip calibration**. While practising: the clock, the calculated state and the average Meditation Proxy, with **Pause** and **Stop**. After a session of 30 s or more, a short closing card: how long you practised, how long you were settled, and about how many times you came back.
+- **Headset:** folds to one line once the signal flows, and stays folded when the Bluetooth stream flickers; the line itself names any trouble. **Manage** opens the paired devices, the link and stream state, and explanations of connection problems.
+- **Metric explorer:** overlay any number of metric traces (tap a name to toggle, hold to read what it means); window buttons under the plot pick 60 to 600 seconds or the whole session; drag sideways to look back, also during a session.
+- **Signal details** (folded by default): the live raw signal and the diagnostics — reliability, Settledness, Control, Alertness, Sinking, quality, the artefact breakdown, your personal blink and muscle references, battery and the headset's eSense values. Nothing unmeasured reads as a measurement: everything shows dashes until the first scored window.
 
-Resetting all sound settings, or resetting a Practice scene, can be undone from the snackbar for a few seconds.
+A running session keeps going with the screen off, with an ongoing notification. Sinking is the mind sinking toward dullness or sleep, as opposed to restless mind wandering.
 
-### Calibration
-- **Clean baseline:** 60 seconds, 30 with eyes open, then 30 with eyes closed. The calibration chime (one soft tone, used for every step of both calibrations) marks the switch and the end.
-  - Each half gives its own baseline, from robust statistics (median and MAD) of the windows that lie fully inside it. The session is scored against the half matching its eyes setting.
-  - **Eyes open or closed can change during a session:** by hand on the Dashboard, or automatically (Settings → Session): eyes open while the app is on screen, eyes closed when the screen is off or another app is in front, once the change has lasted 5 seconds. Each state keeps its own baseline and adaptive window.
-  - The timer stops while the session is paused.
-  - During the session the baseline adapts slowly: the calibration baseline is blended with a rolling 30-minute window of clean signal, whose weight grows to 50% after 10 minutes and at most 75%. Slow drift is followed without erasing a sustained good state.
-- **Skipping:** you can skip calibration at any time.
-  - If the half matching the session already has at least 20 analysis windows, the baseline is built from them.
-  - Otherwise scores stay neutral and the dashboard says so. A baseline builds automatically once about 20 seconds of clean signal arrive.
-  - The same applies if the timer runs out with too little data in that half (for example after a stream stall): calibration still ends on time.
-- **Optional artefact calibration:** a short guided capture (eye movements, blinks, eye squeeze, jaw clench, frown). A chime announces each task; within it, soft lower ticks mark each look or blink, and a held tone shows how long to hold each squeeze, clench or frown. The blink task measures how large your blinks are, which helps catch blinks in very blinky stretches; the squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you. It doesn't touch the clean baseline.
-- **Blinks are cut out** of every window before its spectrum is computed, so ordinary blinking doesn't spoil the signal; only a window that is mostly blinks is set aside.
+## Calibration
 
-### Practice tab
-Visual scenes for eyes-open practice. Sessions started here use the eyes-open baseline, and the screen stays on while one runs. Each scene receives your feedback metric rescaled to your own recent range, so "typical for you today" sits in the middle. While the signal is contaminated the scene keeps the last clean value and a veil of mist drifts over it; nothing is punished for a blink.
+- **Clean baseline:** 60 seconds — 30 with eyes open, then 30 with eyes closed; a chime marks the switch and the end. Each half gives its own baseline from robust statistics, and the session is scored against the half matching its eyes setting. During the session the baseline adapts slowly, blended with a rolling 30-minute window of clean signal, so slow drift is followed without erasing a sustained good state.
+- **Drowsy baseline note:** if the eyes-open baseline measures slow, drowsy alpha, the Dashboard says so after calibration and offers a fresh one — scores against such a baseline understate sinking.
+- **Skipping:** at any time. With enough windows in the matching half the baseline builds from them; otherwise scores stay neutral, and a baseline builds automatically once about 20 seconds of clean signal arrive.
+- **Optional artefact calibration:** a short guided capture (eye movements, blinks, eye squeeze, jaw clench, frown) that sets how large your blinks and how much muscle noise count as contamination for you. It doesn't touch the clean baseline.
+- Blinks are cut out of every window before its spectrum is computed, so ordinary blinking doesn't spoil the signal.
 
-Scenes stay still until a session starts (the candle is unlit). The first page, **Guide**, says in a line what each visual cue means; **Learn** has the details. During a session the baseline can be skipped and the artefact calibration run from below the scene. The buttons under the scene are only the ones that work now: **Start session** (and **Reset** on a scene) before a session; **Pause**, **Stop** and **Reset** during one.
+## Practice tab
 
-Flame and Fern sit on a teal background: deep in the dark theme, muted in the light theme. In the dark theme the flame's light and the fern's ink are softened, so the contrast doesn't tire the eyes on long sits.
+Visual scenes for eyes-open practice, scored against the eyes-open baseline; the screen stays on while a session runs. Each scene is driven by your feedback metric rescaled to your own recent range, so "typical for you today" sits in the middle. The scene fills the whole screen; the session bar and calibration controls float over it in a translucent card. While the signal is contaminated the scene holds its last clean value under a veil of mist — nothing is punished for a blink. The **Guide** page says what each cue means; **Learn** has the details.
 
-- **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha. Calm makes it burn still and bright, restlessness makes it flicker, clear sinking (above 55%) greys it, and a contaminated signal makes it gutter and smoke. Seen up close, it has a faint blue base and casts a warm light on the wall behind. While the baseline is calibrated the wick glows as an ember and catches into flame as calibration completes; each return swells its light for a few seconds; sustained calm gathers a perfectly still halo of light around it; and when the session ends the flame is snuffed, a thin curl of smoke rising from the wick. The flame itself never moves from its point, so the eyes can rest.
-- **Fern:** a fern crozier painted in teal watercolour. The main stem rises from the bottom edge in a calm S across the lower left and winds into a spiral whose centre stays perfectly still, a little above the middle of the screen. New growth keeps unfurling at that centre and flows slowly outward along the spiral, growing as it goes, like an endless zoom, while the stem and its root never move. Every node carries two pinnae, a long one on the outside of the curve and a short one inside, never mirrored; pinnae divide into pinnules, and both carry rounded leaflets painted as one translucent wash, deeper at the base and paler and greener towards the tips, each pinna's colour drifting between blue-teal, teal and sage. Young pinnae near the centre end in tight curls that loosen as they drift out, and branches only grow as they flow outward, never shrinking or crossing one another. **Restlessness is wind:** the frond is a set of damped springs, so in a restless state the outer turns sway around the still centre and every pinna trembles on its own, while calm leaves only a faint breathing. Each branch is born with a character from the state when it first appears: broad, rounder, deeper-toned leaflets when calm, narrow, paler ones when restless, and it keeps them, so the new growth shows the present and the grown frond remembers the session. **Blossom builds** while you stay above your typical level and fades half as fast while you drift, so every return adds to it. Held well above typical, bare to full blossom takes about a minute and a half. Flowers are drops of deep blue and violet ink overlapping into a denser, brighter heart; they open at branch tips and stay as the frond grows outward. **Each return is greeted:** when attention comes back (a settled moment after mind wandering or sinking, counted as on the closing card), a soft light rises at the centre, the inner turns nod, and a new pinna near the centre flowers in bright gold, one golden flower per return, so the frond carries a trail of your returns. **Sinking** greys the colours and gathers a low mist along the bottom, which clears as attention comes back. **Each session starts with a tight fiddlehead** sitting on the bottom edge, every pinna folded against the stem; it unrolls while the baseline is calibrated (over a few seconds without one), its coil rising until its centre lands on the still point, and only then does the unfurling begin, easing in. A small mark at the still point, lit by the background's glow, appears once the calibration is done, so the gaze can rest there. Only the part of the frond on screen is computed, so the cost stays the same however long the session runs.
-- **Tower:** a stone tower among misty ink-wash teal hills, built one swinging stone at a time. Restlessness rolls mist in over the hills and the tower; calm lifts it. Frozen stones gather moss in their seams and vines that climb from the platform. The tower stands on a low slab with river pebbles heaped against it, moss between them and a few small ferns; a V of distant birds drifts across the sky, and each session begins in a mist that lifts as the baseline is calibrated. A rope comes down from above the top edge of the screen; each stone hangs in a two-legged sling, so it swings without turning over. The engine simulates rope and stone together as a real pendulum while rope is paid out, and the stone is released every 10 seconds. Stones are all about half a metre wide (within about 18 %) and differ in height and shape, so each one has room to land on the last. Calm hooks each stone with a gentler swing and chooses flatter stones; after that the signal never touches it. Once a newer stone has landed on it, a stone is frozen into the tower for good and grows moss and vines, so a collapse can only take the top stone. The platform is 0.6 m wide, just wider than a stone, so an off-centre stone falls off instead of landing beside the tower. The view shows 3.6 m of height with the tower's top about half way up. Stones that fall off are counted, and **Reset** starts the scene afresh without stopping the session (Undo brings the old tower back).
+- **Flame (kasina):** a single candle flame at a fixed point, the classic visual object of samatha, which never moves so the eyes can rest. Calm burns still and bright, restlessness flickers it, sinking greys it, and a contaminated signal makes it gutter and smoke — a lost signal leaves a small, cool-tinted flame. Each return swells its light, and sustained calm gathers a perfectly still halo around it.
+- **Fern:** a fern crozier painted in teal watercolour, unfurling endlessly from a still centre; restlessness is wind that sways the outer turns and trembles every pinna, while calm leaves only a faint breathing. Each branch keeps the character it was born with — broad, deep-toned leaflets when calm, narrow, pale ones when restless — while blossom builds above your typical level, its flowers opening where the spiral starts, and each return is greeted by a soft golden light at the centre and a golden flower appearing with it. Sinking greys the frond and closes a soft rounded halo of mist in from the screen's edges.
+- **Tower:** a stone tower built among misty ink-wash hills, one swinging stone released every 10 seconds on a rope. Calm hooks each stone with a gentler swing and chooses flatter stones; restlessness rocks them, and an off-centre stone falls. Once a newer stone has landed on it, a stone is frozen for good and grows moss and vines — a collapse can only take the top stone — and **Reset** starts the scene afresh without stopping the session.
 
-### Signal dot
-A coloured dot at the left of the tab row shows the signal from every tab: green good, amber fair, red poor, grey no live signal. During a scored session it follows the reliability shown on the Dashboard; before that, the headset's own signal value. Tapping it opens the Dashboard. The feedback source (the metric that drives the sound and the scenes) is chosen in Settings → Session.
+## Signal dot
 
-### Metric explorer
-Tap a name to show or hide its line; hold a name to read what it means, right below the names. The buttons under the plot pick its window: 60, 180, 300 or 600 seconds, or **Whole** (the session so far). Drag the plot sideways to look back, also during a session: the view then stays on that stretch until you tap **Back to live**.
+A coloured dot at the left of the tab row shows the signal quality from every tab: green good, amber fair, red poor, grey no live signal. Tapping it opens the Dashboard. The feedback source (the metric that drives the sound and the scenes) is chosen in Settings → Session.
 
-### Audio feedback
-The feedback is one fully synthesised, never-repeating soundscape for eyes open or closed. Any part can be switched off, so plain noise is the sea/wind bed alone:
+## Audio feedback
 
-- **Sea and wind:** a noise bed (brown, pink or white, highs cut above 2.4 kHz) that moves as *Waves* (slow swells whose filter opens at each crest), *Wind* (resonances drifting at random, with gusts) or *Steady*. Every colour and movement is matched to the same perceived loudness, so switching needs no volume change; the movement is in the colour of the sound. It fades as you settle, by an amount and at a point you choose; Steady also turns from an open, airy hush to a warm, dark one.
-- **Drops:** many and clearer when restless, a few soft ones when settled, in three sounds: *Bamboo* (hollow wooden knocks, like a struck bamboo tube), *Tent* (dry ticks, like light rain on a tent) or *Tuned* (soft notes tuned to the drone's chord, like wind chimes).
-- **Drone:** a low chord that beats when restless and resolves to a pure fifth; as you settle its upper harmonics (twelfth, double octave and the fifth above) slowly open. Its key is selectable.
+One fully synthesised, never-repeating soundscape, for eyes open or closed. Any part can be switched off:
 
-Settings keep three kinds apart, after the **Audio** switch and **Preview**: **Sound levels** (overall volume and each part, plus the calibration chime, in dB with off at the far left), **Sound character** (movement, colour, drop sound, drone key) and **How the sound follows you** (how far and when the sea fades, how quickly it all follows). **Preview** plays it outside a session, with a Restless/Settled slider. Each box's explanation sits behind the ⓘ at the right of its heading. **Reset all sound settings**, under the last sound box, puts all of them back (with Undo).
+- **Sea and wind:** a noise bed (brown, pink or white) as slow *Waves*, drifting *Wind* or *Steady*, matched to the same perceived loudness. It fades as you settle, by an amount and at a point you choose.
+- **Drops:** many and clearer when restless, a few soft ones when settled — bamboo knocks, tent ticks or soft tuned notes.
+- **Drone:** a low chord that beats when restless and resolves to a pure fifth as you settle; its key is selectable.
 
-- If another app takes the audio (a call, a video), the session pauses; tap Resume when ready. Notification sounds only duck it briefly.
-- Stopping a session fades the sound out instead of cutting it.
+Settings keep three kinds apart — **Sound levels**, **Sound character** and **How the sound follows you** — each explained behind its ⓘ. **Preview** plays it outside a session with a Restless/Settled slider. If another app takes the audio the session pauses; stopping a session fades the sound out instead of cutting it.
 
-### Settings
+## Settings
 
-All settings are saved and restored on the next launch.
+All settings are saved and restored on the next launch. In order: **Session** (the feedback source), **Audio** (the three sound boxes), **Data and filters** (local recording, share last session, optional mains notch — 50 or 60 Hz is detected from the signal), **Appearance** (theme), and **Developer** (off by default: capture 60 seconds of raw EEG once and loop it as the signal source to test the whole app without wearing the headset; a sample loop ships with the app).
 
-In this order, from what the feedback follows to the developer tools:
+## Learn
 
-- **Session:** the feedback source (the metric that drives the sound and the scenes).
-- **Audio** and the three sound boxes: the feedback options above.
-- **Data and filters**
-  - Local session recording, starting with the next session, when the last one was made, and **Share last session**, which zips the most recent recording and opens Android's share sheet.
-  - Optional mains notch filter; 50 or 60 Hz is detected from the signal.
-- **Appearance:** System, Light or Dark theme.
-- **Developer:** off by default. Turning it on shows debug raw replay in the same box:
-  - Capture 60 seconds of live raw EEG once.
-  - Loop it as the signal source to test the whole app without wearing the headset.
-  - A sample loop ships with the app, so replay works on a fresh install.
-
-### Learn
-Two buttons at the top switch between the views; each is a single column of cards.
-
-- **How metrics work:** choose a metric by its full name in one card; the next card explains it (formula and interpretation), and a last one gives the assumptions behind single-channel frontal EEG.
-- **Foundations** opens with *reward the return, don't punish the wandering*, then the brain rhythms (delta to gamma, and the Fourier transform that measures them) and the key terms (samatha as relaxed alertness, mind wandering, sinking, artefacts, neurofeedback), each with one-tap Wikipedia links, the early texts (MN 20, MN 19, MN 118) and research on the mind-wandering cycle (with links), the frontal-state feedback proxy, why "settled" is not "sinking", how calibration works, and interpretation limits.
+Two views, each a single column of cards: **How metrics work** (choose a metric by its full name and read its formula and interpretation) and **Foundations** — reward the return, don't punish the wandering; the brain rhythms; key terms and the early texts (MN 20, MN 19, MN 118) with links; why "settled" is not "sinking"; and interpretation limits.
 
 ## Quick start
 
 1. Pair the MindWave Mobile 2 in Android's Bluetooth settings.
 2. Open SamathaScope. On the first launch, tap **Grant permissions** (Bluetooth).
-3. On the **Dashboard**, pick the headset (it stays selected next time) and tap **Connect**.
-4. Wait for the stream state to show **Live raw EEG**, choose **Eyes closed** or **Eyes open**, then tap **Start session**. On Android 13+ the first start asks to show notifications, for the "Session running" notification; the session starts either way.
-5. Follow the calibration prompts. Calibration starts with the session's eyes state (eyes open when it switches automatically); a chime marks the switch to the other half, so you can skip that half if you won't need it.
-6. Optionally run the artefact calibration when it's offered.
-7. In **Settings**, choose the feedback metric. Then meditate and let the audio guide you.
-8. Pause or stop to review the plots. Turn on recording in **Settings** to keep the data.
+3. On the **Dashboard**, pick the headset, tap **Connect**, and wait for **Live raw EEG**. Choose **Eyes closed** or **Eyes open**, then tap **Start session** (Android 13+ asks to show notifications; the session starts either way).
+4. Follow the calibration prompts; a chime marks the half-way switch, so you can skip a half you won't need. Optionally run the artefact calibration when it's offered.
+5. In **Settings**, choose the feedback metric — then meditate and let the audio guide you. Pause or stop to review the plots; turn on recording to keep the data.
 
-## EEG pipeline
+## How it works
 
-- **Raw input:** 512 Hz, signed 16-bit samples, parsed from the ThinkGear packet protocol.
-- **Analysis window:** the last 5 s, updated every 1 s.
-- **Mains:** 50 vs 60 Hz is detected from the raw spectrum (with hysteresis).
-- **Optional mains notch:** a streaming IIR notch (Q = 10) at the detected frequency, applied to the samples before blink detection and both spectral branches. Line-noise and clipping checks always use the unfiltered signal.
-- **Main branch:** detrend, then analysis over 1–35 Hz.
-- **High-frequency branch:** detrend, for 20–40 Hz EMG diagnostics. Line noise is measured on the unfiltered spectrum.
-- **Power spectrum:** Welch method with 2 s segments and 50% overlap (4 segments per window, 0.5 Hz resolution).
-- **Signal gaps:** samples the packet parser reports lost (corrupt or dropped bytes) are replaced by a held value, so the window keeps real time, and counted as missing signal. A window whose arrival times span more than 300 ms beyond what its samples explain also counts the excess as a gap. Bursty but complete Bluetooth delivery is not a gap.
-
-Features computed for each window:
-
-| Feature | Definition |
-|---|---|
-| `P_theta` | power 4–8 Hz |
-| `P_alpha` | power 8–13 Hz |
-| `P_beta` | power 13–30 Hz |
-| `P_hf` | power 20–40 Hz |
-| `TBR` | theta / beta |
-| `TAR` | theta / alpha |
-| `ABR` | alpha / beta |
-| entropy | spectral entropy over 4–30 Hz |
-| quality | blink/transient rate, clipping, signal gaps, line noise, poor-signal value |
-
-Bands are half-open (each includes its lower edge, not its upper one), so they are contiguous: theta + alpha + beta = 4–30 Hz.
-
-## Feedback model
-
-1. **Quality gate:**
-   - Inputs: poor contact, blinks and transients, EMG-like high-frequency power, clipping, and signal gaps.
-   - Contaminated windows are labelled `SIGNAL_CONTAMINATED`, and reward is faded down.
-2. **Sinking first:** `SINKING` is estimated before any meditation-style reward is given.
-3. **State classification:** clean, awake windows are labelled `SETTLED`, `EFFORTFUL_FOCUS`, `MIND_WANDERING` or `UNCERTAIN`.
-
-Continuous dimensions (each `z(...)` is a z-score against your baseline):
-
-- `Alertness = 1 - SinkingScore`
-- `Control = sigmoid(-z(TBR))`
-- `Settledness = sigmoid(z(ABR) - 0.5 * z(TAR))`
-- `QualityConfidence = 1 - ArtefactScore`
-- `MeditationProxy = sqrt(Settledness * Alertness) * QualityConfidence` (about 50% × quality at your baseline)
-
-The methodology in full is in [docs/samatha_score_methodology.md](docs/samatha_score_methodology.md).
+Raw 16-bit samples arrive at 512 Hz; each 5-second window is scored every second against your calibrated baseline: a Welch spectrum, robust z-scores, then a two-step drift model — a `Drift` term split by the alpha centroid into **Mind Wandering** (faster-than-baseline alpha) and **Sinking** (slower), with off-object windows of unclear direction shown as **Drifting**. Labels change only after a run of consistent windows, so the feedback doesn't flicker. Contaminated windows are labelled as such and the reward fades; scenes hold their last clean value. The full methodology — every formula, constant and source file — is in [docs/samatha_score_methodology.md](docs/samatha_score_methodology.md).
 
 ## Recording
 
-When recording is on, each session is written to:
-
-`Android/data/com.mordin.samathascope/files/sessions/<timestamp>/`
-
-- `raw.raw16le`: raw samples as signed int16, little-endian; samples lost in transmission are written as the last value, so the file keeps real time
-- `features.csv`: one row per analysis window, with:
-  - wall-clock timestamps
-  - signal gap (ms) and detected mains frequency
-  - band powers and ratios, and their z-scores
-  - artefact terms and sinking evidence terms
-  - classifier probabilities and state
-  - the selected feedback source and its value
-- `practice_events.csv`: what a Practice scene did (`timestamp_ms,scene,event,value`), e.g. `stone_dropped`, `stone_lost`, `height`, `fern_cycle`; only written when a scene ran
-- `meta.txt`: `key=value` lines: sample rate and format, app version, start time, window length, eyes mode, notch, feedback source, then the baseline (median and MAD per feature, or `none_provisional`) when calibration ends, and the end time and duration when the session stops
+With recording on (Settings → Data and filters), each session is written to `Android/data/com.mordin.samathascope/files/sessions/<timestamp>/`: the raw samples (`raw.raw16le`), one row per analysis window (`features.csv`), what the practice scene did (`practice_events.csv`), and `meta.txt`. **Share last session** zips the most recent one. Recordings stay in the app's own storage; nothing leaves the phone unless you share it.
 
 ## Building
 
@@ -179,19 +81,11 @@ When recording is on, each session is written to:
 | dyn4j | 6.0.0 (2D physics for the stone tower) |
 | Java target | 17 |
 
-Versions are kept in [`gradle/libs.versions.toml`](gradle/libs.versions.toml). You need JDK 17 or newer; Android Studio's bundled JBR works.
-
-Open the project in Android Studio, or build from the command line:
+Versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml). You need JDK 17 or newer; Android Studio's bundled JBR works. Open the project in Android Studio, or:
 
 ```bash
 ./gradlew :app:assembleDebug
-```
-
-```bash
 ./gradlew :app:testDebugUnitTest
-```
-
-```bash
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
@@ -205,33 +99,11 @@ The last command runs the instrumented tests on a connected device, including a 
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` | Keep a running session alive with the screen off. |
 | `POST_NOTIFICATIONS` | Show the "Session running" notification; asked for at the first session start. |
 
-Recordings stay in the app's own storage; nothing leaves the phone unless you use **Share last session**.
-
 ## Project layout
 
-- `app/src/main/java/com/mordin/samathascope/`
-  - `BluetoothMindWaveClient.kt`, `ThinkGearParser.kt`: RFCOMM link and packet parsing
-  - `EegProcessor.kt`: filtering, Welch PSD and feature extraction
-  - `CalibrationManager.kt`, `ScoreModel.kt`: baseline and frontal-state classifier
-  - `EegStream.kt`: stream health (stalls, sample-rate check)
-  - `MainViewModel.kt`: session lifecycle, signal routing and state
-  - `OutputSmoothing.kt`: smoothing and the displayed state label
-  - `WindowScore.kt`: per-window session stats, plot history, feedback value and recorded row
-  - `FeedbackAudio.kt`, `FeedbackAudioFocus.kt`, `FeedbackSynth.kt`, `SoundscapeEngine.kt`, `BellSoundPlayer.kt`: audio feedback
-  - `SessionRecorder.kt`, `SessionExport.kt`: recording, metadata and sharing
-  - `DebugRawLoopStore.kt`, `DebugRawLoopCapture.kt`: debug replay
-  - `SessionKeepAliveService.kt`: keeps a session running with the screen off
-  - `SettingsStores.kt`: saved settings
-  - `MetricGlossary.kt`: metric explanations (text in `res/values/strings.xml`)
-  - `practice/`: the Practice tab
-    - `NeuroSignal.kt`: rescaling, holding and interpolating the signal for scenes
-    - `PracticeScene.kt`, `PracticeScenes.kt`, `PracticeTab.kt`: scene host, frame loop and tab
-    - `kasina/`: AGSL candle flame (`CandleState.kt`: lighting with calibration, the swell of returns, the halo, snuffing)
-    - `fern/`: a watercolour fern crozier that unrolls during calibration, then keeps unfurling from its still centre (`CrozierFern.kt` is the pure model, `FernSprings.kt` its spring physics, `FernInk.kt` paints it into batches, `FlowerMemory.kt` keeps each branch's flower)
-    - `tower/`: stone tower (`StackPhysics.kt` interface and stone generator, `Dyn4jStackPhysics.kt`, `TowerGame.kt`, `TowerScene.kt`)
-  - `App.kt`, `DashboardTab.kt`, `SettingsTab.kt`, `LearnTab.kt`, `Plots.kt`, `UiComponents.kt`: Compose UI
-- `gradle/libs.versions.toml`: dependency and plugin versions
-- `docs/`: methodology, Theravada context, and design notes
+- `app/src/main/java/com/mordin/samathascope/` — the EEG pipeline (`EegProcessor`, `ScoreModel`, `CalibrationManager`, `WindowScore`, `OutputSmoothing`), the Bluetooth link and packet parsing (`BluetoothMindWaveClient`, `ThinkGearParser`), audio feedback (`FeedbackAudio`, `SoundscapeEngine`), recording and sharing (`SessionRecorder`, `SessionExport`), the Compose UI (`DashboardTab`, `SettingsTab`, `LearnTab`, `Plots`), and the practice scenes under `practice/` (`kasina/`, `fern/`, `tower/`).
+- `docs/` — the methodology in full, Theravada context, and screenshots.
+- `gradle/libs.versions.toml` — dependency and plugin versions.
 
 ## License
 

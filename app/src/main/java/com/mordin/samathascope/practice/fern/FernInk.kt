@@ -158,7 +158,7 @@ internal class InkMesh {
 /**
  * Paints the frond as watercolour, in plain Kotlin (shared by the scene and a JVM preview):
  *
- * - The rachis, pinnae and pinnules are thin ink stems, the rachis the thickest.
+ * - The rachis and pinnae are thin ink stems, the rachis the thickest.
  * - Leaflets are small rounded washes, a soft feathered edge and no outline, all painted nearly
  *   opaque into one layer laid down translucent ([LAYER_ALPHA]), so the frond is one ink wash and
  *   leaflets may overlap freely. A leaflet is deeper at its base, paler and a little greener at its
@@ -168,7 +168,7 @@ internal class InkMesh {
  *   also has its own colour, mixed from three hues (blue-teal, teal, sage) and from pale to deep;
  *   its leaflets share it, each varying a little.
  * - Folded leaflets (a fiddlehead, or a young pinna's curled tip) are narrow, hugging their stem.
- * - Flowers open at the tips of pinnae and pinnules: drops of deep blue and violet ink overlapping
+ * - Flowers open at the tips of pinnae: drops of deep blue and violet ink overlapping
  *   into a denser, brighter heart; a return's are bright golds.
  */
 internal class FernPainter {
@@ -177,11 +177,14 @@ internal class FernPainter {
   /** The leaf hues (RGB), blue-teal, teal and sage: pale, and deep. Set by the scene each frame. */
   val leafPale = IntArray(LEAF_HUES)
   val leafDeep = IntArray(LEAF_HUES)
+  /** The stem ink (RGB): a newborn pinna starts in this colour and takes on its own as it opens. */
+  var stemInk = 0
   val blooms = InkBatches()
 
   /**
    * Fills the batches for [segments]. Per segment: [ages] of its flower (-1 none; read at a chain's
-   * tip), [golden] for a return's flower, [lush] its own lushness and [parentLush] its parent's. [dp]
+   * tip), [golden] for a return's flower, [lush] its own lushness and [parentLush] its parent's,
+   * and [youth] how far it has coloured in from the stem ink to its own colour (1 = fully). [dp]
    * is pixels per dp.
    */
   fun paint(
@@ -190,6 +193,7 @@ internal class FernPainter {
     golden: BooleanArray,
     lush: FloatArray,
     parentLush: FloatArray,
+    youth: FloatArray,
     dp: Float,
   ) {
     stems.clear()
@@ -203,7 +207,7 @@ internal class FernPainter {
     for (i in segments.indices) {
       val s = segments[i]
       if (s.kind == CrozierFern.LEAFLET) {
-        leaflet(s, lush[i], parentLush[i])
+        leaflet(s, lush[i], parentLush[i], youth[i])
         continue
       }
       stem(s)
@@ -241,8 +245,7 @@ internal class FernPainter {
   private fun stem(s: CrozierFern.Segment) {
     val kindAlpha = when (s.kind) {
       CrozierFern.RACHIS -> RACHIS_ALPHA
-      CrozierFern.PINNA -> PINNA_ALPHA
-      else -> PINNULE_ALPHA
+      else -> PINNA_ALPHA
     }
     val alpha = kindAlpha * s.growth
     if (alpha <= 0.03f) return
@@ -263,9 +266,10 @@ internal class FernPainter {
   /**
    * A leaflet along segment [s] (its midrib, base to tip): a rounded wash widest a little below its
    * middle, a ring of outline points around a centre, and a clear feather ring outside them so the
-   * edge is soft. Lushness [lushness] sets its breadth and how round its tip is.
+   * edge is soft. Lushness [lushness] sets its breadth and how round its tip is; [youth] is how far
+   * it has coloured in from the stem ink to its own colour.
    */
-  private fun leaflet(s: CrozierFern.Segment, lushness: Float, parentLushness: Float) {
+  private fun leaflet(s: CrozierFern.Segment, lushness: Float, parentLushness: Float, youth: Float) {
     val length = s.lengthPx
     if (length < 0.6f || s.growth < 0.02f) return
     // Small leaflets (most of them) get a six-point outline: at a few pixels it looks the same.
@@ -284,9 +288,11 @@ internal class FernPainter {
     val hue = hueOf(s.parentId) + (unit(s.id, 48L) - 0.5f) * LEAF_HUE_JITTER
     val depth = depthOf(s.parentId, l) + (unit(s.id, 47L) - 0.5f) * LEAF_DEPTH_JITTER
     setHue(hue)
-    val baseRgb = depthColor(depth + BASE_DEEPER)
+    // A newborn leaflet starts in the stem's colour and takes on its own over its first seconds.
+    val coloured = youth.coerceIn(0f, 1f)
+    val baseRgb = mix(stemInk, depthColor(depth + BASE_DEEPER), coloured)
     setHue(hue + TIP_GREENER)
-    val tipRgb = depthColor(depth - TIP_PALER)
+    val tipRgb = mix(stemInk, depthColor(depth - TIP_PALER), coloured)
     val alpha = s.growth * (0.86f + 0.14f * unit(s.id, 44L))
 
     // The centre, then the outline ring, then the feather ring.
@@ -387,7 +393,6 @@ internal class FernPainter {
     const val STEM_PIECE_PX = 16f
     const val RACHIS_ALPHA = 0.9f
     const val PINNA_ALPHA = 0.8f
-    const val PINNULE_ALPHA = 0.7f
     /**
      * The leaves are painted nearly opaque into one layer, laid down at this alpha: one translucent
      * silhouette, as an ink wash is, so leaflets may overlap without darkening.
@@ -410,10 +415,10 @@ internal class FernPainter {
     const val LIGHT_BELOW_DP = 7f
     const val CENTRE_T = 0.4f
     /** Half-width as a share of length, restless to calm, and how full the shoulders are towards the tip. */
-    const val WIDTH_SPARSE = 0.17f
-    const val WIDTH_LUSH = 0.27f
-    const val SHOULDER_SPARSE = 0.45f
-    const val SHOULDER_LUSH = 0.75f
+    const val WIDTH_SPARSE = 0.13f
+    const val WIDTH_LUSH = 0.34f
+    const val SHOULDER_SPARSE = 0.40f
+    const val SHOULDER_LUSH = 0.85f
     const val FOLDED_NARROWER = 0.6f
     const val CENTRE_ALPHA = 1f
     const val EDGE_ALPHA = 0.9f
@@ -431,7 +436,7 @@ internal class FernPainter {
 
     const val FLOWER_MIN_DP = 2.4f
     const val FLOWER_MAX_DP = 6.5f
-    /** Flower radius as a share of its pinna's or pinnule's length, and the sizes it opens over (dp). */
+    /** Flower radius as a share of its pinna's length, and the sizes it opens over (dp). */
     const val FLOWER_SIZE = 0.12f
     const val FLOWER_OPEN_LO_DP = 4f
     const val FLOWER_OPEN_HI_DP = 20f

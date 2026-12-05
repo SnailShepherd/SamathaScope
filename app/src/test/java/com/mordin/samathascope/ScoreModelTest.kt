@@ -1,6 +1,8 @@
 package com.mordin.samathascope
 
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.abs
+import kotlin.random.Random
 import org.junit.Test
 
 class ScoreModelTest {
@@ -31,61 +33,157 @@ class ScoreModelTest {
     assertThat(output.rawStateLabel).isEqualTo(StateLabel.SIGNAL_CONTAMINATED)
     assertThat(output.quality.isContaminated).isTrue()
     assertThat(output.meditationProxy).isLessThan(0.2f)
+    // All state probabilities are zeroed in a contaminated window.
+    assertThat(output.probabilities.drift).isEqualTo(0f)
+    assertThat(output.probabilities.mindWandering).isEqualTo(0f)
+    assertThat(output.probabilities.sinking).isEqualTo(0f)
+    assertThat(output.probabilities.settled).isEqualTo(0f)
+    assertThat(output.probabilities.uncertain).isEqualTo(0f)
   }
 
   @Test
-  fun classify_separatesSinkingFromSettled() {
+  fun classify_atZeroZScores_readsEvenSplitAtHalf() {
     val scorer = ScoreModel()
     scorer.setCalibration(calibration())
 
-    val sinking = scorer.classify(
-      poorSignal = 10,
-      features = feature(
-        tbr = 0.8f,
-        tar = 0.9f,
-        abr = -0.6f,
-        spectralEntropy = 0.1f,
-        emg = -1.2f,
-      ),
-    )
-    val settled = scorer.classify(
-      poorSignal = 10,
-      features = feature(
-        tbr = -0.5f,
-        tar = -0.4f,
-        abr = 0.7f,
-        spectralEntropy = 0.8f,
-        emg = -1.4f,
-      ),
-    )
+    // Every feature at its baseline median: all z-scores are zero.
+    val output = scorer.classify(poorSignal = 0, features = feature(), eyesClosed = true)
 
+    assertThat(output.probabilities.drift).isWithin(0.01f).of(0.5f)
+    assertThat(output.probabilities.settled).isWithin(0.01f).of(0.5f)
+    assertThat(output.probabilities.mindWandering).isWithin(0.01f).of(0.25f)
+    assertThat(output.probabilities.sinking).isWithin(0.01f).of(0.25f)
+    assertThat(output.alertness).isWithin(0.01f).of(0.75f)
+    // MP = sqrt(0.5 * 0.75) * QC = about 0.612 x QC.
+    assertThat(output.meditationProxy).isWithin(0.01f).of(0.6124f * output.qualityConfidence)
+  }
+
+  @Test
+  fun driftSplit_wanderingPlusSinkingAlwaysEqualsDrift() {
+    val scorer = ScoreModel()
+    scorer.setCalibration(calibration())
+    val random = Random(seed = 42)
+
+    repeat(100) {
+      val features = feature(
+        logTheta = random.nextFloat() * 4f - 2f,
+        logAlpha = random.nextFloat() * 4f - 2f,
+        logBetaLow = random.nextFloat() * 4f - 2f,
+        alphaCentroidHz = 10f + random.nextFloat() * 2f - 1f,
+      )
+      val output = scorer.classify(poorSignal = 0, features = features, eyesClosed = random.nextBoolean())
+
+      val w = output.probabilities.mindWandering.toDouble()
+      val sk = output.probabilities.sinking.toDouble()
+      val dr = output.probabilities.drift.toDouble()
+      assertThat(abs(w + sk - dr)).isLessThan(1e-4)
+    }
+  }
+
+  @Test
+  fun alphaSign_eyesClosedRaisesAlphaLowersDriftAndRaisesSettled() {
+    val scorer = ScoreModel()
+    scorer.setCalibration(calibration())
+
+    val lowAlpha = scorer.classify(poorSignal = 0, features = feature(logAlpha = -0.5f), eyesClosed = true)
+    val highAlpha = scorer.classify(poorSignal = 0, features = feature(logAlpha = 0.5f), eyesClosed = true)
+
+    assertThat(highAlpha.probabilities.drift).isLessThan(lowAlpha.probabilities.drift)
+    assertThat(highAlpha.probabilities.settled).isGreaterThan(lowAlpha.probabilities.settled)
+  }
+
+  @Test
+  fun alphaSign_eyesOpenRaisesAlphaRaisesDriftAndLowersSettled() {
+    val scorer = ScoreModel()
+    scorer.setCalibration(calibration())
+
+    val lowAlpha = scorer.classify(poorSignal = 0, features = feature(logAlpha = -0.5f), eyesClosed = false)
+    val highAlpha = scorer.classify(poorSignal = 0, features = feature(logAlpha = 0.5f), eyesClosed = false)
+
+    assertThat(highAlpha.probabilities.drift).isGreaterThan(lowAlpha.probabilities.drift)
+    assertThat(highAlpha.probabilities.settled).isLessThan(lowAlpha.probabilities.settled)
+  }
+
+  @Test
+  fun labels_followTheDecisionRuleInOrder() {
+    val scorer = ScoreModel()
+    scorer.setCalibration(calibration())
+
+    // Strong drift, faster-than-baseline alpha: MIND_WANDERING.
+    val wandering = scorer.classify(poorSignal = 0, features = feature(logTheta = 2f, logAlpha = 2f, alphaCentroidHz = 10.8f), eyesClosed = false)
+    assertThat(wandering.rawStateLabel).isEqualTo(StateLabel.MIND_WANDERING)
+
+    // Strong drift, slower-than-baseline alpha: SINKING.
+    val sinking = scorer.classify(poorSignal = 0, features = feature(logTheta = 2f, logAlpha = 2f, alphaCentroidHz = 9.2f), eyesClosed = false)
     assertThat(sinking.rawStateLabel).isEqualTo(StateLabel.SINKING)
-    assertThat(sinking.sinkingScore).isGreaterThan(0.65f)
+
+    // Strong drift, alpha frequency at baseline: OFF_OBJECT (direction unclear).
+    val offObject = scorer.classify(poorSignal = 0, features = feature(logTheta = 2f, logAlpha = 2f, alphaCentroidHz = 10f), eyesClosed = false)
+    assertThat(offObject.rawStateLabel).isEqualTo(StateLabel.OFF_OBJECT)
+
+    // Weak drift and strong settledness: SETTLED (eyes closed: alpha up, theta down).
+    val settled = scorer.classify(poorSignal = 0, features = feature(logTheta = -0.5f, logAlpha = 1f), eyesClosed = true)
     assertThat(settled.rawStateLabel).isEqualTo(StateLabel.SETTLED)
-    assertThat(settled.meditationProxy).isGreaterThan(sinking.meditationProxy)
+
+    // Everything at baseline: UNCERTAIN.
+    val uncertain = scorer.classify(poorSignal = 0, features = feature(), eyesClosed = true)
+    assertThat(uncertain.rawStateLabel).isEqualTo(StateLabel.UNCERTAIN)
   }
 
   @Test
-  fun meditationProxy_readsAboutHalfAtBaseline() {
+  fun labels_driftBeatsSettledWhenBothAreStrong() {
     val scorer = ScoreModel()
     scorer.setCalibration(calibration())
 
-    // Every feature at its baseline median: settledness and alertness are both 0.5.
-    val output = scorer.classify(poorSignal = 0, features = feature(abr = 0f, spectralEntropy = 0.5f, emg = -1f))
+    // zT = 3, zA = 2 (eyes closed): Dr = sigmoid(1) > 0.6 and S = sigmoid(0.5) > 0.6, so the
+    // drift branch wins regardless of settledness; the alpha centroid picks the direction.
+    val wandering = scorer.classify(poorSignal = 0, features = feature(logTheta = 3f, logAlpha = 2f, alphaCentroidHz = 10.8f), eyesClosed = true)
+    val offObject = scorer.classify(poorSignal = 0, features = feature(logTheta = 3f, logAlpha = 2f, alphaCentroidHz = 10f), eyesClosed = true)
 
-    assertThat(output.settledness).isWithin(0.01f).of(0.5f)
-    assertThat(output.alertness).isWithin(0.01f).of(0.5f)
-    assertThat(output.meditationProxy).isWithin(0.01f).of(0.5f * output.qualityConfidence)
+    assertThat(wandering.rawStateLabel).isEqualTo(StateLabel.MIND_WANDERING)
+    assertThat(offObject.rawStateLabel).isEqualTo(StateLabel.OFF_OBJECT)
+    assertThat(wandering.probabilities.settled).isGreaterThan(0.6f)
+  }
+
+  @Test
+  fun uncertainProbability_fallsAsDriftOrSettlednessRises() {
+    val scorer = ScoreModel()
+    scorer.setCalibration(calibration())
+
+    val baseline = scorer.classify(poorSignal = 0, features = feature(), eyesClosed = true)
+    val drifting = scorer.classify(poorSignal = 0, features = feature(logTheta = 2f, logAlpha = 2f, alphaCentroidHz = 10f), eyesClosed = false)
+
+    assertThat(baseline.probabilities.uncertain).isWithin(0.01f).of(1f - 0.5f / 0.6f)
+    assertThat(drifting.probabilities.uncertain).isEqualTo(0f)
+  }
+
+  @Test
+  fun frontalTension_isZScoreOfEmgClampedAndShownAsEighths() {
+    val scorer = ScoreModel()
+    scorer.setCalibration(calibration())
+
+    val atBaseline = scorer.classify(poorSignal = 0, features = feature(emg = -1f), eyesClosed = true)
+    val tense = scorer.classify(poorSignal = 0, features = feature(emg = 1.5f), eyesClosed = true)
+    val extreme = scorer.classify(poorSignal = 0, features = feature(emg = 20f), eyesClosed = true)
+
+    assertThat(atBaseline.frontalTension).isWithin(0.01f).of(0f)
+    assertThat(tense.frontalTension).isGreaterThan(0f)
+    // The z-score is clamped to [-4, 4].
+    assertThat(extreme.frontalTension).isEqualTo(4f)
   }
 
   private fun calibration(): Calibration {
+    val stat = { median: Float -> RobustBaselineStat(median = median, mad = 0.5f, floor = 0.1f) }
     return Calibration(
-      logBeta = RobustBaselineStat(median = 0f, mad = 0.1f, floor = 0.1f),
-      tbr = RobustBaselineStat(median = 0f, mad = 0.1f, floor = 0.1f),
-      tar = RobustBaselineStat(median = 0f, mad = 0.1f, floor = 0.1f),
-      abr = RobustBaselineStat(median = 0f, mad = 0.1f, floor = 0.1f),
-      entropy = RobustBaselineStat(median = 0.5f, mad = 0.1f, floor = 0.1f),
-      emg = RobustBaselineStat(median = -1f, mad = 0.1f, floor = 0.1f),
+      lnTheta = stat(0f),
+      lnAlpha = stat(0f),
+      lnBetaLow = stat(0f),
+      alphaCentroid = stat(10f),
+      emg = stat(-1f),
+      tbr = stat(0f),
+      tar = stat(0f),
+      abr = stat(0.2f),
+      entropy = stat(0.6f),
     )
   }
 
@@ -95,9 +193,10 @@ class ScoreModelTest {
     blinkRateHz: Float = 0.1f,
     blinkFraction: Float = 0.05f,
     clipFraction: Float = 0f,
-    tbr: Float = 0f,
-    tar: Float = 0f,
-    abr: Float = 0.2f,
+    logTheta: Float = 0f,
+    logAlpha: Float = 0f,
+    logBetaLow: Float = 0f,
+    alphaCentroidHz: Float = 10f,
     spectralEntropy: Float = 0.6f,
     emg: Float = -1f,
   ): EegFeatures {
@@ -107,22 +206,25 @@ class ScoreModelTest {
       pTheta = 1.5f,
       pAlpha = 2.0f,
       pBeta = 1.2f,
+      pBetaLow = 0.8f,
       pHf = 0.4f,
       p4To13 = 2.4f,
       p4To30 = 4.7f,
-      logTheta = 0.1f,
-      logAlpha = 0.2f,
+      logTheta = logTheta,
+      logAlpha = logAlpha,
       logBeta = 0.1f,
+      logBetaLow = logBetaLow,
       logHf = -1.0f,
       relativeTheta = 0.3f,
       relativeAlpha = 0.4f,
       relativeBeta = 0.2f,
       relativeHf = hfRatio,
-      tbr = tbr,
-      tar = tar,
-      abr = abr,
+      tbr = 0f,
+      tar = 0f,
+      abr = 0.2f,
       thetaPeakHz = 5.5f,
       alphaPeakHz = 10f,
+      alphaCentroidHz = alphaCentroidHz,
       spectralEntropy = spectralEntropy,
       emg = emg,
       hfRatio = hfRatio,

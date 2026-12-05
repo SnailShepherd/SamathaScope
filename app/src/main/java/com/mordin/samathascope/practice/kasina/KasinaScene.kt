@@ -22,8 +22,12 @@ internal data class KasinaParams(
   val desaturation: Float,
 ) {
   companion object {
-    /** A calm, modest flame for when there is no usable signal (no session, calibrating, lost). */
-    val RESTING = KasinaParams(steadiness = 0.55f, brightness = 0.35f, desaturation = 0f)
+    /**
+     * A calm, modest flame for when there is no usable signal (no session, calibrating, lost). At
+     * LOST the scene also tints it cool (see [KasinaScene.cool]), so "no signal" reads as its own
+     * state, apart from both the held flame and the grey of sinking.
+     */
+    val RESTING = KasinaParams(steadiness = 0.55f, brightness = 0.25f, desaturation = 0f)
 
     fun from(input: NeuroInput): KasinaParams {
       if (input.quality == SignalQuality.LOST) return RESTING
@@ -60,6 +64,8 @@ internal class KasinaScene : PracticeScene {
   private var desaturation = KasinaParams.RESTING.desaturation
   /** 0..1: smoke and guttering while the signal is held (contaminated). */
   private var smoke = 0f
+  /** 0..1: the cool blue tint of a lost signal, so "no signal" reads as its own state. */
+  private var cool = 0f
   private var wasActive = false
   private var background = DARK_BACKGROUND
   private var glare = DARK_GLARE
@@ -90,6 +96,8 @@ internal class KasinaScene : PracticeScene {
     }
     val smokeTarget = if (input.quality == SignalQuality.HELD) 1f else 0f
     smoke += (smokeTarget - smoke) * (1f - exp(-dt / SMOKE_EASE_SEC))
+    val coolTarget = if (input.quality == SignalQuality.LOST) 1f else 0f
+    cool += (coolTarget - cool) * (1f - exp(-dt / COOL_EASE_SEC))
     val target = KasinaParams.from(input)
     val k = 1f - exp(-dt / PARAM_EASE_SEC)
     steadiness += (target.steadiness - steadiness) * k
@@ -110,6 +118,7 @@ internal class KasinaScene : PracticeScene {
     shader.setFloatUniform("wisp", if (shown) candle.wisp else 0f)
     shader.setFloatUniform("wispAge", candle.wispAge)
     shader.setFloatUniform("smoke", if (active) smoke else 0f)
+    shader.setFloatUniform("cool", if (shown) cool else 0f)
     shader.setFloatUniform("resolution", size.width, size.height)
     shader.setFloatUniform("time", time)
     // A flame that has just caught flickers more, whatever the signal says.
@@ -127,6 +136,8 @@ internal class KasinaScene : PracticeScene {
     const val PARAM_EASE_SEC = 1.5f
     const val TIME_WRAP_SEC = 3_600f
     const val SMOKE_EASE_SEC = 1.2f
+    /** How quickly a lost signal's cool tint gathers and clears. */
+    const val COOL_EASE_SEC = 2.5f
     /** How much of the steadiness a just-caught flame loses: it flickers more until it settles. */
     const val UNSETTLED_FLICKER = 0.6f
     /** Centre then edge colour, RGB 0..1. Deep teal in the dark theme, muted teal in the light. */
@@ -154,6 +165,7 @@ uniform float brightness;
 uniform float desaturation;
 uniform float flame;
 uniform float smoke;
+uniform float cool;
 uniform float ember;
 uniform float swell;
 uniform float halo;
@@ -243,9 +255,10 @@ half4 main(float2 fragCoord) {
   // Teal backdrop with a soft vignette, so the screen neither glares nor reads as a black hole.
   float2 centred = (fragCoord - resolution * 0.5) / max(resolution.x, resolution.y);
   float3 col = mix(background, backgroundEdge, smoothstep(0.1, 0.75, length(centred) * 1.4));
-  // Warm light falling on the wall behind, breathing a little with the flame.
+  // Warm light falling on the wall behind, breathing a little with the flame; cool when the signal
+  // is lost, so the room itself goes quiet with the flame.
   float wall = exp(-length(float2(uv.x * 0.85, uv.y - height * 0.5)) * 2.4);
-  col += float3(1.0, 0.70, 0.40) * wall * (0.05 + 0.06 * brightness + 0.07 * swell) * (0.92 + 0.16 * swayNoise) * lit * glare;
+  col += mix(float3(1.0, 0.70, 0.40), float3(0.72, 0.76, 0.86), cool) * wall * (0.05 + 0.06 * brightness + 0.07 * swell) * (0.92 + 0.16 * swayNoise) * lit * glare;
 
   // Deep calm's halo: a perfectly still disc of pale light around the flame, with a soft rim.
   if (halo > 0.001) {
@@ -282,10 +295,14 @@ half4 main(float2 fragCoord) {
     col += float3(1.0, 0.32, 0.06) * (exp(-e * e / 0.000018) * 0.95 + exp(-e * 28.0) * 0.3) * ember * pulse * glare;
   }
 
-  col += float3(1.0, 0.42, 0.10) * body * (0.7 + 0.3 * brightness + 0.2 * swell) * (1.0 - 0.55 * low) * glare;
+  // A lost signal tints the whole flame cool, so it reads as "no signal", not as poor practice.
+  float3 bodyCol = mix(float3(1.0, 0.42, 0.10), float3(0.62, 0.68, 0.82), cool);
+  float3 coreCol = mix(float3(1.0, 0.88, 0.62), float3(0.80, 0.86, 0.97), cool);
+  float3 glowCol = mix(float3(1.0, 0.55, 0.20), float3(0.66, 0.72, 0.86), cool);
+  col += bodyCol * body * (0.7 + 0.3 * brightness + 0.2 * swell) * (1.0 - 0.55 * low) * glare;
   col += float3(0.28, 0.45, 1.0) * blue * (1.0 - core) * 0.42 * glare;
-  col += float3(1.0, 0.88, 0.62) * core * (1.0 + 0.15 * swell) * glare;
-  col += float3(1.0, 0.55, 0.20) * glow * glare;
+  col += coreCol * core * (1.0 + 0.15 * swell) * glare;
+  col += glowCol * glow * glare;
 
   // Smoke: a soft grey plume rising and drifting above the flame tip. Only evaluated while there
   // is smoke, inside the plume's reach (its drift is at most 0.06 * uv.y sideways).
@@ -296,7 +313,7 @@ half4 main(float2 fragCoord) {
     float width = 0.03 + 0.10 * max(sp.y - height, 0.0);
     float wisps = fbm(float2(sp.x * 9.0, sp.y * 6.0 - time * 1.1));
     float smokeMask = smoke * lit * plume * (1.0 - smoothstep(width * 0.4, width, abs(sp.x))) * smoothstep(0.35, 0.75, wisps);
-    col = mix(col, float3(0.42, 0.43, 0.45), smokeMask * 0.75);
+    col = mix(col, float3(0.36, 0.37, 0.39), smokeMask * 0.75);
   }
 
   // After snuffing: a thin curl of smoke rising from the wick, widening and thinning as it goes.

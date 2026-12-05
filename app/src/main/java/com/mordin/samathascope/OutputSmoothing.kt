@@ -8,6 +8,8 @@ internal data class SmoothedOutput(
   val alertness: Float,
   val control: Float,
   val settledness: Float,
+  /** Frontal tension shown as (z + 4) / 8, so 0..1. */
+  val frontalTension: Float,
   val artefactScore: Float,
   val qualityConfidence: Float,
   val meditationProxy: Float,
@@ -22,14 +24,15 @@ internal data class SmoothedOutput(
  */
 internal class OutputSmoother {
   private val contaminated = ExponentialSmoother(alpha = BASE_ALPHA)
+  private val drift = ExponentialSmoother(alpha = BASE_ALPHA)
+  private val mindWandering = ExponentialSmoother(alpha = BASE_ALPHA)
   private val sinking = ExponentialSmoother(alpha = BASE_ALPHA)
   private val settled = ExponentialSmoother(alpha = BASE_ALPHA)
-  private val effortfulFocus = ExponentialSmoother(alpha = BASE_ALPHA)
-  private val mindWandering = ExponentialSmoother(alpha = BASE_ALPHA)
   private val uncertain = ExponentialSmoother(alpha = BASE_ALPHA)
   private val alertness = ExponentialSmoother(alpha = BASE_ALPHA)
   private val control = ExponentialSmoother(alpha = BASE_ALPHA)
   private val settledness = ExponentialSmoother(alpha = BASE_ALPHA)
+  private val frontalTension = ExponentialSmoother(alpha = BASE_ALPHA)
   private val artefact = ExponentialSmoother(alpha = BASE_ALPHA)
   private val qualityConfidence = ExponentialSmoother(alpha = BASE_ALPHA)
   private val meditationProxy = ExponentialSmoother(alpha = BASE_ALPHA)
@@ -39,8 +42,9 @@ internal class OutputSmoother {
 
   fun reset() {
     listOf(
-      contaminated, sinking, settled, effortfulFocus, mindWandering, uncertain,
-      alertness, control, settledness, artefact, qualityConfidence, meditationProxy, displayedSinking,
+      contaminated, drift, mindWandering, sinking, settled, uncertain,
+      alertness, control, settledness, frontalTension,
+      artefact, qualityConfidence, meditationProxy, displayedSinking,
     ).forEach { it.reset() }
     stateHold.reset()
     sinkingWins = 0
@@ -49,10 +53,10 @@ internal class OutputSmoother {
   fun update(output: ClassifierOutput): SmoothedOutput {
     val probabilities = StateProbabilities(
       contaminated = contaminated.add(output.probabilities.contaminated),
+      drift = drift.add(output.probabilities.drift),
+      mindWandering = mindWandering.add(output.probabilities.mindWandering),
       sinking = sinking.add(output.probabilities.sinking),
       settled = settled.add(output.probabilities.settled),
-      effortfulFocus = effortfulFocus.add(output.probabilities.effortfulFocus),
-      mindWandering = mindWandering.add(output.probabilities.mindWandering),
       uncertain = uncertain.add(output.probabilities.uncertain),
     )
     val gatedState = gatedDisplayState(output)
@@ -61,6 +65,7 @@ internal class OutputSmoother {
       alertness = alertness.add(output.alertness),
       control = control.add(output.control),
       settledness = settledness.add(output.settledness),
+      frontalTension = frontalTension.add((output.frontalTension + 4f) / 8f),
       artefactScore = artefact.add(output.quality.artefactScore),
       qualityConfidence = qualityConfidence.add(output.qualityConfidence),
       meditationProxy = meditationProxy.add(output.meditationProxy),
@@ -69,13 +74,13 @@ internal class OutputSmoother {
     )
   }
 
+  /**
+   * Displayed sinking is capped in clean, settled windows (settledness above 0.70), to reduce
+   * false sleepy-looking spikes while the mind is resting on the object.
+   */
   private fun cappedDisplayedSinking(output: ClassifierOutput): Float {
-    val entropyNotSuppressed = output.zScores.entropy > -0.30f
-    val calmSettledWindow = !output.quality.isContaminated &&
-      output.settledness > 0.60f &&
-      output.qualityConfidence > 0.70f &&
-      entropyNotSuppressed
-    return if (calmSettledWindow) min(output.sinkingScore, CALM_SINKING_CAP) else output.sinkingScore
+    val calmSettledWindow = !output.quality.isContaminated && output.settledness > CALM_SETTLED_MIN
+    return if (calmSettledWindow) min(output.probabilities.sinking, CALM_SINKING_CAP) else output.probabilities.sinking
   }
 
   private fun gatedDisplayState(output: ClassifierOutput): StateLabel {
@@ -88,7 +93,9 @@ internal class OutputSmoother {
       return StateLabel.SIGNAL_CONTAMINATED
     }
     sinkingWins++
-    return if (output.sinkingScore > STRONG_SINKING || sinkingWins >= SINKING_WINS_REQUIRED) {
+    val strongSinking = output.probabilities.drift > STRONG_SINKING_DRIFT &&
+      output.zScores.zAlphaCentroid < -STRONG_SINKING_CENTROID
+    return if (strongSinking || sinkingWins >= SINKING_WINS_REQUIRED) {
       StateLabel.SINKING
     } else {
       StateLabel.UNCERTAIN
@@ -99,7 +106,11 @@ internal class OutputSmoother {
     const val BASE_ALPHA = 0.3f
     const val DISPLAYED_SINKING_ALPHA = 0.15f
     const val CALM_SINKING_CAP = 0.45f
-    const val STRONG_SINKING = 0.80f
+    /** A window this settled caps the displayed sinking score. */
+    const val CALM_SETTLED_MIN = 0.70f
+    /** One window this strongly drifting, with alpha this much slower than baseline, shows SINKING at once. */
+    const val STRONG_SINKING_DRIFT = 0.80f
+    const val STRONG_SINKING_CENTROID = 0.5f
     const val SINKING_WINS_REQUIRED = 5
   }
 }

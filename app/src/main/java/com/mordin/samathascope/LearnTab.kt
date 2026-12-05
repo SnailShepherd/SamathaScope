@@ -111,6 +111,7 @@ private fun MetricsView() {
     }
   }
 
+  LearnCard(R.string.learn_eyes_state_title, R.string.learn_eyes_state_body)
   LearnCard(R.string.learn_eeg_assumptions_title, R.string.learn_eeg_assumptions_body)
 }
 

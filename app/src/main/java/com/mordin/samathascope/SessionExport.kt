@@ -83,7 +83,10 @@ internal fun baselineMetadata(baseline: Calibration?, skipped: Boolean): Map<Str
   )
   baseline ?: return out
   listOf(
-    "log_beta" to baseline.logBeta,
+    "ln_theta" to baseline.lnTheta,
+    "ln_alpha" to baseline.lnAlpha,
+    "ln_beta_low" to baseline.lnBetaLow,
+    "alpha_centroid" to baseline.alphaCentroid,
     "tbr" to baseline.tbr,
     "tar" to baseline.tar,
     "abr" to baseline.abr,

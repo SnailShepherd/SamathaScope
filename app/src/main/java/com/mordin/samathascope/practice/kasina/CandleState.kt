@@ -81,7 +81,9 @@ internal class CandleState {
     swell = returnSwell(sinceReturnSec)
 
     val calm = if (input.quality == SignalQuality.LOST) 0f else smooth(HALO_FROM, HALO_FULL, steadiness)
-    val haloTarget = calm * (1f - smoke) * (1f - desaturation) * smooth(0.5f, 1f, flame)
+    // Smoke dims the halo harder than linearly, so a guttering flame reads clearly as contaminated.
+    val veil = (1f - smoke) * (1f - smoke)
+    val haloTarget = calm * veil * (1f - desaturation) * smooth(0.5f, 1f, flame)
     val tau = if (haloTarget > halo) HALO_RISE_SEC else HALO_FALL_SEC
     halo += (haloTarget - halo) * (1f - exp(-dt / tau))
   }

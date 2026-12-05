@@ -5,7 +5,7 @@ import kotlin.math.hypot
 import org.junit.Test
 
 /**
- * While the session runs, no branch crosses another: rachis, pinnae and pinnules (as drawn, each
+ * While the session runs, no branch crosses another: rachis and pinnae (as drawn, each
  * quadratic link as two straight halves) only meet where one grows from the other.
  */
 class FernOverlapTest {
@@ -56,7 +56,7 @@ class FernOverlapTest {
     val parents = HashMap<Long, Long>()
     for (s in segs) parents[s.id] = s.parentId
     for (s in segs) if (s.kind != CrozierFern.RACHIS && s.id !in starts) starts[s.id] = Pair(s.x0, s.y0)
-    val stems = lines(segs, setOf(CrozierFern.RACHIS, CrozierFern.PINNA, CrozierFern.PINNULE))
+    val stems = lines(segs, setOf(CrozierFern.RACHIS, CrozierFern.PINNA))
     val others = if (leaflets) lines(segs, setOf(CrozierFern.LEAFLET)) else stems
     val hits = ArrayList<Hit>()
     // A coarse grid, so not every pair is tried.
@@ -89,7 +89,12 @@ class FernOverlapTest {
           parents[a.start] != null && parents[a.start] == b.start -> "cousin"
           else -> "far"
         }
-        val names = listOf(a.kind, b.kind).sorted().joinToString("/") { listOf("rachis", "pinna", "pinnule", "leaflet")[it] } + ":" + kin
+        fun kindName(kind: Int) = when (kind) {
+          CrozierFern.RACHIS -> "rachis"
+          CrozierFern.PINNA -> "pinna"
+          else -> "leaflet"
+        }
+        val names = listOf(kindName(a.kind), kindName(b.kind)).sorted().joinToString("/") + ":" + kin
         hits += Hit(fern.zoom, names, p.first, p.second)
       }
     }
@@ -132,7 +137,7 @@ class FernOverlapTest {
       g.scale(0.5, 0.5)
       for (s in segs) {
         if (s.growth < 0.3f) continue
-        g.color = when (s.kind) { CrozierFern.RACHIS -> java.awt.Color.BLACK; CrozierFern.PINNA -> java.awt.Color(0, 90, 160); CrozierFern.PINNULE -> java.awt.Color(0, 160, 120); else -> java.awt.Color(200, 200, 200) }
+        g.color = when (s.kind) { CrozierFern.RACHIS -> java.awt.Color.BLACK; CrozierFern.PINNA -> java.awt.Color(0, 90, 160); else -> java.awt.Color(200, 200, 200) }
         g.stroke = java.awt.BasicStroke(if (s.kind == CrozierFern.RACHIS) 4f else 2f)
         val p = java.awt.geom.QuadCurve2D.Float(s.x0, s.y0, s.cx, s.cy, s.x1, s.y1)
         g.draw(p)

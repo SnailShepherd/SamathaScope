@@ -240,8 +240,9 @@ internal fun PracticeTab(
       }
     }
   } else {
-    // A phone held upright (or a tablet held upright): the scene fills the width; the controls
-    // around it keep a phone's width on a tablet.
+    // A phone held upright (or a tablet held upright): the scene fills the width and the whole
+    // height; the calibration box and the session bar float over it at the bottom, in a translucent
+    // card, so they never take space from the scene. On the guide page they stay in the flow.
     Column(
       modifier = Modifier
         .fillMaxSize()
@@ -249,13 +250,31 @@ internal fun PracticeTab(
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Box(modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) { picker() }
-      page(Modifier.weight(1f).fillMaxWidth())
-      Column(
-        modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        calibrationControls()
-        sessionButtons()
+      if (kind.isScene) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+          page(Modifier.fillMaxSize())
+          Column(
+            modifier = Modifier
+              .align(Alignment.BottomCenter)
+              .cappedWidth(COLUMN_MAX_WIDTH)
+              .padding(bottom = 12.dp)
+              .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+              .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            calibrationControls()
+            sessionButtons()
+          }
+        }
+      } else {
+        page(Modifier.weight(1f).fillMaxWidth())
+        Column(
+          modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH),
+          verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+          calibrationControls()
+          sessionButtons()
+        }
       }
     }
   }

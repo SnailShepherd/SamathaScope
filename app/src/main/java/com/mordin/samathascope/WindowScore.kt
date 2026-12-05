@@ -50,7 +50,7 @@ internal class SessionStats {
           drifted = false
         }
       }
-      StateLabel.MIND_WANDERING, StateLabel.SINKING -> drifted = true
+      StateLabel.MIND_WANDERING, StateLabel.SINKING, StateLabel.OFF_OBJECT -> drifted = true
       else -> Unit
     }
     lastWindowAtMs = atMs
@@ -69,10 +69,11 @@ internal fun SmoothedOutput.metricHistorySample(eSenseMeditation: Int, eSenseAtt
     PlotType.SETTLEDNESS to settledness,
     PlotType.CONTROL to control,
     PlotType.ALERTNESS to alertness,
+    PlotType.DRIFT_SCORE to probabilities.drift,
     PlotType.SINKING_SCORE to displayedSinkingScore,
     PlotType.ARTEFACT_SCORE to artefactScore,
     PlotType.QUALITY_CONFIDENCE to qualityConfidence,
-    PlotType.EFFORTFUL_FOCUS_SCORE to probabilities.effortfulFocus,
+    PlotType.FRONTAL_TENSION to frontalTension,
     PlotType.MIND_WANDERING_SCORE to probabilities.mindWandering,
     PlotType.ESENSE_MEDITATION to eSenseMeditation.toFloat(),
     PlotType.ESENSE_ATTENTION to eSenseAttention.toFloat(),
@@ -115,7 +116,7 @@ internal fun recordedFeatureRow(
   smoothedProbabilities = smoothed.probabilities,
   rawStateLabel = output.rawStateLabel,
   displayedStateLabel = smoothed.displayedState,
-  sinkingEvidence = output.sinkingEvidence,
+  driftEvidence = output.driftEvidence,
   displayedSinkingScore = smoothed.displayedSinkingScore,
   alertness = smoothed.alertness,
   control = smoothed.control,
@@ -142,13 +143,18 @@ internal fun UiState.withWindowScore(
   sinkingScore = smoothed.displayedSinkingScore,
   artefactScore = smoothed.artefactScore,
   qualityConfidence = smoothed.qualityConfidence,
-  effortfulFocusScore = smoothed.probabilities.effortfulFocus,
+  driftScore = smoothed.probabilities.drift,
   mindWanderingScore = smoothed.probabilities.mindWandering,
+  frontalTension = smoothed.frontalTension,
   displayedStateLabel = smoothed.displayedState,
-  sinkingTarContribution = output.sinkingEvidence.tarContribution,
-  sinkingTbrContribution = output.sinkingEvidence.tbrContribution,
-  sinkingEntropyContribution = output.sinkingEvidence.entropyContribution,
-  sinkingAbrContribution = output.sinkingEvidence.abrContribution,
+  driftTermZTheta = output.driftEvidence.zTheta,
+  driftTermZAlpha = output.driftEvidence.zAlpha,
+  driftTermZBetaLow = output.driftEvidence.zBetaLow,
+  driftTermZAlphaCentroid = output.driftEvidence.zAlphaCentroid,
+  driftTermDrift = output.driftEvidence.drift,
+  driftTermMindWandering = output.driftEvidence.mindWandering,
+  driftTermSinking = output.driftEvidence.sinking,
+  driftTermSettled = output.driftEvidence.settled,
   avgMeditationProxy = stats.averageMeditationProxy,
   timeMeditationProxyOver80Seconds = stats.secondsOver80,
   artefactContact = output.quality.contact,

@@ -22,12 +22,15 @@ data class EegFeatures(
   val pTheta: Float,
   val pAlpha: Float,
   val pBeta: Float,
+  /** Low beta 13-20 Hz: the beta input to the scores; it avoids most of the muscle-heavy 20-40 Hz. */
+  val pBetaLow: Float,
   val pHf: Float,
   val p4To13: Float,
   val p4To30: Float,
   val logTheta: Float,
   val logAlpha: Float,
   val logBeta: Float,
+  val logBetaLow: Float,
   val logHf: Float,
   val relativeTheta: Float,
   val relativeAlpha: Float,
@@ -38,6 +41,8 @@ data class EegFeatures(
   val abr: Float,
   val thetaPeakHz: Float,
   val alphaPeakHz: Float,
+  /** Power-weighted mean frequency over the 7-14 Hz bins (Hz); resolves shifts finer than the bins. */
+  val alphaCentroidHz: Float,
   val spectralEntropy: Float,
   val emg: Float,
   val hfRatio: Float,
@@ -261,11 +266,13 @@ class EegProcessor(
     val pTheta = bandPower(analysisSpectrum, 4f, 8f)
     val pAlpha = bandPower(analysisSpectrum, 8f, 13f)
     val pBeta = bandPower(analysisSpectrum, 13f, 30f)
+    val pBetaLow = bandPower(analysisSpectrum, 13f, 20f)
     val pHf = bandPower(filteredSpectrum, 20f, 40f)
     val p4To13 = bandPower(analysisSpectrum, 4f, 13f)
     val p4To30 = bandPower(analysisSpectrum, 4f, 30f)
     val thetaPeakHz = peakFrequency(analysisSpectrum, 4f, 8f)
     val alphaPeakHz = peakFrequency(analysisSpectrum, 8f, 13f)
+    val alphaCentroidHz = centroidFrequency(analysisSpectrum, 7f, 14f)
     val spectralEntropy = spectralEntropy(analysisSpectrum, 4f, 30f)
     val blinkRateHz = blinks.peaks.size.toFloat() * sampleRateHz.toFloat() / detrended.size.toFloat()
     val clipFraction = clipFraction(rawWindow)
@@ -277,12 +284,14 @@ class EegProcessor(
       pTheta = pTheta,
       pAlpha = pAlpha,
       pBeta = pBeta,
+      pBetaLow = pBetaLow,
       pHf = pHf,
       p4To13 = p4To13,
       p4To30 = p4To30,
       logTheta = ln(pTheta + eps),
       logAlpha = ln(pAlpha + eps),
       logBeta = ln(pBeta + eps),
+      logBetaLow = ln(pBetaLow + eps),
       logHf = ln(pHf + eps),
       relativeTheta = pTheta / (p4To30 + eps),
       relativeAlpha = pAlpha / (p4To30 + eps),
@@ -293,6 +302,7 @@ class EegProcessor(
       abr = ln((pAlpha + eps) / (pBeta + eps)),
       thetaPeakHz = thetaPeakHz,
       alphaPeakHz = alphaPeakHz,
+      alphaCentroidHz = alphaCentroidHz,
       spectralEntropy = spectralEntropy,
       emg = ln((pHf + eps) / (p4To13 + eps)),
       hfRatio = hfRatio,
@@ -461,6 +471,20 @@ class EegProcessor(
     } else {
       bestBin * df
     }
+  }
+
+  /** Power-weighted mean frequency over [startHz, endHz), in Hz; the band's midpoint if it is flat. */
+  private fun centroidFrequency(psd: FloatArray, startHz: Float, endHz: Float): Float {
+    val df = binWidthHz(psd)
+    val range = binRange(psd, startHz, endHz)
+    var totalPower = 0f
+    var weighted = 0f
+    for (bin in range) {
+      val power = psd[bin]
+      totalPower += power
+      weighted += power * bin * df
+    }
+    return if (totalPower <= 0f) (startHz + endHz) / 2f else weighted / totalPower
   }
 
   private fun spectralEntropy(psd: FloatArray, startHz: Float, endHz: Float): Float {
