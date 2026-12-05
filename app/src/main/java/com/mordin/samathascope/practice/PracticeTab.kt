@@ -1,7 +1,15 @@
 package com.mordin.samathascope.practice
 
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.Surface
+import com.mordin.samathascope.SessionClosing
+import com.mordin.samathascope.StopUndoRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -72,6 +80,8 @@ internal fun PracticeTab(
   onStartSession: () -> Unit,
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
+  onUndoStop: () -> Unit,
+  onDismissSummary: () -> Unit,
   onSkipCalibration: () -> Unit,
   onStartArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
@@ -85,6 +95,28 @@ internal fun PracticeTab(
   val resetDone = stringResource(R.string.practice_scene_reset_done)
   val undoText = stringResource(R.string.undo)
   val kind = ui.practiceScene
+  // The end of the last sit, shown in place of the controls until Done.
+  val summary = ui.sessionSummary?.takeIf { !ui.sessionRunning }
+  val stopUndoUntil = ui.stopUndoUntilMs
+
+  val resetScene: () -> Unit = {
+    val previous = scenes.reset(kind)
+    val resetGeneration = generationValue
+    resetCount++
+    if (ui.sessionRunning) onSceneEvents(kind, listOf(SceneEvent("scene_reset")))
+    // A tall tower can be lost to a stray tap, so the reset can be taken back.
+    if (previous != null) {
+      scope.launch {
+        if (snackbar?.showSnackbar(resetDone, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+          // The generation is read now, at Undo: a session started meanwhile wins.
+          if (generation.value == resetGeneration) {
+            scenes.restore(kind, previous, resetGeneration)
+            resetCount++
+          }
+        }
+      }
+    }
+  }
 
   // The screen must not time out while the user watches a scene during a session.
   val view = LocalView.current
@@ -133,88 +165,107 @@ internal fun PracticeTab(
             .fillMaxSize()
             .testTag("practice_scene_canvas"),
         )
-        Text(
-          text = practiceStatus(ui),
-          style = MaterialTheme.typography.bodySmall,
-          color = Color.White.copy(alpha = 0.92f),
+        // The status on the left; Reset, which acts on the scene rather than the sit, on the right.
+        // Neither while the closing lines show: the end of a sit stays quiet.
+        if (summary == null) Row(
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
           modifier = Modifier
             .align(Alignment.TopStart)
-            .padding(12.dp)
-            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+          Text(
+            text = practiceStatus(ui),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.92f),
+            modifier = Modifier
+              .weight(1f, fill = false)
+              .background(Color.Black.copy(alpha = 0.45f), PillShape)
+              .padding(horizontal = 12.dp, vertical = 6.dp),
+          )
+          Surface(
+            onClick = resetScene,
+            shape = PillShape,
+            color = Color.Black.copy(alpha = 0.45f),
+            contentColor = Color.White.copy(alpha = 0.92f),
+            modifier = Modifier
+              .padding(start = 8.dp)
+              .testTag("practice_reset_scene"),
+          ) {
+            Text(
+              stringResource(R.string.practice_reset_scene),
+              style = MaterialTheme.typography.labelLarge,
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+          }
+        }
       }
     } else {
       PracticeGuide(modifier = modifier)
     }
   }
 
+  // Start alone before a sit; during one, Pause leads and Stop is the quieter, outlined choice. A
+  // pending stop shows its Undo instead.
   val sessionButtons: @Composable () -> Unit = {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-      if (!ui.sessionRunning) {
-        CompactActionButton(
-          label = stringResource(R.string.start_session),
-          enabled = ui.eegStreamReady,
-          filled = true,
-          onClick = onStartSession,
-          modifier = Modifier
-            .weight(2f)
-            .height(48.dp)
-            .testTag("practice_start_session"),
-        )
-      } else {
+    when {
+      !ui.sessionRunning -> CompactActionButton(
+        label = stringResource(R.string.start_session),
+        enabled = ui.eegStreamReady,
+        filled = true,
+        onClick = onStartSession,
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(48.dp)
+          .testTag("practice_start_session"),
+      )
+      stopUndoUntil != null -> StopUndoRow(untilMs = stopUndoUntil, onUndo = onUndoStop)
+      else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         CompactActionButton(
           label = stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session),
           enabled = true,
-          filled = false,
+          filled = true,
           onClick = onTogglePause,
-          modifier = Modifier.weight(1f).height(48.dp),
+          modifier = Modifier
+            .weight(2f)
+            .height(48.dp)
+            .testTag("practice_pause_session"),
         )
         CompactActionButton(
           label = stringResource(R.string.stop_session),
           enabled = true,
           filled = false,
           onClick = onStopSession,
-          modifier = Modifier.weight(1f).height(48.dp),
+          modifier = Modifier
+            .weight(1f)
+            .height(48.dp)
+            .testTag("practice_stop_session"),
         )
       }
-      if (kind.isScene) CompactActionButton(
-        label = stringResource(R.string.practice_reset_scene),
-        enabled = true,
-        filled = false,
-        onClick = {
-          val previous = scenes.reset(kind)
-          val resetGeneration = generationValue
-          resetCount++
-          if (ui.sessionRunning) onSceneEvents(kind, listOf(SceneEvent("scene_reset")))
-          // A tall tower can be lost to a stray tap, so the reset can be taken back.
-          if (previous != null) {
-            scope.launch {
-              if (snackbar?.showSnackbar(resetDone, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-                // The generation is read now, at Undo: a session started meanwhile wins.
-                if (generation.value == resetGeneration) {
-                  scenes.restore(kind, previous, resetGeneration)
-                  resetCount++
-                }
-              }
-            }
-          }
-        },
-        modifier = Modifier
-          .weight(1f)
-          .height(48.dp)
-          .testTag("practice_reset_scene"),
-      )
     }
   }
 
   val calibrationControls: @Composable () -> Unit = {
-    CalibrationControls(
-      ui = ui,
-      onSkipCalibration = onSkipCalibration,
-      onStartArtefactCalibration = onStartArtefactCalibration,
-      onSkipArtefactCalibration = onSkipArtefactCalibration,
-    )
+    // Nothing to calibrate while the sit is ending.
+    if (stopUndoUntil == null) {
+      CalibrationControls(
+        ui = ui,
+        onSkipCalibration = onSkipCalibration,
+        onStartArtefactCalibration = onStartArtefactCalibration,
+        onSkipArtefactCalibration = onSkipArtefactCalibration,
+      )
+    }
+  }
+
+  // The controls in the flow (beside the scene, or under the guide), or the closing lines in their place.
+  val controlsInFlow: @Composable () -> Unit = {
+    if (summary != null) {
+      SessionClosing(summary, onDone = onDismissSummary, doneTag = "practice_summary_done")
+    } else {
+      calibrationControls()
+      sessionButtons()
+    }
   }
 
   if (layout.sideBySide) {
@@ -235,14 +286,14 @@ internal fun PracticeTab(
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
         picker()
-        calibrationControls()
-        sessionButtons()
+        controlsInFlow()
       }
     }
   } else {
     // A phone held upright (or a tablet held upright): the scene fills the width and the whole
-    // height; the calibration box and the session bar float over it at the bottom, in a translucent
-    // card, so they never take space from the scene. On the guide page they stay in the flow.
+    // height; the calibration box and the session bar sit over its bottom edge, in a translucent
+    // band from side to side, so they never take space from the scene. On the guide page they stay
+    // in the flow.
     Column(
       modifier = Modifier
         .fillMaxSize()
@@ -251,19 +302,33 @@ internal fun PracticeTab(
     ) {
       Box(modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) { picker() }
       if (kind.isScene) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(
+          modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            // The band follows the scene's rounded corners.
+            .clip(RoundedCornerShape(16.dp)),
+        ) {
           page(Modifier.fillMaxSize())
-          Column(
-            modifier = Modifier
-              .align(Alignment.BottomCenter)
-              .cappedWidth(COLUMN_MAX_WIDTH)
-              .padding(bottom = 12.dp)
-              .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-              .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            calibrationControls()
-            sessionButtons()
+          if (summary != null) {
+            // Once the scene has begun to settle (the candle snuffed), the end of the sit fades in
+            // where the controls were.
+            val shown = remember(summary) { MutableTransitionState(false).apply { targetState = true } }
+            // Qualified: inside the Column, the ColumnScope variant would be picked and fail.
+            androidx.compose.animation.AnimatedVisibility(
+              visibleState = shown,
+              enter = fadeIn(tween(durationMillis = 800, delayMillis = 1_500, easing = LinearOutSlowInEasing)),
+              modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+              SceneBand(scrimAlpha = 0.55f) {
+                SessionClosing(summary, onDone = onDismissSummary, doneTag = "practice_summary_done", onScene = true)
+              }
+            }
+          } else {
+            SceneBand(scrimAlpha = 0.35f, modifier = Modifier.align(Alignment.BottomCenter)) {
+              calibrationControls()
+              sessionButtons()
+            }
           }
         }
       } else {
@@ -272,13 +337,34 @@ internal fun PracticeTab(
           modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH),
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-          calibrationControls()
-          sessionButtons()
+          controlsInFlow()
         }
       }
     }
   }
 }
+
+/**
+ * A translucent band across the bottom of a scene, edge to edge; on a wide screen its content keeps
+ * to the column width, centred.
+ */
+@Composable
+private fun SceneBand(scrimAlpha: Float, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+  Box(
+    modifier = modifier
+      .fillMaxWidth()
+      .background(Color.Black.copy(alpha = scrimAlpha))
+      .padding(12.dp),
+  ) {
+    Column(
+      modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+      content = content,
+    )
+  }
+}
+
+private val PillShape = RoundedCornerShape(999.dp)
 
 /** Skip for the clean baseline, then the optional artefact capture, as on the Dashboard. */
 @Composable

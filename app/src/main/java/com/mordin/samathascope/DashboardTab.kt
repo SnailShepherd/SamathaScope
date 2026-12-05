@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.res.pluralStringResource
 import com.mordin.samathascope.practice.tower.InkRidges
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -78,11 +77,11 @@ internal fun DashboardTab(
   onConnectToggle: () -> Unit,
   onDebugRawLoopEnabledChange: (Boolean) -> Unit,
   onStartSession: () -> Unit,
-  onSessionModeChange: (SessionMode) -> Unit,
-  onAutoEyesModeChange: (Boolean) -> Unit,
+  onEyesChoiceChange: (EyesChoice) -> Unit,
   onSkipCalibration: () -> Unit,
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
+  onUndoStop: () -> Unit,
   onToggleMetric: (PlotType) -> Unit,
   onFocusMetricInfo: (PlotType) -> Unit,
   onPanRawPlot: (Int) -> Unit,
@@ -102,11 +101,11 @@ internal fun DashboardTab(
     SitCard(
       ui = ui,
       onStartSession = onStartSession,
-      onSessionModeChange = onSessionModeChange,
-      onAutoEyesModeChange = onAutoEyesModeChange,
+      onEyesChoiceChange = onEyesChoiceChange,
       onSkipCalibration = onSkipCalibration,
       onTogglePause = onTogglePause,
       onStopSession = onStopSession,
+      onUndoStop = onUndoStop,
       onStartArtefactCalibration = onStartArtefactCalibration,
       onLaterArtefactCalibration = onLaterArtefactCalibration,
       onSkipArtefactCalibration = onSkipArtefactCalibration,
@@ -363,11 +362,11 @@ private fun DebugReplayToggle(ui: UiState, onDebugRawLoopEnabledChange: (Boolean
 private fun SitCard(
   ui: UiState,
   onStartSession: () -> Unit,
-  onSessionModeChange: (SessionMode) -> Unit,
-  onAutoEyesModeChange: (Boolean) -> Unit,
+  onEyesChoiceChange: (EyesChoice) -> Unit,
   onSkipCalibration: () -> Unit,
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
+  onUndoStop: () -> Unit,
   onStartArtefactCalibration: () -> Unit,
   onLaterArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
@@ -378,9 +377,10 @@ private fun SitCard(
   InkWashCard {
     val summary = ui.sessionSummary
     if (summary != null && !ui.sessionRunning) {
-      SessionClosing(summary, onDismissSummary)
+      SessionClosing(summary, onDone = onDismissSummary, doneTag = "dashboard_summary_done")
       return@InkWashCard
     }
+    val stopUndoUntil = ui.stopUndoUntilMs
 
     // What is happening, in one glance.
     when {
@@ -422,33 +422,40 @@ private fun SitCard(
       }
     }
 
-    // Eyes state: chosen before the sit, switchable during it (not while calibrating).
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text(stringResource(R.string.session_mode_label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-      InfoButton(stringResource(R.string.session_mode_label), stringResource(R.string.session_mode_helper))
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      SessionMode.entries.forEach { mode ->
-        CompactActionButton(
+    // Eyes: chosen before the sit, switchable during it (not while calibrating), with one line that
+    // says what the choice does now.
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+      Text(stringResource(R.string.eyes_label), style = MaterialTheme.typography.labelLarge)
+      ChoiceRow(EyesChoice.entries) { choice, itemModifier ->
+        ChoiceButton(
           label = stringResource(
-            when (mode) {
-              SessionMode.EYES_CLOSED -> R.string.session_mode_eyes_closed
-              SessionMode.EYES_OPEN -> R.string.session_mode_eyes_open
+            when (choice) {
+              EyesChoice.AUTO -> R.string.eyes_auto
+              EyesChoice.OPEN -> R.string.session_mode_eyes_open
+              EyesChoice.CLOSED -> R.string.session_mode_eyes_closed
             }
           ),
+          selected = ui.eyesChoice == choice,
           enabled = !ui.calibrating,
-          filled = ui.sessionMode == mode,
-          onClick = { onSessionModeChange(mode) },
-          modifier = Modifier.weight(1f),
+          onClick = { onEyesChoiceChange(choice) },
+          modifier = itemModifier.testTag("dashboard_eyes_${choice.storageKey}"),
         )
       }
+      Text(
+        stringResource(
+          when {
+            ui.calibrating -> R.string.eyes_line_calibrating
+            ui.eyesChoice != EyesChoice.AUTO -> R.string.eyes_line_fixed
+            !ui.sessionRunning -> R.string.eyes_line_auto
+            ui.sessionMode == SessionMode.EYES_OPEN -> R.string.eyes_line_auto_now_open
+            else -> R.string.eyes_line_auto_now_closed
+          }
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("dashboard_eyes_line"),
+      )
     }
-    LabeledCheckbox(
-      checked = ui.autoEyesMode,
-      label = stringResource(R.string.auto_eyes_mode),
-      onCheckedChange = onAutoEyesModeChange,
-      modifier = Modifier.testTag("dashboard_auto_eyes_mode"),
-    )
 
     if (ui.sessionRunning && !ui.calibrating) {
       // A drowsy baseline: scoring against it understates sinking, so offer a fresh calibration.
@@ -508,6 +515,8 @@ private fun SitCard(
       ) {
         Text(stringResource(R.string.start_session), style = MaterialTheme.typography.titleMedium)
       }
+    } else if (stopUndoUntil != null) {
+      StopUndoRow(untilMs = stopUndoUntil, onUndo = onUndoStop)
     } else {
       if (ui.calibrating) {
         OutlinedButton(
@@ -546,56 +555,16 @@ private fun SitCard(
       )
     }
 
-    ArtefactCalibrationCallout(
-      ui = ui,
-      onStartArtefactCalibration = onStartArtefactCalibration,
-      onLaterArtefactCalibration = onLaterArtefactCalibration,
-      onSkipArtefactCalibration = onSkipArtefactCalibration,
-    )
+    if (stopUndoUntil == null) {
+      ArtefactCalibrationCallout(
+        ui = ui,
+        onStartArtefactCalibration = onStartArtefactCalibration,
+        onLaterArtefactCalibration = onLaterArtefactCalibration,
+        onSkipArtefactCalibration = onSkipArtefactCalibration,
+      )
+    }
   }
 }
-
-/**
- * The end of a sit, remembered gently: how long, how long settled, how often the mind came back.
- * No score: the returns are the practice.
- */
-@Composable
-private fun ColumnScope.SessionClosing(summary: SessionSummary, onDismiss: () -> Unit) {
-  Text(stringResource(R.string.summary_title, duration(summary.durationSec)), style = MaterialTheme.typography.headlineSmall)
-  // Only what happened: a line saying "0" reads as a verdict on a short or restless sit.
-  if (summary.settledSec > 0) {
-    Text(stringResource(R.string.summary_settled, duration(summary.settledSec)), style = MaterialTheme.typography.bodyLarge)
-  }
-  if (summary.returns > 0) {
-    Text(
-      pluralStringResource(R.plurals.summary_returns, summary.returns, summary.returns),
-      style = MaterialTheme.typography.bodyLarge,
-    )
-  }
-  Text(
-    stringResource(R.string.summary_note),
-    style = MaterialTheme.typography.bodyMedium,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-  )
-  OutlinedButton(
-    onClick = onDismiss,
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(48.dp)
-      .testTag("dashboard_summary_done"),
-  ) {
-    Text(stringResource(R.string.summary_done))
-  }
-}
-
-/** A sit's length as the closing card says it: seconds under a minute, then whole minutes. */
-@Composable
-private fun duration(seconds: Int): String =
-  if (seconds < 60) {
-    pluralStringResource(R.plurals.duration_seconds, seconds, seconds)
-  } else {
-    pluralStringResource(R.plurals.duration_minutes, seconds / 60, seconds / 60)
-  }
 
 /** Elapsed time as a clock, m:ss (h:mm:ss past an hour). */
 private fun clock(seconds: Int): String {

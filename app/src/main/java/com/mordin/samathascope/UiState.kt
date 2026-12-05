@@ -71,6 +71,30 @@ enum class SessionMode(val storageValue: String) {
   }
 }
 
+/**
+ * The Eyes control: [AUTO] follows the app's visibility (open on screen, closed off it); [OPEN] and
+ * [CLOSED] hold one state for the whole sit. Stored as the auto flag plus the fixed [SessionMode].
+ */
+enum class EyesChoice(val storageKey: String, val fixedMode: SessionMode?) {
+  AUTO("auto", null),
+  OPEN("open", SessionMode.EYES_OPEN),
+  CLOSED("closed", SessionMode.EYES_CLOSED);
+
+  /** The eyes state a sit starts in. Auto starts open while the app is on screen, as it always is at Start. */
+  fun startingState(appVisible: Boolean): SessionMode =
+    fixedMode ?: if (appVisible) SessionMode.EYES_OPEN else SessionMode.EYES_CLOSED
+
+  companion object {
+    fun of(auto: Boolean, mode: SessionMode): EyesChoice = when {
+      auto -> AUTO
+      mode == SessionMode.EYES_OPEN -> OPEN
+      else -> CLOSED
+    }
+
+    fun of(mode: SessionMode): EyesChoice = of(auto = false, mode = mode)
+  }
+}
+
 enum class CalibrationPhase {
   EYES_OPEN,
   EYES_CLOSED,
@@ -142,9 +166,15 @@ data class UiState(
   val rawPlotOffsetSeconds: Int = 0,
   val metricPlotOffsetSeconds: Int = 0,
 
+  /** During a sit, the eyes state scored against; outside one, the remembered fixed state. */
   val sessionMode: SessionMode = SessionMode.EYES_CLOSED,
   val sessionRunning: Boolean = false,
   val sessionPaused: Boolean = false,
+  /**
+   * Stop was pressed: the sit is paused and ends at this time (elapsedRealtime, ms) unless Undo is
+   * pressed first. Null when no stop is pending.
+   */
+  val stopUndoUntilMs: Long? = null,
   /** True when the session was paused because another app took the audio output. */
   val pausedByAudioFocus: Boolean = false,
   val calibrating: Boolean = false,
@@ -207,8 +237,11 @@ data class UiState(
   val soundscape: SoundscapeSettings = SoundscapeSettings(),
   /** Overall feedback volume, dB. */
   val gMaxDb: Int = -3,
-  /** Switch eyes open/closed during a session by whether the app is on screen. */
-  val autoEyesMode: Boolean = true,
+  /**
+   * The Eyes control's choice: the remembered one outside a sit, that sit's own during one (a change
+   * during a sit lasts for that sit only). [sessionMode] is the eyes state in use.
+   */
+  val eyesChoice: EyesChoice = EyesChoice.AUTO,
   val notch50Enabled: Boolean = false,
 
   val audioRunning: Boolean = false,

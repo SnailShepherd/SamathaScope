@@ -51,6 +51,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val sessionModeStore = createSessionModeStore(ctx)
   private val userSettingsStore = createUserSettingsStore(ctx)
   private val initialSettings = userSettingsStore.load()
+  /**
+   * The Eyes choice a sit starts with, as set outside a sit. A change during a sit lives only in
+   * [UiState.eyesChoice] and is dropped when the sit ends.
+   */
+  private var rememberedEyesChoice = EyesChoice.of(initialSettings.autoEyesMode, sessionModeStore.load())
   private val debugRawLoopStore = createDebugRawLoopStore(ctx)
   /** Loaded off the main thread in init; null until then or if there is none. */
   private var debugRawLoopRecord: DebugRawLoopRecord? = null
@@ -71,7 +76,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       themeMode = initialSettings.themeMode,
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
       practiceScene = initialSettings.practiceScene,
-      autoEyesMode = initialSettings.autoEyesMode,
+      eyesChoice = rememberedEyesChoice,
       soundscape = initialSettings.soundscape,
     )
   )
@@ -109,6 +114,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   /** Contamination of the last [RECENT_WINDOWS] scored windows, for the signal level. */
   private val recentContamination = ArrayDeque<Boolean>(RECENT_WINDOWS)
   private var autoEyesJob: Job? = null
+  /** Ends the sit when a pending [requestStop] runs out; null when no stop is pending. */
+  private var stopJob: Job? = null
+  /** Whether the sit was already paused when Stop was pressed, so Undo leaves it that way. */
+  private var pausedBeforeStop = false
   /** The Settings preview's own sound, separate from the session's. */
   private var previewAudio: FeedbackAudio? = null
 
@@ -125,7 +134,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         themeMode = state.themeMode,
         developerOptionsEnabled = state.developerOptionsEnabled,
         practiceScene = state.practiceScene,
-        autoEyesMode = state.autoEyesMode,
+        autoEyesMode = rememberedEyesChoice == EyesChoice.AUTO,
         soundscape = state.soundscape,
       )
     )
@@ -272,21 +281,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private fun nowMs(): Long = SystemClock.elapsedRealtime()
 
   /**
-   * Before a session: the eyes state to start with (remembered). During a session: switches the eyes
-   * state now, scoring against the matching baseline from then on.
+   * The Eyes control. Outside a sit: the choice the next sit starts with, remembered. During a sit:
+   * that sit's choice only; Open or Closed switches now, scoring against the matching baseline from
+   * then on, and Auto follows the app's visibility again. Ignored while calibrating, which records
+   * both states itself.
    */
-  fun setSessionMode(mode: SessionMode) = synchronized(lock) {
-    if (_ui.value.sessionRunning) {
-      switchSessionMode(mode, automatic = false)
+  fun setEyesChoice(choice: EyesChoice) = synchronized(lock) {
+    val ui = _ui.value
+    if (!ui.sessionRunning) {
+      rememberedEyesChoice = choice
+      choice.fixedMode?.let { mode ->
+        sessionModeStore.save(mode)
+        _ui.update { it.copy(sessionMode = mode) }
+      }
+      _ui.update { it.copy(eyesChoice = choice) }
+      persistUserSettings()
       return@synchronized
     }
-    _ui.update { it.copy(sessionMode = mode) }
-    sessionModeStore.save(mode)
-  }
-
-  fun setAutoEyesMode(value: Boolean) = synchronized(lock) {
-    _ui.update { it.copy(autoEyesMode = value) }
-    persistUserSettings()
+    if (ui.calibrating) return@synchronized
+    _ui.update { it.copy(eyesChoice = choice) }
+    choice.fixedMode?.let { switchSessionMode(it, automatic = false) }
     scheduleAutoEyesMode()
   }
 
@@ -309,7 +323,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     autoEyesJob?.cancel()
     autoEyesJob = null
     val ui = _ui.value
-    if (!ui.autoEyesMode || !ui.sessionRunning || ui.calibrating) return
+    if (ui.eyesChoice != EyesChoice.AUTO || !ui.sessionRunning || ui.calibrating) return
     val target = if (appVisible) SessionMode.EYES_OPEN else SessionMode.EYES_CLOSED
     if (ui.sessionMode == target) return
     autoEyesJob = viewModelScope.launch {
@@ -519,8 +533,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   /**
-   * [mode] is the eyes state for this session only (Practice uses eyes open); null uses automatic
-   * eyes mode's eyes open, or the remembered state. It is never saved.
+   * [mode] is the eyes state for this session only (Practice uses eyes open); null starts as the
+   * remembered Eyes choice says (Auto starts open, the app being on screen). It is never saved.
    */
   fun startSession(mode: SessionMode? = null) {
     stopSoundPreview()
@@ -531,7 +545,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       eegProcessor.setNotchEnabled(_ui.value.notch50Enabled)
       // Calibrate the eyes state the session will use first, so a skip after that half is enough.
       // The session starts in that state too, so calibration finishes with its baseline.
-      val firstHalf = mode ?: if (_ui.value.autoEyesMode) SessionMode.EYES_OPEN else _ui.value.sessionMode
+      val firstHalf = mode ?: rememberedEyesChoice.startingState(appVisible)
+      // The sit's own choice: the remembered one, unless a fixed state was overridden for this sit
+      // (Practice starting open), so the Eyes control shows the state really in use. Auto stays Auto.
+      val sitEyesChoice = if (rememberedEyesChoice == EyesChoice.AUTO) EyesChoice.AUTO else EyesChoice.of(firstHalf)
       calibration.reset(firstHalf)
       val firstPhase = calibrationPhaseOf(firstHalf)
       scorer.reset()
@@ -583,7 +600,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(
           sessionRunning = true,
           sessionPaused = false,
+          stopUndoUntilMs = null,
           sessionMode = firstHalf,
+          eyesChoice = sitEyesChoice,
           calibrating = true,
           calibrationPhase = firstPhase,
           calibrationInstruction = calibrationInstructionFor(firstPhase, calibration.calibrationSeconds),
@@ -676,7 +695,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
+  /** Ends the sit now, with no chance to undo: for code paths and tests. The Stop button uses [requestStop]. */
   fun stopSession() = synchronized(lock) { stopSessionLocked() }
+
+  /**
+   * The Stop button: the sit pauses at once (the sound fades, the scene stills) and ends after
+   * [STOP_UNDO_MS] unless [undoStop] comes first, so a stray tap cannot end a long sit.
+   */
+  fun requestStop() = synchronized(lock) {
+    val ui = _ui.value
+    if (!ui.sessionRunning || ui.stopUndoUntilMs != null) return@synchronized
+    pausedBeforeStop = ui.sessionPaused
+    if (!ui.sessionPaused) pauseLocked()
+    _ui.update { it.copy(stopUndoUntilMs = nowMs() + STOP_UNDO_MS) }
+    stopJob = viewModelScope.launch {
+      delay(STOP_UNDO_MS)
+      synchronized(lock) {
+        stopJob = null
+        if (_ui.value.stopUndoUntilMs != null) stopSessionLocked()
+      }
+    }
+  }
+
+  /** Takes back a pending [requestStop]: the sit carries on, paused only if it was paused before. */
+  fun undoStop() = synchronized(lock) {
+    if (_ui.value.stopUndoUntilMs == null) return@synchronized
+    stopJob?.cancel()
+    stopJob = null
+    _ui.update { it.copy(stopUndoUntilMs = null) }
+    if (!pausedBeforeStop && _ui.value.sessionRunning) resumeLocked()
+  }
 
   /** Closes the drowsy-baseline note shown after a calibration that measured slow alpha. */
   fun dismissBaselineDrowsyNotice() = synchronized(lock) {
@@ -710,6 +758,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     sessionJob?.cancel()
     sessionJob = null
+    stopJob?.cancel()
+    stopJob = null
     if (_ui.value.sessionRunning) SessionKeepAliveService.stop(ctx)
 
     BellSoundPlayer.stopTask()
@@ -735,9 +785,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       it.copy(
         sessionRunning = false,
         sessionPaused = false,
+        stopUndoUntilMs = null,
         pausedByAudioFocus = false,
-        // Switches during the session don't change the remembered starting state.
+        // Switches during the session don't change the remembered starting state or choice.
         sessionMode = sessionModeStore.load(),
+        eyesChoice = rememberedEyesChoice,
         recordingActive = false,
         calibrating = false,
         calibrationPhase = null,
@@ -756,7 +808,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun togglePause() = synchronized(lock) {
-    if (!_ui.value.sessionRunning) return@synchronized
+    // While a stop is pending, Undo is the only way back.
+    if (!_ui.value.sessionRunning || _ui.value.stopUndoUntilMs != null) return@synchronized
     if (_ui.value.sessionPaused) resumeLocked() else pauseLocked()
   }
 
@@ -1745,6 +1798,8 @@ internal fun calibrationEyesClosedCountdownValue(remainingSeconds: Int): Int? {
 
 /** Plot window choices in seconds; [WHOLE_SESSION_WINDOW] shows everything since the session began. */
 internal const val WHOLE_SESSION_WINDOW = 0
+/** How long Stop waits for Undo before the sit ends. */
+internal const val STOP_UNDO_MS = 5_000L
 /** A session shorter than this gets no closing card. */
 private const val SUMMARY_MIN_SECONDS = 30
 /**

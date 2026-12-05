@@ -42,6 +42,7 @@
   <string name="pause_session">Pause</string>
   <string name="resume_session">Resume</string>
   <string name="stop_session">Stop</string>
+  <string name="stop_pending">Session ending</string>
   <string name="session_start_blocked_connecting">The app is still connecting to the headset.</string>
   <string name="session_start_blocked_disconnected">Connect the headset first.</string>
   <string name="session_start_blocked_wrong_rate">The headset is not sending 512 samples per second, so a session cannot start. See the Headset card.</string>
@@ -93,10 +94,15 @@
   <string name="personalized_emg_label">Personalised EMG reference</string>
   <string name="esense_line">eSense Attention: %1$d   eSense Meditation: %2$d</string>
 
-  <string name="session_mode_label">Eyes state during the session</string>
+  <string name="eyes_label">Eyes</string>
+  <string name="eyes_auto">Auto</string>
+  <string name="eyes_line_auto">Open while the app is on screen, closed when it isn\'t.</string>
+  <string name="eyes_line_auto_now_open">Open now. Switches to closed when the app leaves the screen.</string>
+  <string name="eyes_line_auto_now_closed">Closed now. Switches to open when the app is back on screen.</string>
+  <string name="eyes_line_fixed">You can switch during the sit.</string>
+  <string name="eyes_line_calibrating">Calibration records both. Your choice applies when it ends.</string>
   <string name="session_mode_eyes_closed">Closed</string>
   <string name="session_mode_eyes_open">Open</string>
-  <string name="session_mode_helper">Calibration records both, and you can switch during a session.\n\nAutomatically: \"Open\" while the app is on screen, \"Closed\" otherwise.</string>
   <string name="section_feedback_source">Session feedback source</string>
 
   <string name="settings_audio_title">Audio</string>
@@ -446,7 +452,6 @@
   <string name="bed_curve_early">Early</string>
   <string name="bed_curve_helper">Early: it starts fading as soon as you begin to settle. \n\nLate: it stays until you are clearly settled, then fades quickly.</string>
   <string name="settings_session_title">Session</string>
-  <string name="auto_eyes_mode">Switch automatically</string>
   <string name="feedback_source_helper">The metric that drives the sound and the Practice games.</string>
   <string name="drop_kind_title">Sound</string>
   <string name="drop_kind_bamboo">Bamboo</string>

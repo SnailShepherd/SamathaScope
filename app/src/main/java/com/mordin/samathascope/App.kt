@@ -13,6 +13,8 @@ import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,6 +75,13 @@ private fun MainScreen(vm: MainViewModel) {
   val scope = rememberCoroutineScope()
 
   val permissions = remember { arrayOf(Manifest.permission.BLUETOOTH_CONNECT) }
+
+  // Back during a sit (or with the headset linked) leaves the app the way Home does. Finishing the
+  // activity would clear the view model and end the sit and the link with it. Android already does
+  // this when the app was opened from its launcher icon, but not when it was opened another way
+  // (Assistant, App info, a development install).
+  val activity = LocalActivity.current
+  BackHandler(enabled = ui.sessionRunning || ui.connected) { activity?.moveTaskToBack(true) }
 
   val shareFailedMessage = stringResource(R.string.share_failed)
   val shareChooserTitle = stringResource(R.string.share_chooser_title)
@@ -139,11 +148,11 @@ private fun MainScreen(vm: MainViewModel) {
             onConnectToggle = { if (ui.connected) vm.disconnect() else vm.connect() },
             onDebugRawLoopEnabledChange = vm::setDebugRawLoopEnabled,
             onStartSession = startSession,
-            onSessionModeChange = vm::setSessionMode,
-            onAutoEyesModeChange = vm::setAutoEyesMode,
+            onEyesChoiceChange = vm::setEyesChoice,
             onSkipCalibration = vm::skipCalibration,
             onTogglePause = vm::togglePause,
-            onStopSession = vm::stopSession,
+            onStopSession = vm::requestStop,
+            onUndoStop = vm::undoStop,
             onToggleMetric = vm::toggleVisibleMetric,
             onFocusMetricInfo = vm::focusMetricInfo,
             onPanRawPlot = vm::panRawPlotBy,
@@ -167,7 +176,9 @@ private fun MainScreen(vm: MainViewModel) {
             onSelectScene = vm::setPracticeScene,
             onStartSession = startPracticeSession,
             onTogglePause = vm::togglePause,
-            onStopSession = vm::stopSession,
+            onStopSession = vm::requestStop,
+            onUndoStop = vm::undoStop,
+            onDismissSummary = vm::dismissSessionSummary,
             onSkipCalibration = vm::skipCalibration,
             onStartArtefactCalibration = vm::startArtefactCalibration,
             onSkipArtefactCalibration = vm::skipArtefactCalibration,

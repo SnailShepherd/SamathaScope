@@ -20,7 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -87,16 +89,42 @@ internal fun FittedLabel(text: String, modifier: Modifier = Modifier, style: Tex
 
 private val MIN_FITTED_FONT = 12.sp
 
-/** A compact one-of-several choice button whose label always fits on one line. */
+/**
+ * A compact one-of-several choice button whose label always fits on one line. Its selection is
+ * announced, not only drawn. While disabled, the selected choice keeps its fill (so the current
+ * choice stays readable) and the others fade.
+ */
 @Composable
-internal fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ChoiceButton(
+  label: String,
+  selected: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
   val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+  val choiceModifier = modifier
+    .heightIn(min = MIN_TOUCH)
+    .semantics { this.selected = selected }
   if (selected) {
-    Button(onClick = onClick, contentPadding = padding, modifier = modifier.heightIn(min = MIN_TOUCH)) {
+    val colors = MaterialTheme.colorScheme
+    Button(
+      onClick = onClick,
+      enabled = enabled,
+      contentPadding = padding,
+      colors = ButtonDefaults.buttonColors(disabledContainerColor = colors.primary, disabledContentColor = colors.onPrimary),
+      modifier = choiceModifier,
+    ) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   } else {
-    OutlinedButton(onClick = onClick, contentPadding = padding, modifier = modifier.heightIn(min = MIN_TOUCH)) {
+    OutlinedButton(
+      onClick = onClick,
+      enabled = enabled,
+      contentPadding = padding,
+      colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = disabledContent()),
+      modifier = choiceModifier,
+    ) {
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   }
@@ -125,7 +153,10 @@ internal fun <T> ChoiceRow(
       horizontalArrangement = Arrangement.spacedBy(spacing),
       verticalArrangement = Arrangement.spacedBy(spacing),
       maxItemsInEachRow = perRow.coerceAtLeast(1),
-      modifier = Modifier.fillMaxWidth(),
+      // One group of choices for accessibility services.
+      modifier = Modifier
+        .fillMaxWidth()
+        .selectableGroup(),
     ) {
       options.forEach { option -> item(option, Modifier.weight(1f)) }
     }
