@@ -89,7 +89,12 @@ class FernOverlapTest {
           parents[a.start] != null && parents[a.start] == b.start -> "cousin"
           else -> "far"
         }
-        val names = listOf(a.kind, b.kind).sorted().joinToString("/") { listOf("rachis", "pinna", "pinnule", "leaflet")[it] } + ":" + kin
+        fun kindName(kind: Int) = when (kind) {
+          CrozierFern.RACHIS -> "rachis"
+          CrozierFern.PINNA -> "pinna"
+          else -> "leaflet"
+        }
+        val names = listOf(kindName(a.kind), kindName(b.kind)).sorted().joinToString("/") + ":" + kin
         hits += Hit(fern.zoom, names, p.first, p.second)
       }
     }
