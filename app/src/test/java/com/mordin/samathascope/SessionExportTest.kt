@@ -65,15 +65,15 @@ class SessionExportTest {
   @Test
   fun baselineMetadata_listsMedianAndMadPerFeature() {
     val stat = RobustBaselineStat(median = 0.5f, mad = 0.1f, floor = 0.08f)
-    val baseline = Calibration(stat, stat, stat, stat, stat, stat)
+    val baseline = Calibration(stat, stat, stat, stat, stat, stat, stat, stat, stat)
 
     val meta = baselineMetadata(baseline, skipped = false)
 
     assertThat(meta["calibration"]).isEqualTo("completed")
     assertThat(meta["baseline"]).isEqualTo("calibration")
-    assertThat(meta["baseline_tbr_median"]).isEqualTo("0.500000")
-    assertThat(meta["baseline_emg_mad"]).isEqualTo("0.100000")
-    assertThat(meta.keys.count { it.startsWith("baseline_") }).isEqualTo(12)
+    assertThat(meta["baseline_ln_theta_median"]).isEqualTo("0.500000")
+    assertThat(meta["baseline_alpha_centroid_mad"]).isEqualTo("0.100000")
+    assertThat(meta.keys.count { it.startsWith("baseline_") }).isEqualTo(18)
   }
 
   @Test

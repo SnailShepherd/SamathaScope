@@ -75,10 +75,10 @@ internal class TowerScene(seed: Long) : PracticeScene {
       val c = canvas.nativeCanvas
       painter.drawBackdrop(c, w, h, bottom, scale, restless, game.time, flock, ::sx, ::sy)
 
-      // Best height so far: a faint line, so progress is visible without text.
+      // Best height so far: a quiet line, so progress is visible without text.
       if (game.bestHeight > 0.2) {
         val y = sy(TowerGame.PLINTH_TOP + game.bestHeight)
-        drawLine(Color(p.bestLine), Offset(sx(-0.9), y), Offset(sx(0.9), y), strokeWidth = 2f)
+        drawLine(Color(p.bestLine), Offset(sx(-0.9), y), Offset(sx(0.9), y), strokeWidth = 2.5f)
       }
 
       painter.drawFrozen(c, game, scale, bottom, ::sx, ::sy)

@@ -47,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +94,8 @@ internal fun DashboardTab(
   onLaterArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
   onDismissSummary: () -> Unit,
+  onDismissBaselineDrowsy: () -> Unit,
+  onRecalibrateBaseline: () -> Unit,
 ) {
   val layout = LocalLayoutClass.current
   val sitCard: @Composable () -> Unit = {
@@ -108,6 +111,8 @@ internal fun DashboardTab(
       onLaterArtefactCalibration = onLaterArtefactCalibration,
       onSkipArtefactCalibration = onSkipArtefactCalibration,
       onDismissSummary = onDismissSummary,
+      onDismissBaselineDrowsy = onDismissBaselineDrowsy,
+      onRecalibrateBaseline = onRecalibrateBaseline,
     )
   }
   val headset: @Composable () -> Unit = {
@@ -187,17 +192,33 @@ private fun HeadsetSection(
   onConnectToggle: () -> Unit,
   onDebugRawLoopEnabledChange: (Boolean) -> Unit,
 ) {
-  // Once the signal is flowing there is nothing to do here, so the card folds to one line.
+  // Once the signal is flowing there is nothing to do here, so the card folds to one line — and
+  // stays folded when the stream flickers (Bluetooth delivery with audio sharing is bursty), so
+  // the Dashboard never jumps under the user's eyes. The one line itself reports the status.
   var manage by rememberSaveable { mutableStateOf(false) }
+  var wasWorking by rememberSaveable { mutableStateOf(false) }
   val working = ui.eegStreamReady && ui.connectionError == null && ui.btPermissionGranted
-  if (working && !manage) {
+  SideEffect { if (working) wasWorking = true }
+  if (wasWorking && !manage) {
     Panel {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(
-          stringResource(if (ui.debugRawLoopEnabled) R.string.headset_compact_replay else R.string.headset_compact_live),
-          style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier.weight(1f),
-        )
+        if (working) {
+          Text(
+            stringResource(if (ui.debugRawLoopEnabled) R.string.headset_compact_replay else R.string.headset_compact_live),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+          )
+        } else {
+          // Transient trouble, inline: the stream state in the app's warning colour, still one line.
+          Text(
+            stringResource(eegStreamStatusLabel(ui.eegStreamStatus)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier
+              .weight(1f)
+              .testTag("dashboard_headset_compact_trouble"),
+          )
+        }
         TextButton(onClick = { manage = true }, modifier = Modifier.testTag("dashboard_headset_manage")) {
           Text(stringResource(R.string.headset_manage))
         }
@@ -351,6 +372,8 @@ private fun SitCard(
   onLaterArtefactCalibration: () -> Unit,
   onSkipArtefactCalibration: () -> Unit,
   onDismissSummary: () -> Unit,
+  onDismissBaselineDrowsy: () -> Unit,
+  onRecalibrateBaseline: () -> Unit,
 ) {
   InkWashCard {
     val summary = ui.sessionSummary
@@ -428,6 +451,31 @@ private fun SitCard(
     )
 
     if (ui.sessionRunning && !ui.calibrating) {
+      // A drowsy baseline: scoring against it understates sinking, so offer a fresh calibration.
+      if (ui.baselineDrowsy) {
+        Text(
+          stringResource(R.string.calibration_drowsy_baseline),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag("dashboard_drowsy_baseline"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          CompactActionButton(
+            label = stringResource(R.string.calibration_drowsy_recalibrate),
+            enabled = true,
+            filled = true,
+            onClick = onRecalibrateBaseline,
+            modifier = Modifier.weight(1f),
+          )
+          CompactActionButton(
+            label = stringResource(R.string.calibration_drowsy_keep),
+            enabled = true,
+            filled = false,
+            onClick = onDismissBaselineDrowsy,
+            modifier = Modifier.weight(1f),
+          )
+        }
+      }
       if (ui.baselineProvisional) {
         Text(
           stringResource(R.string.calibration_provisional_baseline),
@@ -751,15 +799,21 @@ private fun DiagnosticsSection(ui: UiState) {
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SETTLEDNESS).plainName), value = ui.settledness, measured = measured)
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.CONTROL).plainName), value = ui.control, measured = measured)
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.ALERTNESS).plainName), value = ui.alertness, measured = measured)
+    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.DRIFT_SCORE).plainName), value = ui.driftScore, measured = measured)
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SINKING_SCORE).plainName), value = ui.sinkingScore, measured = measured)
+    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.FRONTAL_TENSION).plainName), value = ui.frontalTension, measured = measured)
     MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.QUALITY_CONFIDENCE).plainName), value = ui.qualityConfidence, measured = measured)
 
     Spacer(Modifier.height(8.dp))
-    Text(stringResource(R.string.sinking_contributors_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-    SignedValueRow(label = stringResource(R.string.sinking_term_tar), value = ui.sinkingTarContribution, measured = measured)
-    SignedValueRow(label = stringResource(R.string.sinking_term_tbr), value = ui.sinkingTbrContribution, measured = measured)
-    SignedValueRow(label = stringResource(R.string.sinking_term_entropy), value = ui.sinkingEntropyContribution, measured = measured)
-    SignedValueRow(label = stringResource(R.string.sinking_term_abr), value = ui.sinkingAbrContribution, measured = measured)
+    Text(stringResource(R.string.drift_contributors_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+    SignedValueRow(label = stringResource(R.string.drift_term_z_theta), value = ui.driftTermZTheta, measured = measured)
+    SignedValueRow(label = stringResource(R.string.drift_term_z_alpha), value = ui.driftTermZAlpha, measured = measured)
+    SignedValueRow(label = stringResource(R.string.drift_term_z_beta_low), value = ui.driftTermZBetaLow, measured = measured)
+    SignedValueRow(label = stringResource(R.string.drift_term_z_centroid), value = ui.driftTermZAlphaCentroid, measured = measured)
+    SignedValueRow(label = stringResource(R.string.drift_term_drift), value = ui.driftTermDrift, measured = measured)
+    SignedValueRow(label = stringResource(R.string.drift_term_mind_wandering), value = ui.driftTermMindWandering, measured = measured)
+    SignedValueRow(label = stringResource(R.string.drift_term_sinking), value = ui.driftTermSinking, measured = measured)
+    SignedValueRow(label = stringResource(R.string.drift_term_settled), value = ui.driftTermSettled, measured = measured)
 
     Spacer(Modifier.height(8.dp))
     MetricBar(stringResource(R.string.diagnostic_contact), ui.artefactContact, measured = measured)
@@ -1078,7 +1132,7 @@ private fun stateLabelLabel(state: StateLabel): String {
     StateLabel.SIGNAL_CONTAMINATED -> stringResource(R.string.state_signal_contaminated)
     StateLabel.SINKING -> stringResource(R.string.state_sinking)
     StateLabel.SETTLED -> stringResource(R.string.state_settled)
-    StateLabel.EFFORTFUL_FOCUS -> stringResource(R.string.state_effortful_focus)
+    StateLabel.OFF_OBJECT -> stringResource(R.string.state_off_object)
     StateLabel.MIND_WANDERING -> stringResource(R.string.state_mind_wandering)
     StateLabel.UNCERTAIN -> stringResource(R.string.state_uncertain)
   }

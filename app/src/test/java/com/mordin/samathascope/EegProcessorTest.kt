@@ -45,6 +45,35 @@ class EegProcessorTest {
   }
 
   @Test
+  fun alphaCentroid_isThePowerWeightedMeanOverSevenToFourteenHertz() {
+    val pure = pushWindow(EegProcessor(sampleRateHz = 512)) { sampleIndex ->
+      sineSample(sampleIndex, 10.0, amplitude = 500.0)
+    }
+    assertThat(pure!!.alphaCentroidHz).isWithin(0.6f).of(10f)
+
+    // Three times the power at 9 Hz as at 12 Hz, so the centroid sits at (3*9 + 1*12) / 4 = 9.75.
+    val mixed = pushWindow(EegProcessor(sampleRateHz = 512)) { sampleIndex ->
+      sineSample(sampleIndex, 9.0, amplitude = 500.0) +
+        sineSample(sampleIndex, 12.0, amplitude = 500.0 / Math.sqrt(3.0))
+    }
+    assertThat(mixed!!.alphaCentroidHz).isWithin(0.6f).of(9.75f)
+  }
+
+  @Test
+  fun lowBetaBand_isTheLowHalfOfBeta() {
+    val processor = EegProcessor(sampleRateHz = 512)
+    val feature = pushWindow(processor) { sampleIndex ->
+      sineSample(sampleIndex, 25.0, amplitude = 500.0)
+    }
+
+    assertThat(feature).isNotNull()
+    // 25 Hz lies in beta but above low beta (13-20 Hz, half-open), so low beta holds less.
+    assertThat(feature!!.pBetaLow).isLessThan(feature.pBeta)
+    assertThat(feature.logBetaLow).isLessThan(feature.logBeta)
+    assertThat(feature.pBeta).isGreaterThan(feature.pAlpha)
+  }
+
+  @Test
   fun spectralEntropy_isLowerForNarrowbandSignalThanMixedSignal() {
     val narrow = pushWindow(EegProcessor(sampleRateHz = 512)) { sampleIndex ->
       sineSample(sampleIndex, 10.0, amplitude = 500.0)

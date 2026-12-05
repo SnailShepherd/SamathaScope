@@ -49,12 +49,25 @@ class WindowScoreTest {
     assertThat(sample[PlotType.ESENSE_ATTENTION]).isEqualTo(70f)
   }
 
+  @Test
+  fun sessionStats_countsAReturnAfterOffObject() {
+    val stats = SessionStats()
+
+    stats.add(0.5f, atMs = 1_000L, state = StateLabel.OFF_OBJECT)
+    stats.add(0.5f, atMs = 2_000L, state = StateLabel.OFF_OBJECT)
+    stats.add(0.8f, atMs = 3_000L, state = StateLabel.SETTLED)
+    stats.add(0.8f, atMs = 4_000L, state = StateLabel.SETTLED)
+
+    assertThat(stats.returns).isEqualTo(1)
+  }
+
   private fun smoothed(meditationProxy: Float = 0.5f, settledness: Float = 0.5f, alertness: Float = 0.5f) =
     SmoothedOutput(
       probabilities = StateProbabilities(0f, 0.1f, 0.5f, 0.2f, 0.3f, 0.1f),
       alertness = alertness,
       control = 0.5f,
       settledness = settledness,
+      frontalTension = 0.5f,
       artefactScore = 0.1f,
       qualityConfidence = 0.9f,
       meditationProxy = meditationProxy,

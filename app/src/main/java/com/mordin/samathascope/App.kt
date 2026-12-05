@@ -155,6 +155,8 @@ private fun MainScreen(vm: MainViewModel) {
             onStartArtefactCalibration = vm::startArtefactCalibration,
             onLaterArtefactCalibration = vm::dismissArtefactCalibrationOffer,
             onSkipArtefactCalibration = vm::skipArtefactCalibration,
+            onDismissBaselineDrowsy = vm::dismissBaselineDrowsyNotice,
+            onRecalibrateBaseline = vm::recalibrateBaseline,
           )
 
           AppTab.PRACTICE -> PracticeTab(

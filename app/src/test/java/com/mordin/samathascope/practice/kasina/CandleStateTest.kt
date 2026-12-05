@@ -9,8 +9,14 @@ import org.junit.Test
 class CandleStateTest {
   private val dt = 1f / 30f
 
-  private fun burn(candle: CandleState, sec: Float, input: NeuroInput = NeuroInput.IDLE, steadiness: Float = 0.5f) {
-    repeat((sec / dt).toInt()) { candle.burn(dt, input, steadiness, smoke = 0f, desaturation = 0f) }
+  private fun burn(
+    candle: CandleState,
+    sec: Float,
+    input: NeuroInput = NeuroInput.IDLE,
+    steadiness: Float = 0.5f,
+    smoke: Float = 0f,
+  ) {
+    repeat((sec / dt).toInt()) { candle.burn(dt, input, steadiness, smoke, desaturation = 0f) }
   }
 
   @Test
@@ -129,5 +135,18 @@ class CandleStateTest {
     val candle = CandleState()
     candle.snuff()
     assertThat(candle.snuffing).isFalse()
+  }
+
+  @Test
+  fun smoke_dimsTheHaloHarderThanLinearly() {
+    val candle = CandleState()
+    val calm = NeuroInput(0.95f, 0f, SignalQuality.CLEAN, StateLabel.SETTLED, 0f, 1L)
+    burn(candle, 3f, calm, 0.95f, smoke = 0f)
+    // Half smoke must leave the halo well under half of the calm halo would allow (the veil is
+    // squared, not linear): a guttering flame reads clearly as contaminated.
+    burn(candle, 12f, calm, 0.95f, smoke = 0.5f)
+    assertThat(candle.halo).isLessThan(0.25f)
+    burn(candle, 20f, calm, 0.95f, smoke = 1f)
+    assertThat(candle.halo).isLessThan(0.05f)
   }
 }

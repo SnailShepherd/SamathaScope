@@ -61,6 +61,5 @@ class FernSpringsTest {
     val s = FernSprings(3L)
     repeat(600) { s.step(dt, 1.0) }
     assertThat(s.pinna(1234L, 1, 0.1, 20.0)).isEqualTo(0.0)
-    assertThat(s.pinnuleLag(1234L, 1)).isEqualTo(0.0)
   }
 }

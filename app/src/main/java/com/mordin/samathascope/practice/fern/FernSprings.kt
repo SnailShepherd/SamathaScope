@@ -16,7 +16,6 @@ import kotlin.math.sqrt
  *   by its local gust and dragged by the rachis moving under it, so pinnae lag behind the frond.
  *   They live in a ring of slots keyed by node, so nothing is allocated; a new pinna starts at rest
  *   (it is too small to see when it appears).
- * - Pinnules follow their pinna's motion with a little lag ([pinnuleLag]); they have no state.
  *
  * The wind is two smoothed random gusts, a slow one and two quick ones; [step]'s wind (0..1) scales
  * how hard they push: restless minds blow, calm ones leave a faint breathing.
@@ -107,14 +106,6 @@ internal class FernSprings(seed: Long) {
     return y[i]
   }
 
-  /** How a pinnule of the pinna on [side] of node [m] follows it: a share of its sway, a little behind. */
-  fun pinnuleLag(m: Long, side: Int): Double {
-    val key = m * 2 + side
-    val i = slot(key)
-    if (tag[i] != key) return 0.0
-    return PINNULE_FOLLOW * y[i] + PINNULE_LAG * yv[i] / omega[i].coerceAtLeast(1.0)
-  }
-
   private fun slot(key: Long): Int = (key and (SLOTS - 1).toLong()).toInt()
 
   /** One step of an Ornstein-Uhlenbeck process: noise smoothed over [tau] seconds, unit variance. */
@@ -142,9 +133,6 @@ internal class FernSprings(seed: Long) {
     const val PINNA_ZETA = 0.25
     /** How much the rachis accelerating under a pinna swings it back (radians per rad/s²). */
     const val RACHIS_DRAG = 1.2
-
-    const val PINNULE_FOLLOW = 0.5
-    const val PINNULE_LAG = 0.3
 
     const val SLOW_GUST_SEC = 3.0
     const val QUICK_GUST_SEC = 0.7

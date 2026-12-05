@@ -48,32 +48,43 @@ data class RobustBaselineStat(
 }
 
 data class Calibration(
-  val logBeta: RobustBaselineStat,
+  // The features the scores are built from.
+  val lnTheta: RobustBaselineStat,
+  val lnAlpha: RobustBaselineStat,
+  val lnBetaLow: RobustBaselineStat,
+  val alphaCentroid: RobustBaselineStat,
+  val emg: RobustBaselineStat,
+  // Recorded diagnostics; the scores never read them.
   val tbr: RobustBaselineStat,
   val tar: RobustBaselineStat,
   val abr: RobustBaselineStat,
   val entropy: RobustBaselineStat,
-  val emg: RobustBaselineStat,
 ) {
   fun zScores(features: EegFeatures): FeatureZScores {
     return FeatureZScores(
-      logBeta = logBeta.z(features.logBeta),
-      tbr = tbr.z(features.tbr),
-      tar = tar.z(features.tar),
-      abr = abr.z(features.abr),
-      entropy = entropy.z(features.spectralEntropy),
-      emg = emg.z(features.emg),
+      zTheta = lnTheta.z(features.logTheta),
+      zAlpha = lnAlpha.z(features.logAlpha),
+      zBetaLow = lnBetaLow.z(features.logBetaLow),
+      zAlphaCentroid = alphaCentroid.z(features.alphaCentroidHz),
+      zTbr = tbr.z(features.tbr),
+      zTar = tar.z(features.tar),
+      zAbr = abr.z(features.abr),
+      zEntropy = entropy.z(features.spectralEntropy),
+      zEmg = emg.z(features.emg),
     )
   }
 
   fun blend(other: Calibration, weight: Float): Calibration {
     return Calibration(
-      logBeta = logBeta.blend(other.logBeta, weight),
+      lnTheta = lnTheta.blend(other.lnTheta, weight),
+      lnAlpha = lnAlpha.blend(other.lnAlpha, weight),
+      lnBetaLow = lnBetaLow.blend(other.lnBetaLow, weight),
+      alphaCentroid = alphaCentroid.blend(other.alphaCentroid, weight),
+      emg = emg.blend(other.emg, weight),
       tbr = tbr.blend(other.tbr, weight),
       tar = tar.blend(other.tar, weight),
       abr = abr.blend(other.abr, weight),
       entropy = entropy.blend(other.entropy, weight),
-      emg = emg.blend(other.emg, weight),
     )
   }
 }
@@ -235,9 +246,26 @@ class CalibrationManager(
       .take(extrasNeeded)
   }
 
-  fun addAdaptiveSample(features: EegFeatures, quality: QualityMetrics, mode: SessionMode = SessionMode.EYES_CLOSED) {
+  /**
+   * Adds a session window to the adaptive pool for [mode].
+   *
+   * Once a calibration baseline exists ([hasCalibrationBaseline]), only clean windows that are
+   * settled and not sinking ([settledScore] > 0.5, [sinkingScore] < 0.35) enter the rolling window:
+   * electrode settling is followed while a sustained good state is not quickly re-centred to
+   * neutral and a slow slide towards sinking is not absorbed into the baseline. Without a baseline
+   * every clean window enters (the scores are neutral then, so [settledScore] would never pass).
+   */
+  fun addAdaptiveSample(
+    features: EegFeatures,
+    quality: QualityMetrics,
+    mode: SessionMode = SessionMode.EYES_CLOSED,
+    settledScore: Float,
+    sinkingScore: Float,
+    hasCalibrationBaseline: Boolean,
+  ) {
     if (!finished && !isDone()) return
     if (quality.isContaminated) return
+    if (hasCalibrationBaseline && !(settledScore > ADAPT_SETTLED_MIN && sinkingScore < ADAPT_SINKING_MAX)) return
     if (!quality.isCalibrationClean) {
       val backup = backupPools.getValue(mode)
       if (backup.size >= BACKUP_CAPACITY) backup.removeFirst()
@@ -335,12 +363,15 @@ class CalibrationManager(
 
   private fun buildBaseline(source: List<CalibrationFeatureSample>): Calibration {
     return Calibration(
-      logBeta = buildStat(source.map { it.features.logBeta }, 0.10f),
+      lnTheta = buildStat(source.map { it.features.logTheta }, LOG_POWER_MAD_FLOOR),
+      lnAlpha = buildStat(source.map { it.features.logAlpha }, LOG_POWER_MAD_FLOOR),
+      lnBetaLow = buildStat(source.map { it.features.logBetaLow }, LOG_POWER_MAD_FLOOR),
+      alphaCentroid = buildStat(source.map { it.features.alphaCentroidHz }, ALPHA_CENTROID_MAD_FLOOR_HZ),
+      emg = buildStat(source.map { it.features.emg }, 0.08f),
       tbr = buildStat(source.map { it.features.tbr }, 0.08f),
       tar = buildStat(source.map { it.features.tar }, 0.08f),
       abr = buildStat(source.map { it.features.abr }, 0.08f),
       entropy = buildStat(source.map { it.features.spectralEntropy }, 0.03f),
-      emg = buildStat(source.map { it.features.emg }, 0.08f),
     )
   }
 
@@ -384,5 +415,13 @@ class CalibrationManager(
     const val MIN_BASELINE_SAMPLES = 20
     /** Recent usable (not clean) windows kept for filling in a baseline: 2 minutes. */
     const val BACKUP_CAPACITY = 120
+    /** The MAD floor shared by the log-power features (ln of band power). */
+    const val LOG_POWER_MAD_FLOOR = 0.10f
+    /** The alpha centroid's own MAD floor: it is a frequency, not a log power. */
+    const val ALPHA_CENTROID_MAD_FLOOR_HZ = 0.1f
+    /** With a calibration baseline, a session window adapts it only when this settled or more. */
+    const val ADAPT_SETTLED_MIN = 0.5f
+    /** With a calibration baseline, a session window adapts it only below this sinking score. */
+    const val ADAPT_SINKING_MAX = 0.35f
   }
 }

@@ -56,6 +56,9 @@
   <string name="calibration_phase_eyes_closed_now">Relax your face and close your eyes now.</string>
   <string name="calibration_phase_complete">Baseline calibration complete.</string>
   <string name="calibration_provisional_baseline">Calibration ended before it collected enough data. Scores stay neutral for about 20 seconds of clean signal while a baseline builds.</string>
+  <string name="calibration_drowsy_baseline">Your baseline came out drowsy: your resting alpha is already as slow as dullness usually is, so this sit will hardly register sinking. Sitting a minute, awake and upright, then recalibrating usually fixes it.</string>
+  <string name="calibration_drowsy_recalibrate">Recalibrate</string>
+  <string name="calibration_drowsy_keep">Keep this baseline</string>
   <string name="skip_calibration">Skip calibration</string>
   <string name="session_state_label">Calculated state</string>
   <string name="session_avg_proxy_label">Average Meditation Proxy</string>
@@ -78,7 +81,7 @@
   <string name="reliability_message_low">Input quality is weak; interpretation may be unstable.</string>
   <string name="reliability_message_medium">Input quality is mixed; treat short-term swings with caution.</string>
   <string name="reliability_message_high">Input quality is strong enough for educational interpretation and audio feedback.</string>
-  <string name="sinking_contributors_title">Sinking evidence terms</string>
+  <string name="drift_contributors_title">Drift model terms</string>
   <string name="diagnostic_contact">Contact quality</string>
   <string name="diagnostic_line">Line noise (50/60 Hz, diagnostics only)</string>
   <string name="diagnostic_emg">EMG proxy</string>
@@ -143,7 +146,7 @@
   <string name="artifact_prompt_relax">Relax and return to neutral</string>
 
   <string name="learn_bands_title">Brain rhythms</string>
-  <string name="learn_bands_body">The app splits the signal into frequency bands with a Fourier transform, which takes a wave apart into the steady sine waves that add up to it, and measures how strong each one is. \n\n• Delta (0.5–4 Hz): deep sleep; at the forehead, eye movements too.\n\n• Theta (4–8 Hz): sleepiness, but also inward attention, memory and meditative absorption.\n\n• Alpha (8–13 Hz): relaxed wakefulness, strongest with the eyes closed.\n\n• Beta (13–30 Hz): active thinking, focus and effort; at the forehead also muscle tension.\n\n• Gamma (above 30 Hz): fast processing; at the forehead mostly muscle noise, so the app leaves it out.\n\nThe app reads bands as ratios (θ/α, θ/β, α/β) and compares them with your own baseline.</string>
+  <string name="learn_bands_body">The app splits the signal into frequency bands with a Fourier transform, which takes a wave apart into the steady sine waves that add up to it, and measures how strong each one is. \n\n• Delta (0.5–4 Hz): deep sleep; at the forehead, eye movements too.\n\n• Theta (4–8 Hz): sleepiness, but also inward attention, memory and meditative absorption.\n\n• Alpha (8–13 Hz): relaxed wakefulness, strongest with the eyes closed.\n\n• Beta (13–30 Hz): active thinking, focus and effort; at the forehead also muscle tension.\n\n• Gamma (above 30 Hz): fast processing; at the forehead mostly muscle noise, so the app leaves it out.\n\nThe app reads bands as log powers, compared with your own baseline; the old ratios (θ/α, θ/β, α/β) are kept only as recorded diagnostics.</string>
   <string name="learn_terms_title">Key terms</string>
   <string name="learn_terms_body">• Samatha: tranquillity of mind, the steady and bright stillness. Here it means relaxed alertness: at ease and awake at once. The sound and the games reward that blend, and turn less pleasant when the signal drifts away from it.\n\n• Mind wandering: the process when your attention slips off into an imagined world. It happens to everyone, many times per meditation session, and is perfectly normal and expected behavior. It is associated with the default mode network, a set of brain areas that grows busy whenever we are not focused on a task.\n\n• Sinking: the heavy, foggy way of losing the object of meditation, drifting toward sleep. The early meditation texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: everything in the signal that does not come from the brain: blinks, glances, a clenched jaw or a furrowed brow. At the forehead, muscle activity (EMG) can easily drown out the much fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your own brain signal, here as sound and pictures.</string>
   <string name="link_eeg">EEG</string>
@@ -162,18 +165,20 @@
   <string name="learn_calibration_title">How the calibration works</string>
   <string name="learn_calibration_body">The clean baseline calibration lasts 60 seconds: one half with your eyes open, the other with your face relaxed and eyes closed. It starts with the eyes state chosen for the session (open when it switches automatically), so you can skip the second half if you don\'t need it. Each half sets its own personal median and MAD baselines, and a session is scored against the half that matches its eyes state.\nDuring the session, the baseline adapts over a 30-minute window, so it follows the electrode drift without erasing a sustained good state.</string>
   <string name="learn_practice_title">How the Practice games respond</string>
-  <string name="learn_practice_body" formatted="false">Each game follows the feedback source chosen in Settings. The value is measured against your own last three minutes. Sessions started from the Practice tab use your eyes-open baseline.\n\nWhen the brain signal is contaminated by muscle hum (blinking, clenching, frowning), the game keeps its last clean state under a misty veil (the flame smokes instead). After 10 seconds of poor signal it rests until the signal is clean again. Colours start fading to grey when the sinking score passes 55% and complete at 85%, since 40 to 55% is a common value while awake with eyes open.\n\nThe fern zooms at one slow, steady pace forever; it is exactly self-similar, so its shape never changes and the eyes can rest. Blossom builds while you stay above your usual level, fades while you drift, and holds while the signal is poor; its speed is set in Settings.\n\nThe tower uses real physics. Your signal sets how flat and even the next stone is and how gently it is hooked onto the rope. A stone is released every 10 seconds and paused while the signal is lost. Once a stone is crowned by another one, it becomes fixed and grows moss, so only a few top stones can still fall.</string>
+  <string name="learn_practice_body" formatted="false">Each game follows the feedback source chosen in Settings. The value is measured against your own last three minutes. Sessions started from the Practice tab use your eyes-open baseline.\n\nWhen the brain signal is contaminated by muscle hum (blinking, clenching, frowning), the game keeps its last clean state under a misty veil (the flame smokes instead). After 10 seconds of poor signal it rests until the signal is clean again. Colours start fading to grey when the sinking score passes 55% and complete at 85%; at baseline sinking reads 25%, so the mist marks real drowsiness rather than ordinary quiet.\n\nThe fern zooms at one slow, steady pace forever; it is exactly self-similar, so its shape never changes and the eyes can rest. Blossom builds while you stay above your usual level, fades while you drift, and holds while the signal is poor; its speed is set in Settings.\n\nThe tower uses real physics. Your signal sets how flat and even the next stone is and how gently it is hooked onto the rope. A stone is released every 10 seconds and paused while the signal is lost. Once a stone is crowned by another one, it becomes fixed and grows moss, so only a few top stones can still fall.</string>
   <string name="learn_artifact_calibration_title">Optional artefact calibration</string>
   <string name="learn_artifact_calibration_body">After the clean baseline, you can run a short artefact capture: seven tasks (look left and right, look up and down, blink, squeeze the eyes shut, clench the jaw, frown, relax), each announced by a soft chime. Within a task, lower ticks mark each look or blink, and a held tone shows how long to hold the squeeze, clench or frown. The blink task measures how large your blinks are, which helps the app find blinks in very blinky stretches. The squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you personally. None of this interferes with the clean meditation baseline.</string>
   <string name="learn_score_title">Frontal-state feedback proxy</string>
   <string name="learn_score_body">The live reward is a personalised frontal-state classifier built from 5-second raw EEG windows, updated every second. Dashboard audio uses the source chosen in the Session card.</string>
   <string name="learn_metric_difference_title">Settled is not sinking</string>
-  <string name="learn_metric_difference_body">Sinking is estimated first, so the app does not confuse sleepy, theta-heavy slowing with useful meditation feedback. Its evidence combines TAR, TBR, entropy and ABR.</string>
+  <string name="learn_metric_difference_body">The app estimates two things: whether attention has left the object (drift, from theta, alpha and low-beta power), and tentatively where it went (wandering or sinking, from the alpha frequency). Sinking is never rewarded: settling scores need an awake, on-the-object state.</string>
   <string name="learn_caveat_title">Interpretation limits</string>
   <string name="learn_caveat_body">This is a non-medical training aid built around one dry frontal electrode at FP1 with an ear reference. It cannot infer whole-brain state, connectivity, source localisation, or meditative attainment.</string>
   <string name="learn_mode_metrics">How metrics work</string>
   <string name="learn_mode_foundations">Foundations</string>
   <string name="learn_how_metrics_body">Choose any metric to see the formula and practical interpretation used by the live model for educational transparency. These metrics cannot be used for any medical diagnosis.</string>
+  <string name="learn_eyes_state_title">The alpha sign depends on the eyes</string>
+  <string name="learn_eyes_state_body">With the eyes closed, alpha power above your baseline marks settled attention and low alpha marks drifting; with the eyes open it is the other way round. Every score that uses alpha therefore flips its alpha term with the session’s eyes state (the sign s in the formulas), and each eyes state is scored against its own baseline. Sessions started from the Practice tab always count as eyes open.</string>
   <string name="learn_eeg_assumptions_title">EEG model assumptions</string>
   <string name="learn_eeg_assumptions_body" tools:ignore="Typos">All computed metrics share a common set of constraints: one dry frontal electrode (FP1), an ear reference, 512 Hz sampling through the MindWave Mobile 2 headset, 5-second analysis windows, and personalised settings and calibration session conducted under the same conditions. Departing from any of these conditions reduces the reliability of all derived metrics equally (for example, using open-eyed calibration baseline with your eyes closed or readjusting the electrode position during the session).</string>
   <string name="learn_interpretive_note_title">Interpretation limits</string>
@@ -186,7 +191,7 @@
   <string name="state_signal_contaminated">Signal contaminated</string>
   <string name="state_sinking">Sinking</string>
   <string name="state_settled">Settled</string>
-  <string name="state_effortful_focus">Effortful focus</string>
+  <string name="state_off_object">Drifting</string>
   <string name="state_mind_wandering">Mind wandering</string>
   <string name="state_uncertain">Uncertain</string>
 
@@ -220,38 +225,36 @@
   <string name="glossary_meditation_proxy_drivers">It rises when settledness, alertness, and signal quality all stay strong together.</string>
   <string name="glossary_meditation_proxy_long_meaning">This is the main dashboard reward. It is intentionally conservative: mind wandering, sinking and noise from muscles fade it down.\nSettledness and alertness are combined as a geometric mean, and both values need to be high together to achieve the meditation state.</string>
   <string name="glossary_meditation_proxy_display_formula" translatable="false">MP = √(Settledness × Alertness) × Quality Confidence</string>
-  <string name="glossary_meditation_proxy_interpretive_note">This is not a clinical meditation score. Individual calibration quality affects the reading.</string>
+  <string name="glossary_meditation_proxy_interpretive_note">This is not a clinical meditation score. At baseline it reads about 61% × Quality Confidence, and individual calibration quality affects the reading.</string>
   <string name="glossary_settledness_plain_name">Settledness</string>
-  <string name="glossary_settledness_short_meaning">Proxy for a calm but organised state.</string>
-  <string name="glossary_settledness_drivers">It rises when α/β balance is above your baseline without a θ-heavy pull, which is associated with mind wandering or sinking.</string>
-  <string name="glossary_settledness_long_meaning">Settledness tries to represent a relaxed but awake state. It is not meant to reward mind wandering or sinking.</string>
-  <string name="glossary_settledness_display_formula" translatable="false">S = sigmoid(z(α/β) − 0.5 × z(θ/α))</string>
-  <string name="glossary_settledness_interpretive_note">Frontal α/β balance is highly state- and person-specific. The score is z-scored against the calibration and session baselines, so during the first few minutes it may behave less stably.</string>
-  <string name="glossary_settledness_term_1">Alpha-over-beta ratio. Higher values are associated with a calmer state, as long as they are not paired with mind wandering or sinking.</string>
-  <string name="glossary_settledness_term_2">Theta-over-alpha ratio. Higher values are associated with mind wandering or sinking, so settledness subtracts half of it.</string>
+  <string name="glossary_settledness_short_meaning">Proxy for a calm, awake state resting on the object.</string>
+  <string name="glossary_settledness_drivers">It rises when alpha moves the way that marks settled attention for your eyes state (up with eyes closed, down with eyes open) without a theta rise.</string>
+  <string name="glossary_settledness_long_meaning">A relaxed-but-awake score. It does not reward low beta, which at the forehead mostly tracks muscle relaxation rather than attention.</string>
+  <string name="glossary_settledness_display_formula" translatable="false">S = sigmoid(−s·zα − 0.5·zθ)</string>
+  <string name="glossary_settledness_interpretive_note">Scored against the baseline for the current eyes state; it is less stable in the first minutes of a session.</string>
+  <string name="glossary_settledness_term_1">zα: log alpha power (8–13 Hz) against your baseline. Its sign in the formula depends on the eyes state (s).</string>
+  <string name="glossary_settledness_term_2">zθ: log theta power (4–8 Hz) against your baseline; a rise pulls settledness down.</string>
   <string name="glossary_control_plain_name">Control</string>
-  <string name="glossary_control_short_meaning">Proxy for stable regulation versus drifting.</string>
-  <string name="glossary_control_drivers">It rises when theta-to-beta balance stays below your recent baseline.</string>
-  <string name="glossary_control_long_meaning">A compact frontal proxy for stable regulation. Cannot be used as a measure of willpower or intelligence.</string>
-  <string name="glossary_control_display_formula" translatable="false">C = sigmoid(−z(θ/β))</string>
-  <string name="glossary_control_interpretive_note">θ/β regulation patterns overlap with task-demands and mental effort. High control during meditation may reflect active steering more than effortless stability.</string>
-  <string name="glossary_control_term_1">Theta-over-beta ratio. Higher values are associated with mind wandering; lower values with steadier control.</string>
+  <string name="glossary_control_short_meaning">Display of the theta/low-beta balance.</string>
+  <string name="glossary_control_drivers">It rises when low beta holds up against theta, relative to your baseline.</string>
+  <string name="glossary_control_long_meaning">A display only: the theta/beta ratio rewritten in log band powers, so the weight on each band stays visible.</string>
+  <string name="glossary_control_display_formula" translatable="false">C = sigmoid(−(zθ − zβ))</string>
+  <string name="glossary_control_interpretive_note">It also falls with sleepiness; it is not a measure of willpower.</string>
+  <string name="glossary_control_term_1">zθ and zβ: log theta (4–8 Hz) and log low-beta (13–20 Hz) power against your baseline.</string>
   <string name="glossary_alertness_plain_name">Alertness</string>
-  <string name="glossary_alertness_short_meaning">Proxy for alert wakefulness.</string>
-  <string name="glossary_alertness_drivers">It falls when theta-heavy slowing rises and entropy and α/β balance move toward sinking.</string>
-  <string name="glossary_alertness_long_meaning">A practical wakefulness proxy for this headset. It is not a clinical vigilance score, but it works as a feedback source because it separates awake quiet from sleepy quiet.</string>
+  <string name="glossary_alertness_short_meaning">Proxy for awake rather than sinking.</string>
+  <string name="glossary_alertness_drivers">It falls only when the sinking part of drift rises; at baseline it reads 75%.</string>
+  <string name="glossary_alertness_long_meaning">The complement of Sinking. Because sinking is one half of an evenly split drift at baseline, alertness does not read 100% there.</string>
   <string name="glossary_alertness_display_formula" translatable="false">A = 1 − Sinking</string>
-  <string name="glossary_alertness_interpretive_note">Alertness inherits all limits of the Sinking model and can dip during eyes-closed relaxation while you are awake.</string>
+  <string name="glossary_alertness_interpretive_note">Reads 75% at baseline. It inherits all limits of the sinking split: one frontal channel cannot prove wakefulness.</string>
   <string name="glossary_sinking_score_plain_name">Sinking</string>
-  <string name="glossary_sinking_score_short_meaning">Proxy for the mind sinking toward sleepiness.</string>
-  <string name="glossary_sinking_score_drivers">It rises with higher θ/α and θ/β, lower entropy and lower α/β. Brief spikes can also come from eyes-closed slowing.</string>
-  <string name="glossary_sinking_score_long_meaning">Not a sleep-stage detector: with one dry FP1 electrode, read it as evidence associated with sinking. Meditation texts call this the dull, heavy side of losing the object (laxity), as opposed to restless wandering.</string>
-  <string name="glossary_sinking_score_display_formula" translatable="false">Sk = sigmoid(1.3 × z(θ/α) + 0.9 × z(θ/β) − 0.7 × z(H) − 0.4 × z(α/β))</string>
-  <string name="glossary_sinking_score_interpretive_note">Sinking and deep relaxation are hard to tell apart with one FP1 electrode; brief high readings can come from deep relaxation too.</string>
-  <string name="glossary_sinking_score_term_1">Theta-over-alpha ratio. Higher values are associated with slowing and sleepiness.</string>
-  <string name="glossary_sinking_score_term_2">Theta-over-beta ratio. Higher values are associated with weaker control and sinking.</string>
-  <string name="glossary_sinking_score_term_3">Spectral entropy over 4–30 Hz. Lower entropy means a simpler, more repetitive spectrum, which is associated with sleepy slowing.</string>
-  <string name="glossary_sinking_score_term_4">Alpha-over-beta ratio. Higher values support settledness; lower values count toward sinking.</string>
+  <string name="glossary_sinking_score_short_meaning">Proxy for the part of drift that looks like sinking toward sleep.</string>
+  <string name="glossary_sinking_score_drivers">It rises when drift comes together with an alpha frequency below your baseline.</string>
+  <string name="glossary_sinking_score_long_meaning">The sleep-directed half of the drift split. Meditation texts call this the dull, heavy side of losing the object (laxity), as opposed to restless wandering.</string>
+  <string name="glossary_sinking_score_display_formula" translatable="false">Sk = Dr × sigmoid(−zf)</string>
+  <string name="glossary_sinking_score_interpretive_note">The split of drift by alpha frequency is experimental; sinking and deep relaxation can look alike at Fp1.</string>
+  <string name="glossary_sinking_score_term_1">Dr: drift, the first step of the model (see its card).</string>
+  <string name="glossary_sinking_score_term_2">zf: the alpha centroid (power-weighted mean frequency, 7–14 Hz) against your baseline; slower alpha marks sinking.</string>
   <string name="glossary_artefact_score_plain_name">Artefact Score</string>
   <string name="glossary_artefact_score_short_meaning">How contaminated the current signal is.</string>
   <string name="glossary_artefact_score_drivers">It rises with poor contact, blink or transient activity, muscle-like high-frequency activity, clipping, and signal gaps (lost samples).</string>
@@ -264,21 +267,30 @@
   <string name="glossary_quality_confidence_long_meaning">The clean-signal complement of the artefact score: high means the signal is usable.</string>
   <string name="glossary_quality_confidence_display_formula" translatable="false">QC = 1 − Artefact Score</string>
   <string name="glossary_quality_confidence_interpretive_note">High quality confidence means the window simply passed artefact screening. Correct classification requires a well-established personal baseline.</string>
-  <string name="glossary_effortful_focus_score_plain_name">Effortful Focus</string>
-  <string name="glossary_effortful_focus_score_short_meaning">A proxy for active re-focusing or deliberate correction.</string>
-  <string name="glossary_effortful_focus_score_drivers">It rises when beta activity is above your baseline while α/β balance is not dominant.</string>
-  <string name="glossary_effortful_focus_score_long_meaning">It is associated with steering, correction or task-like control, so it is shown for reference and not offered as a feedback source.</string>
-  <string name="glossary_effortful_focus_score_display_formula" translatable="false">F = sigmoid(−0.9 × z(α/β) − 0.7 × z(θ/β) + 0.4 × z(log β) − 0.2 × z(H))</string>
-  <string name="glossary_effortful_focus_score_interpretive_note">Shown for reference only.</string>
+  <string name="glossary_drift_score_plain_name">Drift</string>
+  <string name="glossary_drift_score_short_meaning">Proxy for attention leaving the object, towards thought or towards sleep.</string>
+  <string name="glossary_drift_score_drivers">It rises when theta is above your baseline, alpha moves the way that marks drifting for your eyes state (down with eyes closed, up with eyes open), and low beta is slightly below its baseline.</string>
+  <string name="glossary_drift_score_long_meaning">The first step of the two-step model: it says attention has left the object, but not where it went. Mind Wandering + Sinking = Drift.</string>
+  <string name="glossary_drift_score_display_formula" translatable="false">Dr = sigmoid(zθ + s·zα − 0.5·zβ)</string>
+  <string name="glossary_drift_score_interpretive_note">One frontal channel cannot tell wandering from sinking by band power; frontal theta can also mean effortful control.</string>
+  <string name="glossary_drift_score_term_1">zθ: log theta power (4–8 Hz) against your baseline.</string>
+  <string name="glossary_drift_score_term_2">zα: log alpha power (8–13 Hz); its sign depends on the eyes state.</string>
+  <string name="glossary_drift_score_term_3">zβ: log low-beta power (13–20 Hz); muscle activity is mostly above this band.</string>
+  <string name="glossary_drift_score_term_4">s: the eyes-state sign, −1 with eyes closed and +1 with eyes open (Practice sessions count as eyes open).</string>
+  <string name="glossary_frontal_tension_plain_name">Frontal Tension</string>
+  <string name="glossary_frontal_tension_short_meaning">Forehead and jaw muscle activity (EMG).</string>
+  <string name="glossary_frontal_tension_drivers">It rises with muscle activity from frowning, clenching the jaw or tensing the forehead.</string>
+  <string name="glossary_frontal_tension_long_meaning">Not a brain measure: it shows the electrical activity of the muscles under the electrode, as a z-score against your baseline.</string>
+  <string name="glossary_frontal_tension_display_formula" translatable="false">FT = (z(EMG) + 4) / 8</string>
+  <string name="glossary_frontal_tension_interpretive_note">Muscle activity can also leak into the beta band, slightly raising the drift-based scores; the quality gate partly offsets this.</string>
   <string name="glossary_mind_wandering_score_plain_name">Mind Wandering</string>
-  <string name="glossary_mind_wandering_score_short_meaning">Proxy for awake drift and loosening attention.</string>
-  <string name="glossary_mind_wandering_score_drivers">It rises when θ/β increases without a settled α/β pattern, especially when the entropy value does not support a stable state.</string>
-  <string name="glossary_mind_wandering_score_long_meaning">A disorganisation proxy: higher values are associated with more drift and less continuity.</string>
-  <string name="glossary_mind_wandering_score_display_formula" translatable="false">W = sigmoid(0.9 × z(θ/β) − 0.4 × z(α/β) − 0.2 × z(H))</string>
-  <string name="glossary_mind_wandering_score_interpretive_note">Awake drifting is not reliably separable from settled contemplation at single-electrode FP1. Not a definitive thought-content indicator.</string>
-  <string name="glossary_mind_wandering_score_term_1">Theta-over-beta ratio. Higher values are associated with mind wandering and weaker control.</string>
-  <string name="glossary_mind_wandering_score_term_2">Alpha-over-beta ratio. Stronger settled alpha-over-beta balance pushes mind-wandering evidence back down.</string>
-  <string name="glossary_mind_wandering_score_term_3">Spectral entropy. Here it helps tell awake, varied activity from simple sleepy slowing.</string>
+  <string name="glossary_mind_wandering_score_short_meaning">Proxy for the part of drift that looks like wandering thought.</string>
+  <string name="glossary_mind_wandering_score_drivers">It rises when drift comes together with an alpha frequency above your baseline.</string>
+  <string name="glossary_mind_wandering_score_long_meaning">The thought-directed half of the drift split. Mind Wandering + Sinking = Drift.</string>
+  <string name="glossary_mind_wandering_score_display_formula" translatable="false">W = Dr × sigmoid(zf)</string>
+  <string name="glossary_mind_wandering_score_interpretive_note">The split of drift by alpha frequency rests on one study and is experimental.</string>
+  <string name="glossary_mind_wandering_score_term_1">Dr: drift, the first step of the model (see its card).</string>
+  <string name="glossary_mind_wandering_score_term_2">zf: the alpha centroid (power-weighted mean frequency, 7–14 Hz) against your baseline; faster alpha marks wandering.</string>
   <string name="glossary_esense_meditation_plain_name">eSense Meditation</string>
   <string name="glossary_esense_meditation_short_meaning">Vendor telemetry shown for comparison only.</string>
   <string name="glossary_esense_meditation_drivers">This value comes from NeuroSky\'s proprietary eSense pipeline.</string>
@@ -300,10 +312,14 @@
 
   <string name="plot_latest">Latest</string>
   <string name="metric_drivers_line">What usually raises it: %1$s</string>
-  <string name="sinking_term_tar">Theta/Alpha ratio (TAR)</string>
-  <string name="sinking_term_tbr">Theta/Beta ratio (TBR)</string>
-  <string name="sinking_term_entropy">Spectral entropy</string>
-  <string name="sinking_term_abr">Alpha/Beta ratio (ABR)</string>
+  <string name="drift_term_z_theta">zθ (theta power)</string>
+  <string name="drift_term_z_alpha">zα (alpha power)</string>
+  <string name="drift_term_z_beta_low">zβ (low-beta power)</string>
+  <string name="drift_term_z_centroid">zf (alpha centroid)</string>
+  <string name="drift_term_drift">Dr (drift)</string>
+  <string name="drift_term_mind_wandering">W (mind wandering)</string>
+  <string name="drift_term_sinking">Sk (sinking)</string>
+  <string name="drift_term_settled">S (settledness)</string>
 
   <string name="developer_options_title">Developer</string>
   <string name="developer_options_enabled">Show developer options</string>
@@ -355,13 +371,13 @@
   <string name="guide_fern_sway">Pinnae stirring in the wind</string>
   <string name="guide_fern_sway_why">Restlessness: the pinnae go still as you settle.</string>
   <string name="guide_fern_leaves">Broader, deeper pinnae</string>
-  <string name="guide_fern_leaves_why">Calm: new pinnae come out broader, more upright and deeper in colour; restless ones are narrower, more deeply cut and paler. Grown pinnae keep the shape they grew with.</string>
+  <string name="guide_fern_leaves_why">Calm: new pinnae come out broader, more upright and deeper in colour; restless ones are narrower, more deeply cut and paler. Grown pinnae keep the shape they grew with. At the very centre every detail is muted to the stem\'s colour; colour returns smoothly over the first stretch of growth.</string>
   <string name="guide_fern_blossom">Blossom</string>
   <string name="guide_fern_blossom_why">Builds while you stay above your usual level. New flowers open near the tip and stay.</string>
   <string name="guide_fern_return">Golden flowers</string>
-  <string name="guide_fern_return_why">A return: each time attention comes back, a soft light rises at the tip and a new pinna there flowers in gold: one golden flower for each return.</string>
-  <string name="guide_fern_grey">Fading to grey, low mist</string>
-  <string name="guide_fern_grey_why">Sinking: the mind dulling toward sleep.</string>
+  <string name="guide_fern_return_why">A return: each time attention comes back, a soft golden light rises at the tip and, in the same moment, a pinna right at the centre flowers in gold — the light and its flower appear together, one golden flower for each return. The light holds while settle is sustained, and fades a few seconds after it breaks.</string>
+  <string name="guide_fern_grey">Fading to grey, mist at the edges</string>
+  <string name="guide_fern_grey_why">Sinking: the mind dulling toward sleep. A soft rounded halo of mist closes in from the screen\'s edges as the dullness lasts, and clears as attention returns.</string>
   <string name="guide_tower_start">Mist lifting at the start</string>
   <string name="guide_tower_start_why">Calibration: the scene waits in mist that lifts as your baseline is measured.</string>
   <string name="guide_tower_sway">Stone swinging on the rope</string>

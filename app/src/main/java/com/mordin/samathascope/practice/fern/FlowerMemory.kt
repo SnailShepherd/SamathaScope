@@ -1,10 +1,11 @@
 package com.mordin.samathascope.practice.fern
 
 /**
- * Remembers, per branch id, whether the branch flowered, when it was first seen, and its character
- * (a trait 0..1, see FernScene). Flower and trait are decided once, when the branch first appears
- * (normally as one of the newest, smallest twigs), from the state at that moment; after that the
- * branch keeps them as it grows and drifts outward.
+ * Remembers, per branch id, whether the branch flowered, whether its flower is a return's gold
+ * ([markGold] can set that later, on a branch already on screen), and its character (a trait 0..1,
+ * see FernScene). Flower and trait are decided once, when the branch is first presented through
+ * [flowerAge] (the scene waits until a young pinna has left the muted zone at the still centre),
+ * from the state at that moment; after that the branch keeps them as it grows and drifts outward.
  *
  * An open-addressing hash table on primitive arrays, so drawing thousands of branches a frame
  * allocates nothing. Entries not seen for [forgetAfterFrames] are dropped.
@@ -33,6 +34,10 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
   var lastTrait = 0f
     private set
 
+  /** Frames since the branch of the last [flowerAge] call was first seen. */
+  var lastAge = 0
+    private set
+
   /** Whether the branch of the last [flowerAge] call was seen for the first time. */
   var lastWasNew = false
     private set
@@ -54,6 +59,7 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
         lastSeen[i] = frame
         lastMarked = marked[i]
         lastTrait = traits[i]
+        lastAge = frame - firstSeen[i]
         lastWasNew = false
         return if (flowered[i]) frame - firstSeen[i] else -1
       }
@@ -66,6 +72,7 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
     lastMarked = marked[i]
     traits[i] = trait
     lastTrait = trait
+    lastAge = 0
     lastWasNew = true
     firstSeen[i] = frame
     lastSeen[i] = frame
@@ -82,6 +89,23 @@ internal class FlowerMemory(initialCapacity: Int = 1 shl 14, private val forgetA
       i = (i + 1) and (ids.size - 1)
     }
     return fallback
+  }
+
+  /**
+   * Marks branch [id] with a return's (gold) flower, in bloom from now on — for a branch that is
+   * already on screen, so a return's gold can appear the very frame the light rises. A branch not
+   * remembered is left alone.
+   */
+  fun markGold(id: Long) {
+    var i = slot(id)
+    while (used[i]) {
+      if (ids[i] == id) {
+        flowered[i] = true
+        marked[i] = true
+        return
+      }
+      i = (i + 1) and (ids.size - 1)
+    }
   }
 
   fun clear() {

@@ -26,6 +26,7 @@ class FernTimingTest {
     var ages = IntArray(n0) { -1 }
     val golden = BooleanArray(n0)
     val lush = FloatArray(n0) { 0.6f }
+    val youth = FloatArray(n0) { 1f }
     val memory = FlowerMemory()
     var tModel = 0L
     var tMemory = 0L
@@ -42,11 +43,11 @@ class FernTimingTest {
       memory.beginFrame()
       for (i in segs.indices) {
         val s = segs[i]
-        if (s.kind == CrozierFern.PINNA || s.kind == CrozierFern.PINNULE) ages[i] = memory.flowerAge(s.id, 0.5, 0.2, false, 0.5f)
+        if (s.kind == CrozierFern.PINNA) ages[i] = memory.flowerAge(s.id, 0.5, 0.2, false, 0.5f)
         else if (s.kind == CrozierFern.LEAFLET) lush[i] = memory.traitOf(s.parentId, 0.5f)
       }
       val d = System.nanoTime()
-      painter.paint(segs, ages, golden, lush, lush, dp)
+      painter.paint(segs, ages, golden, lush, lush, youth, dp)
       val e = System.nanoTime()
       if (f >= 100) {
         tSprings += b - a
