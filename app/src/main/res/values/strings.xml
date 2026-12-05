@@ -187,6 +187,12 @@
   <string name="learn_caveat_body">This is a non-medical training aid built around one dry frontal electrode at FP1 with an ear reference. It cannot infer whole-brain state, connectivity, source localisation, or meditative attainment.</string>
   <string name="learn_mode_metrics">How metrics work</string>
   <string name="learn_mode_foundations">Foundations</string>
+  <!-- Headings over the Foundations cards. -->
+  <string name="learn_group_practice">Practice</string>
+  <string name="learn_group_signal">Brain and signal</string>
+  <string name="learn_group_texts">Texts and sources</string>
+  <!-- Read by TalkBack after a link's name: the drawn mark beside it says the same. -->
+  <string name="link_opens_in_browser">opens in browser</string>
   <string name="learn_how_metrics_body">Choose any metric to see the formula and practical interpretation used by the live model for educational transparency. These metrics cannot be used for any medical diagnosis.</string>
   <string name="learn_eyes_state_title">The alpha sign depends on the eyes</string>
   <string name="learn_eyes_state_body">With the eyes closed, alpha power above your baseline marks settled attention and low alpha marks drifting; with the eyes open it is the other way round. Every score that uses alpha therefore flips its alpha term with the session’s eyes state (the sign s in the formulas), and each eyes state is scored against its own baseline. Sessions started from the Practice tab always count as eyes open.</string>
@@ -211,7 +217,12 @@
   <string name="bt_error_off">Bluetooth is off. Turn it on, then tap Refresh devices or Connect.</string>
   <string name="bt_error_invalid_address">The selected device has an invalid Bluetooth address. Pick it again from the list.</string>
   <string name="bt_error_connect_failed">Could not connect to the headset. Check that it is switched on, paired and worn correctly, then try again.</string>
-  <string name="bt_error_connection_lost">The headset connection was lost. Any running session was stopped.</string>
+  <string name="bt_error_connection_lost">The headset connection was lost.</string>
+  <string name="bt_error_connection_lost_sit_ended">The headset connection was lost and didn\'t come back within a minute, so the sit ended.</string>
+  <!-- While a dropped link is waited for. The Dashboard's headline is session_notification_link_lost;
+       %1$d below is the seconds left of the minute. -->
+  <string name="link_hold_countdown">Headset lost · reconnecting (%1$d s)</string>
+  <string name="link_hold_line">Switch it back on if it went off. The sit carries on when it\'s back, or ends in %1$d s.</string>
 
   <string name="session_paused_audio_focus">Paused because another app started playing audio. Tap Resume when you are ready.</string>
 
@@ -228,8 +239,13 @@
   <string name="share_chooser_title">Share SamathaScope session</string>
 
   <string name="session_notification_channel">Meditation session</string>
-  <string name="session_notification_title">Session running</string>
-  <string name="session_notification_text">SamathaScope keeps reading the headset and playing feedback while the screen is off.</string>
+  <!-- The notification's title while calibrating; "Practising" (sit_sitting) after. -->
+  <string name="session_notification_calibrating">Calibrating</string>
+  <!-- %1$s is the stopped clock, e.g. "12:34". -->
+  <string name="session_notification_paused">Paused · %1$s</string>
+  <string name="session_notification_link_lost">Headset lost · reconnecting</string>
+  <!-- Under a countdown to the end of the minute the sit waits for the headset. -->
+  <string name="session_notification_link_lost_text">If it isn\'t back in time, the sit ends.</string>
 
   <!-- Metric glossary (MetricGlossary.kt). Formulas are notation and are not translated. -->
   <string name="glossary_meditation_proxy_plain_name">Meditation Proxy</string>
@@ -455,6 +471,9 @@
   <string name="bed_curve_late">Late</string>
   <string name="bed_curve_early">Early</string>
   <string name="bed_curve_helper">Early: it starts fading as soon as you begin to settle. \n\nLate: it stays until you are clearly settled, then fades quickly.</string>
+  <!-- The switch at the top of Settings on a phone. -->
+  <string name="settings_view_general">General</string>
+  <string name="settings_view_sound">Sound</string>
   <string name="settings_session_title">Session</string>
   <string name="feedback_source_helper">The metric that drives the sound and the Practice scenes.</string>
   <string name="drop_kind_title">Sound</string>
@@ -499,6 +518,12 @@
     <item quantity="one">%1$d minute</item>
     <item quantity="other">%1$d minutes</item>
   </plurals>
+  <plurals name="duration_hours">
+    <item quantity="one">%1$d hour</item>
+    <item quantity="other">%1$d hours</item>
+  </plurals>
+  <!-- Hours, then minutes: "1 hour 25 minutes". -->
+  <string name="duration_hours_minutes">%1$s %2$s</string>
   <string name="headset_compact_live">Headset connected, live stream</string>
   <string name="headset_compact_replay">Saved debug loop playing</string>
   <string name="headset_manage">Manage</string>
@@ -512,5 +537,4 @@
   <string name="reference_default">%1$s, default</string>
   <string name="undo">Undo</string>
   <string name="sound_settings_reset_done">Sound settings reset</string>
-  <string name="practice_scene_reset_done">Scene reset</string>
 </resources>

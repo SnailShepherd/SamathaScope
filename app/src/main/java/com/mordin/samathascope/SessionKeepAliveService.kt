@@ -10,9 +10,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Keeps the process and CPU alive while a session runs, so turning the screen off during an
@@ -24,8 +30,27 @@ import android.util.Log
 class SessionKeepAliveService : Service() {
 
   private var wakeLock: PowerManager.WakeLock? = null
+  /** Redraws the notification whenever the sit changes; lives as long as the service. */
+  private var noticeScope: CoroutineScope? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    noticeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
+      scope.launch {
+        SessionControl.notice.collect { notice ->
+          // Only while this service holds the notification: a notify after the stop would leave a
+          // stale one behind that nothing removes.
+          val holding = synchronized(stateLock) { state == State.RUNNING }
+          if (holding && notice.running) {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(NOTIFICATION_ID, buildNotification(notice))
+          }
+        }
+      }
+    }
+  }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     // startForeground first, always: it is the promise made by startForegroundService, and breaking
@@ -60,6 +85,8 @@ class SessionKeepAliveService : Service() {
     synchronized(stateLock) {
       if (state == State.RUNNING) state = State.IDLE
     }
+    noticeScope?.cancel()
+    noticeScope = null
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
     super.onDestroy()
@@ -71,7 +98,7 @@ class SessionKeepAliveService : Service() {
    * app, so a refused type must not end the attempt: the next type is tried instead.
    */
   private fun enterForeground(): Boolean {
-    val notification = buildNotification()
+    val notification = buildNotification(SessionControl.notice.value)
     return foregroundServiceTypes().any { type ->
       tryStartForeground { startForeground(NOTIFICATION_ID, notification, type) }
     }
@@ -100,7 +127,11 @@ class SessionKeepAliveService : Service() {
     }
   }
 
-  private fun buildNotification(): Notification {
+  /**
+   * The sit, as the shade and the lock screen show it: a running clock and the same Pause, Stop and
+   * Undo as the app, so a sit with the screen off can be paused or ended without unlocking.
+   */
+  private fun buildNotification(notice: SessionNotice): Notification {
     val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.createNotificationChannel(
       NotificationChannel(
@@ -112,13 +143,55 @@ class SessionKeepAliveService : Service() {
     val openApp = packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
       PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE)
     }
-    return Notification.Builder(this, CHANNEL_ID)
+    val builder = Notification.Builder(this, CHANNEL_ID)
       .setSmallIcon(R.drawable.ic_session_notification)
-      .setContentTitle(getString(R.string.session_notification_title))
-      .setContentText(getString(R.string.session_notification_text))
       .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      .setCategory(Notification.CATEGORY_STOPWATCH)
+      // Holds nothing private: a clock and the controls, readable without unlocking.
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
       .setContentIntent(openApp)
-      .build()
+    val holdEnds = notice.linkHoldEndsAtWallMs
+    when {
+      notice.stopPending -> builder
+        .setContentTitle(getString(R.string.stop_pending))
+        .setShowWhen(false)
+        .addAction(action(SessionCommand.UNDO_STOP, R.string.undo))
+      holdEnds != null -> builder
+        .setContentTitle(getString(R.string.session_notification_link_lost))
+        .setContentText(getString(R.string.session_notification_link_lost_text))
+        // Counts down to the end of the wait.
+        .setShowWhen(true)
+        .setUsesChronometer(true)
+        .setChronometerCountDown(true)
+        .setWhen(holdEnds)
+        .addAction(action(SessionCommand.STOP, R.string.stop_session))
+      notice.paused -> builder
+        .setContentTitle(getString(R.string.session_notification_paused, clock((notice.elapsedMs / 1000L).toInt())))
+        .setShowWhen(false)
+        .addAction(action(SessionCommand.RESUME, R.string.resume_session))
+        .addAction(action(SessionCommand.STOP, R.string.stop_session))
+      else -> builder
+        .setContentTitle(getString(if (notice.calibrating) R.string.session_notification_calibrating else R.string.sit_sitting))
+        // The sit's own clock, counting on in the shade without an update every second.
+        .setShowWhen(true)
+        .setUsesChronometer(true)
+        .setWhen(if (notice.running) notice.atWallMs - notice.elapsedMs else System.currentTimeMillis())
+        .addAction(action(SessionCommand.PAUSE, R.string.pause_session))
+        .addAction(action(SessionCommand.STOP, R.string.stop_session))
+    }
+    return builder.build()
+  }
+
+  private fun action(command: SessionCommand, label: Int): Notification.Action {
+    val intent = Intent(this, SessionActionReceiver::class.java).setAction(SessionActionReceiver.actionFor(command))
+    val pending = PendingIntent.getBroadcast(
+      this,
+      command.ordinal + 1,
+      intent,
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+    return Notification.Action.Builder(null as Icon?, getString(label), pending).build()
   }
 
   companion object {

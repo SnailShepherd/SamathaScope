@@ -26,9 +26,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.mordin.samathascope.SessionClosing
 import com.mordin.samathascope.StopUndoRow
+import com.mordin.samathascope.secondsUntil
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,11 +59,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import kotlinx.coroutines.launch
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.runtime.rememberCoroutineScope
-import com.mordin.samathascope.LocalSnackbarHost
+import com.mordin.samathascope.ChevronMark
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -108,33 +104,38 @@ internal fun PracticeTab(
   val generationValue by generation.collectAsStateWithLifecycle()
   // Bumped by Reset: the current scene starts afresh while the session runs on.
   var resetCount by remember { mutableIntStateOf(0) }
-  val snackbar = LocalSnackbarHost.current
-  val scope = rememberCoroutineScope()
-  val resetDone = stringResource(R.string.practice_scene_reset_done)
-  val undoText = stringResource(R.string.undo)
   val kind = ui.practiceScene
   // The end of the last sit, shown in place of the controls until Done.
   val summary = ui.sessionSummary?.takeIf { !ui.sessionRunning }
   val stopUndoUntil = ui.stopUndoUntilMs
 
-  val resetScene: () -> Unit = {
-    val previous = scenes.reset(kind)
-    val resetGeneration = generationValue
-    resetCount++
-    if (ui.sessionRunning) onSceneEvents(kind, listOf(SceneEvent("scene_reset")))
-    // A tall tower can be lost to a stray tap, so the reset can be taken back.
-    if (previous != null) {
-      scope.launch {
-        if (snackbar?.showSnackbar(resetDone, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-          // The generation is read now, at Undo: a session started meanwhile wins.
-          if (generation.value == resetGeneration) {
-            scenes.restore(kind, previous, resetGeneration)
-            resetCount++
-          }
-        }
-      }
+  // A tall tower can be lost to a stray tap, so a reset can be taken back: for a few seconds the
+  // Reset pill itself reads Undo. No snackbar, which would cover Pause and Stop.
+  var pendingUndo by remember { mutableStateOf<ResetUndo?>(null) }
+  LaunchedEffect(pendingUndo) {
+    if (pendingUndo != null) {
+      delay(RESET_UNDO_MS)
+      pendingUndo = null
     }
   }
+  val resetScene: () -> Unit = {
+    val previous = scenes.reset(kind)
+    resetCount++
+    if (ui.sessionRunning) onSceneEvents(kind, listOf(SceneEvent("scene_reset")))
+    pendingUndo = previous?.let { ResetUndo(kind, it, generationValue) }
+  }
+  val undoReset: () -> Unit = {
+    pendingUndo?.let { undo ->
+      // The generation is read now, at Undo: a session started meanwhile wins.
+      if (generation.value == undo.generation) {
+        scenes.restore(undo.kind, undo.previous, undo.generation)
+        resetCount++
+      }
+    }
+    pendingUndo = null
+  }
+  // Only the scene that was reset can take it back.
+  val undoOffered = pendingUndo?.kind == kind
 
   // The screen must not time out while the user watches a scene during a session.
   val view = LocalView.current
@@ -223,7 +224,13 @@ internal fun PracticeTab(
           exit = fadeOut(tween(CONTROLS_FADE_OUT_MS)),
           modifier = Modifier.align(Alignment.TopStart),
         ) {
-          SceneTopRow(ui = ui, onReset = resetScene, onOpenDashboard = onOpenDashboard)
+          SceneTopRow(
+            ui = ui,
+            undoOffered = undoOffered,
+            onReset = resetScene,
+            onUndoReset = undoReset,
+            onOpenDashboard = onOpenDashboard,
+          )
         }
       }
     } else {
@@ -249,7 +256,8 @@ internal fun PracticeTab(
       else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         CompactActionButton(
           label = stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session),
-          enabled = true,
+          // Nothing to resume into while the headset is away; the sit resumes when it returns.
+          enabled = ui.linkHoldUntilMs == null,
           filled = true,
           onClick = onTogglePause,
           modifier = Modifier
@@ -394,11 +402,18 @@ private fun isDarkScene(kind: PracticeSceneKind): Boolean =
 
 /**
  * The scene's top row: the status pill on the left (hidden while the band carries the calibration
- * or capture prompt), Reset on the right. With no live signal, the pill is a button to the
- * Dashboard, where the headset is connected.
+ * or capture prompt), Reset on the right, which reads Undo for a few seconds after a reset
+ * ([undoOffered]). With no live signal, the pill is a button to the Dashboard, where the headset
+ * is connected.
  */
 @Composable
-private fun SceneTopRow(ui: UiState, onReset: () -> Unit, onOpenDashboard: () -> Unit) {
+private fun SceneTopRow(
+  ui: UiState,
+  undoOffered: Boolean,
+  onReset: () -> Unit,
+  onUndoReset: () -> Unit,
+  onOpenDashboard: () -> Unit,
+) {
   val promptInBand = ui.sessionRunning && !ui.sessionPaused && (ui.calibrating || ui.artefactCalibrationState.running)
   Row(
     verticalAlignment = Alignment.CenterVertically,
@@ -433,18 +448,26 @@ private fun SceneTopRow(ui: UiState, onReset: () -> Unit, onOpenDashboard: () ->
       }
     }
     ScenePill(
-      text = stringResource(R.string.practice_reset_scene),
-      onClick = onReset,
+      text = stringResource(if (undoOffered) R.string.undo else R.string.practice_reset_scene),
+      onClick = if (undoOffered) onUndoReset else onReset,
+      announce = true,
       modifier = Modifier
         .padding(start = 8.dp)
-        .testTag("practice_reset_scene"),
+        .testTag(if (undoOffered) "practice_undo_reset" else "practice_reset_scene"),
     )
   }
 }
 
+/** A reset that can still be taken back: the scene it replaced, and the generation it belonged to. */
+private class ResetUndo(val kind: PracticeSceneKind, val previous: PracticeScene, val generation: Int)
+
+/** How long Reset reads Undo after a reset. */
+private const val RESET_UNDO_MS = 5_000L
+
 /**
  * A dark pill button over the scene, readable on any of them. [onClickLabel] tells TalkBack what a
- * tap does when the text alone doesn't; [leadsAway] adds a chevron for a pill that opens another tab.
+ * tap does when the text alone doesn't; [leadsAway] adds a chevron for a pill that opens another tab;
+ * [announce] makes a change of its text heard (Reset turning into Undo).
  */
 @Composable
 private fun ScenePill(
@@ -453,22 +476,22 @@ private fun ScenePill(
   modifier: Modifier = Modifier,
   onClickLabel: String? = null,
   leadsAway: Boolean = false,
+  announce: Boolean = false,
 ) {
   Row(
     verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
     modifier = modifier
       .minimumInteractiveComponentSize()
       .clip(PillShape)
       .background(Color.Black.copy(alpha = 0.45f))
       .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+      .then(if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
       .padding(horizontal = 14.dp, vertical = 6.dp),
   ) {
-    val style = MaterialTheme.typography.labelLarge
     val color = Color.White.copy(alpha = 0.92f)
-    Text(text, style = style, color = color)
-    if (leadsAway) {
-      Text(" ›", style = style, color = color, modifier = Modifier.clearAndSetSemantics {})
-    }
+    Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+    if (leadsAway) ChevronMark(color)
   }
 }
 
@@ -711,6 +734,7 @@ private fun GuideTitle(text: Int) {
 private fun practiceStatus(ui: UiState): String = when {
   !ui.sessionRunning && !ui.eegStreamReady -> stringResource(R.string.practice_status_no_stream)
   !ui.sessionRunning -> stringResource(R.string.practice_status_ready)
+  ui.linkHoldUntilMs != null -> stringResource(R.string.link_hold_countdown, secondsUntil(ui.linkHoldUntilMs))
   ui.sessionPaused -> stringResource(R.string.practice_status_paused)
   else -> stringResource(R.string.practice_status_running, ui.sessionElapsedSec / 60, ui.sessionElapsedSec % 60)
 }

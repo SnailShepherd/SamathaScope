@@ -29,6 +29,21 @@ private val LightColors = lightColorScheme(
   surfaceVariant = Color(0xFFE9F2F2),
   onSurfaceVariant = Color(0xFF203535),
   outline = OutlineLight,
+  // Chip borders and dividers: a teal grey, not Material's lavender.
+  outlineVariant = Color(0xFFC4D9D8),
+  // Every role Material would otherwise fill from its purple baseline: the snackbar (inverse), the
+  // info dialog (surfaceContainerHigh) and the menus (surfaceContainer) stay in the teal family.
+  inverseSurface = Color(0xFF173030),
+  inverseOnSurface = Color(0xFFE9F2F2),
+  inversePrimary = Teal200,
+  surfaceTint = Teal500,
+  surfaceBright = SurfaceLight,
+  surfaceDim = Color(0xFFD8E6E6),
+  surfaceContainerLowest = SurfaceLight,
+  surfaceContainerLow = Color(0xFFF7FBFB),
+  surfaceContainer = Color(0xFFF1F7F7),
+  surfaceContainerHigh = Color(0xFFEAF3F3),
+  surfaceContainerHighest = Color(0xFFE2EEEE),
 )
 
 private val DarkColors = darkColorScheme(
@@ -53,6 +68,18 @@ private val DarkColors = darkColorScheme(
   surfaceVariant = Color(0xFF123030),
   onSurfaceVariant = Color(0xFFCFE6E6),
   outline = Color(0xFF3F7A7A),
+  outlineVariant = Color(0xFF284848),
+  inverseSurface = Color(0xFFE9F2F2),
+  inverseOnSurface = Color(0xFF0F1B1B),
+  inversePrimary = Teal700,
+  surfaceTint = Teal200,
+  surfaceBright = Color(0xFF1E3C3C),
+  surfaceDim = Color(0xFF081818),
+  surfaceContainerLowest = Color(0xFF081818),
+  surfaceContainerLow = Color(0xFF0B1D1D),
+  surfaceContainer = Color(0xFF102626),
+  surfaceContainerHigh = Color(0xFF142C2C),
+  surfaceContainerHighest = Color(0xFF1A3434),
 )
 
 // Rounder corners than Material's defaults: the app's surfaces are calm, not clerical.

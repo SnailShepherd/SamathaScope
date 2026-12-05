@@ -2,7 +2,9 @@
 
 import android.Manifest
 import android.os.Build
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isOff
@@ -63,12 +65,51 @@ class AppUiTest {
   @Test
   fun settingsTab_showsAudioControls() {
     composeRule.onNodeWithText("Settings").performClick()
+    // Sound has its own view on a phone; a tablet shows both columns and no switch.
+    composeRule.onAllNodes(hasTestTag("settings_view_sound")).fetchSemanticsNodes().takeIf { it.isNotEmpty() }?.let {
+      composeRule.onNodeWithTag("settings_view_sound").performClick()
+    }
     composeRule.onNodeWithText("Audio").assertIsDisplayed()
     composeRule.onNodeWithText("Enable audio feedback").assertIsDisplayed()
   }
 
   @Test
   fun debugLoop_skipCalibrationKeepsSessionRunning() {
+    startDebugLoopSit()
+
+    // Skip early, before the baseline has enough windows; the session must keep running.
+    Thread.sleep(2000)
+    composeRule.waitForIdle()
+    if (composeRule.onAllNodesWithTag("dashboard_skip_calibration").fetchSemanticsNodes().isNotEmpty()) {
+      composeRule.onNodeWithTag("dashboard_skip_calibration").performScrollTo().performClick()
+      composeRule.waitForIdle()
+    }
+
+    Thread.sleep(3000)
+    composeRule.waitForIdle()
+    // Still running: Stop is offered.
+    composeRule.onNodeWithTag("dashboard_stop_session").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("dashboard_stop_session").performClick()
+  }
+
+  @Test
+  fun pause_showsTheLargeHeadline() {
+    startDebugLoopSit()
+
+    composeRule.onNodeWithTag("dashboard_pause_session").performScrollTo().performClick()
+    composeRule.waitForIdle()
+    // "Paused" wins over the calibration countdown.
+    composeRule.onNodeWithTag("dashboard_paused_headline").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("dashboard_paused_headline").assertTextEquals("Paused")
+
+    composeRule.onNodeWithTag("dashboard_pause_session").performClick()
+    composeRule.waitForIdle()
+    composeRule.onAllNodesWithTag("dashboard_paused_headline").assertCountEquals(0)
+    composeRule.onNodeWithTag("dashboard_stop_session").performScrollTo().performClick()
+  }
+
+  /** Starts a sit on the saved debug loop from the Dashboard, switching on only what is off. */
+  private fun startDebugLoopSit() {
     // Debug replay is hidden until developer options are on. Settings persist across installs, so
     // they may already be on: only switch them on, never toggle.
     composeRule.onNodeWithText("Settings").performClick()
@@ -85,7 +126,13 @@ class AppUiTest {
       composeRule.onAllNodesWithTag("dashboard_debug_raw_replay_toggle")
         .fetchSemanticsNodes().isNotEmpty()
     }
-    composeRule.onNodeWithTag("dashboard_debug_raw_replay_toggle").performScrollTo().performClick()
+    // The loop is remembered, and may already be playing.
+    val loopOff = composeRule
+      .onAllNodes(hasTestTag("dashboard_debug_raw_replay_toggle") and isOff())
+      .fetchSemanticsNodes().isNotEmpty()
+    if (loopOff) {
+      composeRule.onNodeWithTag("dashboard_debug_raw_replay_toggle").performScrollTo().performClick()
+    }
 
     // Start unlocks after a full 2 s rate window at ~512 samples/s.
     composeRule.waitUntil(timeoutMillis = 8000) {
@@ -95,19 +142,5 @@ class AppUiTest {
 
     composeRule.onNodeWithTag("dashboard_start_session").performScrollTo().performClick()
     composeRule.waitForIdle()
-
-    // Skip early, before the baseline has enough windows; the session must keep running.
-    Thread.sleep(2000)
-    composeRule.waitForIdle()
-    if (composeRule.onAllNodesWithTag("dashboard_skip_calibration").fetchSemanticsNodes().isNotEmpty()) {
-      composeRule.onNodeWithTag("dashboard_skip_calibration").performScrollTo().performClick()
-      composeRule.waitForIdle()
-    }
-
-    Thread.sleep(3000)
-    composeRule.waitForIdle()
-    // Still running: Stop is offered.
-    composeRule.onNodeWithTag("dashboard_stop_session").performScrollTo().assertIsDisplayed()
-    composeRule.onNodeWithTag("dashboard_stop_session").performClick()
   }
 }

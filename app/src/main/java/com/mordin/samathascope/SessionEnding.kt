@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 // The end of a sit, shared by the Dashboard's sit card and the Practice scenes.
 
@@ -121,15 +122,49 @@ internal fun StopUndoRow(
   }
 }
 
+/** Whole seconds left until [untilMs] (elapsedRealtime), counting down on screen; 0 once passed. */
+@Composable
+internal fun secondsUntil(untilMs: Long): Int {
+  val left by produceState(initialValue = secondsLeft(untilMs), untilMs) {
+    while (value > 0) {
+      delay(250)
+      value = secondsLeft(untilMs)
+    }
+  }
+  return left
+}
+
+private fun secondsLeft(untilMs: Long): Int =
+  ((untilMs - SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0)
+
 /** How much of the Undo window is left, 1 to 0. */
 private fun stopUndoFraction(untilMs: Long): Float =
   ((untilMs - SystemClock.elapsedRealtime()).toFloat() / STOP_UNDO_MS).coerceIn(0f, 1f)
 
-/** A sit's length as the closing lines say it: seconds under a minute, then whole minutes. */
+/**
+ * A sit's length as the closing lines say it: seconds under a minute, then minutes to the nearest
+ * one, and from an hour "1 hour 25 minutes".
+ */
 @Composable
-internal fun duration(seconds: Int): String =
-  if (seconds < 60) {
-    pluralStringResource(R.plurals.duration_seconds, seconds, seconds)
-  } else {
-    pluralStringResource(R.plurals.duration_minutes, seconds / 60, seconds / 60)
+internal fun duration(seconds: Int): String {
+  val spoken = spokenDuration(seconds)
+  val hours = pluralStringResource(R.plurals.duration_hours, spoken.hours, spoken.hours)
+  val minutes = pluralStringResource(R.plurals.duration_minutes, spoken.minutes, spoken.minutes)
+  return when {
+    spoken.hours == 0 && spoken.minutes == 0 -> pluralStringResource(R.plurals.duration_seconds, spoken.seconds, spoken.seconds)
+    spoken.hours == 0 -> minutes
+    spoken.minutes == 0 -> hours
+    else -> stringResource(R.string.duration_hours_minutes, hours, minutes)
   }
+}
+
+/** A length split the way [duration] says it; only one of the forms is non-zero below an hour. */
+internal data class SpokenDuration(val hours: Int, val minutes: Int, val seconds: Int)
+
+/** Seconds under a minute; otherwise whole minutes, rounded to the nearest, split into hours past 60. */
+internal fun spokenDuration(totalSeconds: Int): SpokenDuration {
+  val seconds = totalSeconds.coerceAtLeast(0)
+  if (seconds < 60) return SpokenDuration(hours = 0, minutes = 0, seconds = seconds)
+  val minutes = (seconds + 30) / 60
+  return SpokenDuration(hours = minutes / 60, minutes = minutes % 60, seconds = 0)
+}

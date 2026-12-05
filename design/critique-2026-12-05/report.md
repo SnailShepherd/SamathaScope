@@ -4,7 +4,7 @@ Whole app, functionality and user experience. Review only: nothing in the code w
 
 **Score: 27/40 (Acceptable, one point under Good).** Previous run on 21 November: 24/40.
 
-**Update, same day:** the three P1 findings are fixed, and then the six P2 findings. Each has a "Fixed" note below, with after-fix screenshots (24–31 for P1, 32–48 for P2). The score above is from before the fixes.
+**Update, same day:** the three P1 findings are fixed, then the six P2 findings, then the nine P3 findings. Each has a "Fixed" note below, with after-fix screenshots (24–31 for P1, 32–48 for P2, 49–65 for P3). Finding 18, the dropped headset link, is tested by unit tests only: the phone could not reach the headset for a live test. The score above is from before the fixes.
 
 ## Summary
 
@@ -325,15 +325,137 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 
 ### P3
 
-10. **Material defaults leak through the palette.** The snackbar is lavender with a purple Undo and the info dialog is mauve-grey, because [the theme](../../app/src/main/java/com/mordin/samathascope/ui/theme/Theme.kt#L12) leaves `inverseSurface`, `inversePrimary` and the `surfaceContainer` roles unset. The snackbar also covers Pause, Stop and Reset while it shows. `/impeccable polish`
-11. **The closing card counts calibration as practice.** "You practiced for 3 minutes" included the 60 s calibration and the 42 s artefact capture.
-12. **Paused is easy to miss.** A small grey "Paused" label on the Dashboard and a small pill in Practice; the scene simply stops.
-13. **The session notification has no actions.** It only opens the app ([service](../../app/src/main/java/com/mordin/samathascope/SessionKeepAliveService.kt#L119)); Pause and Stop from the lock screen would suit eyes-closed sits.
-14. **External links are unmarked.** Wikipedia chips and sutta links open the browser with no sign they leave the app.
-15. **Settings is six screens long and four of its eight panels are sound.** Appearance and Data sit at the very bottom.
-16. **Learn → Foundations is twelve cards in one scroll with no index.**
-17. **Developer only:** the debug loop choice is not remembered across a restart, and ticking it collapses the Headset card so the page jumps under the finger.
-18. **A Bluetooth drop mid-sit ends the session at once** (read in code, not tested). A short reconnect grace would save the sit and its baseline.
+#### 10. Material defaults leak through the palette
+
+The snackbar is lavender with a purple Undo and the info dialog is mauve-grey, because [the theme](../../app/src/main/java/com/mordin/samathascope/ui/theme/Theme.kt#L12) leaves `inverseSurface`, `inversePrimary` and the `surfaceContainer` roles unset. The snackbar also covers Pause, Stop and Reset while it shows.
+
+> **Fixed.**
+> - **Every colour role is set, in both themes,** so nothing falls back to Material's purple baseline. That covers the inverse roles (the snackbar), the five surface containers (dialogs and menus), `surfaceBright`, `surfaceDim`, `surfaceTint` and `outlineVariant`. Checking this fix on the phone found the last one: the Learn chips' borders were still lavender.
+> - **The snackbar** is deep teal ink with a teal Undo in the light theme, and pale teal with a deep-teal Undo in the dark. In the light theme its text is 12.3:1 and its Undo 5.7:1. In the dark theme they are 15.5:1 and 6.0:1.
+> - **The ⓘ dialog and the menus** are teal surfaces in both themes.
+> - **Reset in Practice no longer raises a snackbar.** Its own pill reads Undo for 5 s, then Reset again, and TalkBack announces the change. Nothing covers Pause or Stop. Settings' sound reset keeps its snackbar, which covers nothing there.
+>
+> | Snackbar, dark | Snackbar, light | Practice: Reset becomes Undo |
+> |---|---|---|
+> | ![Teal snackbar, dark](shots/55-fixed-snackbar-dark.png) | ![Teal snackbar, light](shots/56-fixed-snackbar-light.png) | ![Undo in the Reset pill](shots/54-fixed-reset-undo-pill.png) |
+>
+> | Info dialog | Feedback-source menu |
+> |---|---|
+> | ![Teal dialog](shots/57-fixed-dialog-teal.png) | ![Teal menu](shots/58-fixed-menu-teal.png) |
+
+#### 11. The closing card counts calibration as practice
+
+"You practiced for 3 minutes" included the 60 s calibration and the 42 s artefact capture.
+
+> **Fixed.**
+> - **Practice starts at the first scored window,** after the baseline and any artefact capture. Pauses were already left out. The closing card shows only when that practice time reaches 30 s.
+> - **Minutes are rounded, not cut,** so 119 s reads "2 minutes". From an hour it reads "1 hour 25 minutes". "Settled for about…" uses the same wording. Unit-tested in `SpokenDurationTest`.
+> - **On the phone:** a sit stopped at 3:53, whose scoring began at about 1:02, closed with "You practised for 3 minutes". Counting the whole sit, rounded, would have said 4.
+>
+> ![You practised for 3 minutes](shots/53-fixed-closing-practice-time.png)
+
+#### 12. Paused is easy to miss
+
+A small grey "Paused" label on the Dashboard and a small pill in Practice; the scene simply stops.
+
+> **Fixed on the Dashboard, by decision.**
+> - **While paused, the sit card's headline is "Paused"** in large teal type, with the stopped clock dimmed under it.
+> - **Paused wins over calibrating.** A pause during calibration reads "Paused", with the frozen countdown dimmed.
+> - **Practice and the sound are unchanged:** the scene stills and the sound fades, as before.
+> - **Contrast:** on the light wash the headline uses Teal 700 (4.8:1) rather than Teal 500 (3.4:1). The dimmed clock is large type at 55 % strength, 3.5:1 or more on either wash.
+>
+> | Paused | Paused while calibrating |
+> |---|---|
+> | ![Paused over a dimmed clock](shots/49-fixed-paused-headline.png) | ![Paused over the countdown](shots/50-fixed-paused-calibrating.png) |
+
+#### 13. The session notification has no actions
+
+It only opens the app ([service](../../app/src/main/java/com/mordin/samathascope/SessionKeepAliveService.kt#L119)); Pause and Stop from the lock screen would suit eyes-closed sits.
+
+> **Fixed.**
+> - **The notification follows the sit:**
+>   - **Running:** "Calibrating" or "Practising", with the sit's own clock in its header, and Pause and Stop.
+>   - **Paused:** "Paused · 1:21", with Resume and Stop.
+>   - **Stop pressed:** "Session ending", with Undo for the same 5 s.
+>   - **Headset lost:** "Headset lost · reconnecting", counting down the minute, with Stop (finding 18).
+> - **The buttons are the app's own Pause and Stop.** A press goes through the same code as the buttons, so Stop from the shade can be undone, and a Pause pressed a moment late changes nothing.
+> - **It shows in full on the lock screen.** It holds only the clock and the controls.
+> - **On the phone, from the shade:** Pause, Resume, Stop then Undo, and Stop left to run out all worked. The lock screen was not checked, as that would mean locking the phone.
+> - **Where:** [SessionControl.kt](../../app/src/main/java/com/mordin/samathascope/SessionControl.kt) carries the commands and the state between the notification and the app; [SessionKeepAliveService.kt](../../app/src/main/java/com/mordin/samathascope/SessionKeepAliveService.kt) draws it.
+>
+> | Running | Paused |
+> |---|---|
+> | ![Practising, with Pause and Stop](shots/51-fixed-notification-practising.png) | ![Paused, with Resume and Stop](shots/52-fixed-notification-paused.png) |
+
+#### 14. External links are unmarked
+
+Wikipedia chips and sutta links open the browser with no sign they leave the app.
+
+> **Fixed.**
+> - **Every link in Learn carries a small drawn mark** after its text: a square with an arrow out of its corner. That covers the chips and the sutta and paper links.
+> - **TalkBack hears "opens in browser"** after each link's name.
+>
+> | Chips | Links |
+> |---|---|
+> | ![Chips with the mark](shots/63-fixed-link-mark-chips.png) | ![Sutta links with the mark](shots/64-fixed-link-mark-text.png) |
+
+#### 15. Settings is six screens long and four of its eight panels are sound
+
+Appearance and Data sit at the very bottom.
+
+> **Fixed.**
+> - **On a phone, Settings has two views, General | Sound,** switched at the top, as in Learn.
+>   - **General:** Session (the feedback source), Appearance, Data and filters, and Developer. It fits in under two screens.
+>   - **Sound:** Audio with its Preview, Sound levels, Sound character, How the sound follows you, and Reset all sound settings.
+> - **Each view opens at its top.**
+> - **A tablet keeps both side by side,** with no switch.
+>
+> | General | Sound |
+> |---|---|
+> | ![General view](shots/59-fixed-settings-general.png) | ![Sound view](shots/60-fixed-settings-sound.png) |
+
+#### 16. Learn → Foundations is twelve cards in one scroll with no index
+
+> **Fixed.** The cards sit under three headings, with no folding:
+> - **Practice:** Reward the return; Key terms; Settled is not sinking; How the Practice scenes respond.
+> - **Brain and signal:** Brain rhythms; Frontal-state feedback proxy; How the calibration works; Optional artefact capture; Interpretation limits.
+> - **Texts and sources:** From the early texts; Academic research; Sources.
+>
+> The headings are marked as headings, so TalkBack can jump between groups. Each sits nearer its own cards than the group above.
+>
+> | Practice | Brain and signal |
+> |---|---|
+> | ![Practice heading](shots/61-fixed-learn-group-practice.png) | ![Brain and signal heading](shots/62-fixed-learn-group-signal.png) |
+
+#### 17. Developer only: the debug loop
+
+The debug loop choice is not remembered across a restart, and ticking it collapses the Headset card so the page jumps under the finger.
+
+> **Fixed.**
+> - **The loop choice is remembered.** After a force-stop and relaunch, the loop played again by itself as soon as its file had loaded.
+> - **It only starts when** developer options are on, no sit is running and the headset isn't connecting. Turning developer options off turns it off.
+> - **Ticking it keeps the Headset card open,** with the box where it was, until Hide.
+> - **Ticking it also clears a failed connect's message.** Found during the headset test: after "Could not connect to the headset…", turning the loop on left that warning under a working stream, and the card had no Hide. Checked on the phone after the fix.
+>
+> ![The card stays open after ticking](shots/65-fixed-loop-card-stays.png)
+
+#### 18. A Bluetooth drop mid-sit ends the session at once
+
+Read in code, not tested. A short reconnect grace would save the sit and its baseline.
+
+> **Fixed in code.** Tested by unit tests only. A test with the real headset was tried and skipped: the phone could not reach the MindWave in three minutes of retrying, so no live sit could be started.
+> - **A dropped link no longer ends the sit.** The sit pauses (unless it already was), the calibration chime sounds, and the app retries the saved headset every 3 s.
+> - **While it waits:**
+>   - The sit card reads "Headset lost · reconnecting" over the stopped clock, with "Switch it back on if it went off. The sit carries on when it's back, or ends in 45 s."
+>   - Practice's pill reads "Headset lost · reconnecting (45 s)".
+>   - Resume is disabled. Stop still works, with its Undo.
+> - **When the stream is back,** the chime sounds again, and the sit resumes if the drop is what paused it. A sit you had paused stays paused.
+> - **After a minute with no link,** the sit ends as before, with its closing lines and "The headset connection was lost and didn't come back within a minute, so the sit ended."
+> - **The recording stays open through the gap,** with `link_lost`, `link_restored` or `link_hold_expired` lines in its metadata. The baseline and the sit's statistics are kept.
+> - **Not covered:** a stream that stalls without the Bluetooth socket closing. That is not treated as a drop.
+> - **Where:** the rules are in [LinkHold.kt](../../app/src/main/java/com/mordin/samathascope/LinkHold.kt) (tested by `LinkHoldTest`); the retrying is in `MainViewModel`.
+
+**Before the fixes:**
 
 | Snackbar | Info dialog | Settings |
 |---|---|---|
@@ -387,19 +509,33 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
   - The not-ready line names the next step and carries its button.
   - dB stays in the Sound settings.
   - The Flame keeps the dark band in the light theme.
+- **P3, by your choice:**
+  - The closing card counts practice time only.
+  - Paused gets a Dashboard headline only; Practice and the sound are unchanged.
+  - The notification has Pause/Resume, Stop with its Undo, and a running clock.
+  - A dropped headset link holds the sit for 60 s and resumes by itself, with the calibration chime when it drops and again when it returns.
+  - Settings has two views, General | Sound.
+  - Foundations is in three groups, with no folding.
+  - Practice Reset's Undo is in the Reset pill.
+- **Made during the P3 fixes, open to change:**
+  - The teal values for the colour roles that were unset.
+  - The drawn link mark.
+  - The debug loop is remembered and starts once its file has loaded.
+  - The Headset card stays open after the loop is ticked.
+  - Which Foundations cards go in which group.
 - **Off-limits:** the artwork of the three scenes. Fixes change only the controls and text over them.
-- **Scope:** report only at first. The P1 findings were then fixed on request, the same day, and then the P2 findings.
+- **Scope:** report only at first. The P1 findings were then fixed on request, the same day, then the P2 findings, then the P3 findings.
 
 ## Suggested order when you do fix
 
-1. `/impeccable harden` — ~~Back handling during a session (finding 1)~~ done; the reconnect grace (18) is still open.
+1. `/impeccable harden` — ~~Back handling during a session (finding 1)~~ and ~~the reconnect grace (18)~~ done.
 2. `/impeccable shape` — ~~the sit's ending in Practice and a guarded Stop (2)~~ done.
 3. `/impeccable clarify` — ~~the eyes control (3)~~ and ~~the sit-card vocabulary (6)~~ done.
 4. `/impeccable distill` — ~~the floating controls (4) and the post-calibration sit card (8)~~ done.
 5. `/impeccable audit` — ~~accessibility semantics, colour and contrast (5)~~ done.
 6. `/impeccable onboard` — ~~first run and pairing (7)~~ done.
 7. `/impeccable layout` — ~~the metric plot (9)~~ done.
-8. `/impeccable polish` — the P3 list.
+8. `/impeccable polish` — ~~the P3 list~~ done.
 
 ## Questions worth answering before the fixes
 
@@ -415,3 +551,9 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 - Theme, eyes state, scene and the debug loop were put back as found.
 - Checking the fixes installed the new build over the old one, again keeping settings and data. It recorded more debug-loop sits (recording is on), and the phone was put back as found: theme System, Eyes Auto, scene Tower, debug loop on.
 - Checking the P2 fixes did the same: new builds over the old, settings and data kept, more debug-loop sits recorded. The phone was put back as found: theme System, Eyes Auto, scene Tower, plot window 5 min, debug loop on, and the new artefact switch off. The headset's pairing and the app's permissions were not touched.
+- **Checking the P3 fixes** did the same: new builds over the old, settings and data kept, and more debug-loop sits recorded.
+  - Sound settings were reset twice, once per theme, to see the snackbar. Undo brought them back each time, checked against a copy of the saved settings taken first.
+  - One sit was ended from the notification shade while testing Stop.
+  - For the link-drop test the loop was turned off and Connect retried for three minutes; the headset was not reached, and the test was skipped.
+  - The phone was put back as found: theme System, Eyes Auto, scene Tower, plot window 5 min, artefact switch off, debug loop on (now remembered), and the Headset card folded.
+  - The headset's pairing and the app's permissions were not touched.

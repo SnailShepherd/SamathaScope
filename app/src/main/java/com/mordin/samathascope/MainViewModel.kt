@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -119,6 +120,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private var stopJob: Job? = null
   /** Whether the sit was already paused when Stop was pressed, so Undo leaves it that way. */
   private var pausedBeforeStop = false
+  /** A sit's wait for a dropped headset link, and the loop that retries and decides it. */
+  private val linkHold = LinkHold()
+  private var linkHoldJob: Job? = null
   /** The Settings preview's own sound, separate from the session's. */
   private var previewAudio: FeedbackAudio? = null
 
@@ -138,6 +142,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         autoEyesMode = rememberedEyesChoice == EyesChoice.AUTO,
         artefactCaptureAfterBaseline = state.artefactCaptureOn,
         soundscape = state.soundscape,
+        debugRawLoopOn = state.debugRawLoopEnabled,
       )
     )
   }
@@ -175,6 +180,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val sessionStats = SessionStats()
 
   private var sessionStartMs: Long = 0L
+  // The sit's clock (seconds, pauses left out) at its first scored window: practice begins there,
+  // after the baseline and any artefact capture. The closing card counts from it.
+  private var practiceStartElapsedSec: Int? = null
   private var pausedAtMs: Long = 0L
   private var pausedAccumMs: Long = 0L
   private var sessionJob: Job? = null
@@ -212,6 +220,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     startStreamMonitor()
     startRawPreviewTicker()
     loadStoredDataInBackground()
+    startNotificationBridge()
+  }
+
+  /**
+   * The session notification's two-way line: its buttons arrive here as commands, and each change it
+   * shows (pause, stop pending, a dropped link; not every tick) goes out as a [SessionNotice].
+   */
+  private fun startNotificationBridge() {
+    viewModelScope.launch {
+      SessionControl.commands.collect { command ->
+        when (command) {
+          SessionCommand.PAUSE -> setPaused(true)
+          SessionCommand.RESUME -> setPaused(false)
+          SessionCommand.STOP -> requestStop()
+          SessionCommand.UNDO_STOP -> undoStop()
+        }
+      }
+    }
+    viewModelScope.launch {
+      _ui
+        .map { listOf(it.sessionRunning, it.sessionPaused, it.calibrating, it.stopUndoUntilMs != null, it.linkHoldUntilMs) }
+        .distinctUntilChanged()
+        .collect { SessionControl.publish(synchronized(lock) { sessionNoticeLocked() }) }
+    }
+  }
+
+  private fun sessionNoticeLocked(): SessionNotice {
+    val ui = _ui.value
+    if (!ui.sessionRunning) return SessionNotice()
+    val now = nowMs()
+    val wallNow = System.currentTimeMillis()
+    val pausedFor = if (ui.sessionPaused && pausedAtMs > 0L) now - pausedAtMs else 0L
+    return SessionNotice(
+      running = true,
+      paused = ui.sessionPaused,
+      calibrating = ui.calibrating,
+      stopPending = ui.stopUndoUntilMs != null,
+      elapsedMs = (now - sessionStartMs - pausedAccumMs - pausedFor).coerceAtLeast(0L),
+      atWallMs = wallNow,
+      linkHoldEndsAtWallMs = ui.linkHoldUntilMs?.let { wallNow + (it - now) },
+    )
   }
 
   /** Disk reads that would otherwise block the main thread while the app starts. */
@@ -227,6 +276,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             recordedSessionAvailable = it.recordedSessionAvailable || hasRecordedSession,
             debugRawLoopAvailable = debugRawLoopRecord != null,
           )
+        }
+        // The loop was the EEG source when the app last ran: play it again, as it was left, unless
+        // the user has reached for the headset in the meantime.
+        val ui = _ui.value
+        if (initialSettings.debugRawLoopOn && ui.developerOptionsEnabled && debugRawLoopRecord != null &&
+          !ui.sessionRunning && !ui.connected && !ui.headsetConnecting
+        ) {
+          setDebugRawLoopEnabled(true)
         }
       }
     }
@@ -488,12 +545,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return@synchronized
           }
           connectedAtMs = 0L
-          val message = ctx.getString(
-            if (_ui.value.connected) R.string.bt_error_connection_lost else R.string.bt_error_connect_failed
-          )
+          val wasConnected = _ui.value.connected
           client = null
           cancelDebugRawLoopCaptureLocked()
           resetStreamTracking()
+          // A sit isn't ended by a dropped link: it is held, paused, while the app reconnects, and
+          // ends only if the link stays away for a minute. A reconnect that fails keeps the hold.
+          if (_ui.value.sessionRunning && (wasConnected || linkHold.holding)) {
+            holdSitForLinkLocked()
+            return@synchronized
+          }
+          val message = ctx.getString(if (wasConnected) R.string.bt_error_connection_lost else R.string.bt_error_connect_failed)
           stopSessionLocked()
           _ui.update {
             it.copy(
@@ -579,6 +641,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       artefactPromptStartMs = 0L
 
       sessionStartMs = nowMs()
+      practiceStartElapsedSec = null
       pausedAtMs = 0L
       pausedAccumMs = 0L
 
@@ -757,11 +820,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private fun stopSessionLocked() {
     // The closing card, for a sit long enough to have one.
     val ran = _ui.value.sessionRunning
-    val elapsed = _ui.value.sessionElapsedSec
-    // Only for a sit that got past calibration to at least one scored window.
-    val summary = if (ran && elapsed >= SUMMARY_MIN_SECONDS && _ui.value.hasScore) {
+    // Practice time: from the first scored window, so the baseline and the artefact capture don't
+    // count as practice. Pauses are already left out of the clock.
+    val practiced = practiceStartElapsedSec?.let { (_ui.value.sessionElapsedSec - it).coerceAtLeast(0) } ?: 0
+    // Only for a sit with enough practice after calibration to say something about.
+    val summary = if (ran && practiced >= SUMMARY_MIN_SECONDS && _ui.value.hasScore) {
       SessionSummary(
-        durationSec = elapsed,
+        durationSec = practiced,
         settledSec = sessionStats.secondsSettled,
         returns = sessionStats.returns,
         avgMeditationProxy = _ui.value.avgMeditationProxy,
@@ -773,6 +838,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     sessionJob = null
     stopJob?.cancel()
     stopJob = null
+    linkHoldJob?.cancel()
+    linkHoldJob = null
+    linkHold.clear()
     if (_ui.value.sessionRunning) SessionKeepAliveService.stop(ctx)
 
     BellSoundPlayer.stopTask()
@@ -786,6 +854,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update { it.copy(recordedSessionAvailable = true) }
     }
     recorder = null
+    practiceStartElapsedSec = null
     _neuroInput.value = null
     autoEyesJob?.cancel()
     autoEyesJob = null
@@ -799,6 +868,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sessionRunning = false,
         sessionPaused = false,
         stopUndoUntilMs = null,
+        linkHoldUntilMs = null,
         pausedByAudioFocus = false,
         // Switches during the session don't change the remembered starting state or choice.
         sessionMode = sessionModeStore.load(),
@@ -823,7 +893,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   fun togglePause() = synchronized(lock) {
     // While a stop is pending, Undo is the only way back.
     if (!_ui.value.sessionRunning || _ui.value.stopUndoUntilMs != null) return@synchronized
+    // Nothing to resume into while the headset is away: the sit resumes by itself when it returns.
+    if (linkHold.holding && _ui.value.sessionPaused) return@synchronized
     if (_ui.value.sessionPaused) resumeLocked() else pauseLocked()
+  }
+
+  /**
+   * Pause or Resume as a state, not a toggle: for the notification, whose button may be a moment
+   * behind the app's own.
+   */
+  private fun setPaused(paused: Boolean) = synchronized(lock) {
+    if (!_ui.value.sessionRunning || _ui.value.stopUndoUntilMs != null) return@synchronized
+    if (paused != _ui.value.sessionPaused) togglePause()
   }
 
   /** Another app took the audio output: pause, as if the user pressed Pause. They resume manually. */
@@ -831,6 +912,83 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     if (!_ui.value.sessionRunning || _ui.value.sessionPaused) return@synchronized
     pauseLocked()
     _ui.update { it.copy(pausedByAudioFocus = true) }
+  }
+
+  /**
+   * The link dropped during a sit: pause it (unless it already was), chime so a sitter with closed
+   * eyes knows, and start retrying. A further drop while held only updates the headset state.
+   */
+  private fun holdSitForLinkLocked() {
+    if (!linkHold.holding) {
+      if (linkHold.drop(nowMs(), alreadyPaused = _ui.value.sessionPaused)) pauseLocked()
+      playCalibrationCue()
+      writeRecorderSafely { it.appendMeta(mapOf("link_lost" to "${System.currentTimeMillis()}")) }
+      startLinkHoldWatchLocked()
+    }
+    _ui.update {
+      it.copy(
+        headsetConnecting = false,
+        connected = false,
+        connectionError = null,
+        eegStreamStatus = EegStreamStatus.DISCONNECTED,
+        eegStreamReady = false,
+        streamStallMs = 0,
+        samplesPerSecond = 0f,
+        batteryPercent = null,
+        linkHoldUntilMs = linkHold.endsAtMs,
+      )
+    }
+  }
+
+  /** Retries the saved headset every few seconds until the stream is back or the minute is up. */
+  private fun startLinkHoldWatchLocked() {
+    linkHoldJob?.cancel()
+    linkHoldJob = viewModelScope.launch {
+      var lastAttemptMs = 0L
+      while (true) {
+        delay(LINK_HOLD_POLL_MS)
+        val settled = synchronized(lock) {
+          val ui = _ui.value
+          val now = nowMs()
+          when {
+            !ui.sessionRunning || !linkHold.holding -> true
+            ui.connected && ui.eegStreamReady -> {
+              linkBackLocked()
+              true
+            }
+            linkHold.expired(now) -> {
+              writeRecorderSafely { it.appendMeta(mapOf("link_hold_expired" to "${System.currentTimeMillis()}")) }
+              linkHoldJob = null
+              stopSessionLocked()
+              _ui.update { it.copy(connectionError = ctx.getString(R.string.bt_error_connection_lost_sit_ended)) }
+              true
+            }
+            else -> {
+              if (!ui.connected && !ui.headsetConnecting && now - lastAttemptMs >= LINK_RETRY_MS) {
+                lastAttemptMs = now
+                connectAttempt()
+              }
+              false
+            }
+          }
+        }
+        if (settled) break
+      }
+    }
+  }
+
+  /** The stream is back: chime, and carry on the sit if the drop is what paused it. */
+  private fun linkBackLocked() {
+    linkHoldJob = null
+    val back = linkHold.linkBack()
+    writeRecorderSafely { it.appendMeta(mapOf("link_restored" to "${System.currentTimeMillis()}")) }
+    playCalibrationCue()
+    _ui.update { it.copy(linkHoldUntilMs = null) }
+    if (back == LinkHold.Return.RESUME) {
+      // Stop was pressed while waiting: leave the ending to its Undo, which now carries the sit on.
+      if (_ui.value.stopUndoUntilMs != null) pausedBeforeStop = false
+      else if (_ui.value.sessionPaused) resumeLocked()
+    }
   }
 
   private fun pauseLocked() {
@@ -995,6 +1153,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update {
         it.copy(
           debugRawLoopEnabled = true,
+          // A failed headset connect no longer applies once the loop is the source; left in place it
+          // kept the Headset card open, warning under a working stream.
+          connectionError = null,
           poorSignal = loopRecord.metadata.poorSignal,
           attention = loopRecord.metadata.attention,
           meditation = loopRecord.metadata.meditation,
@@ -1007,6 +1168,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
       }
       startDebugRawReplay(loopRecord.samples)
+      persistUserSettings()
       return@synchronized
     }
 
@@ -1026,6 +1188,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         metricPlotOffsetSeconds = 0,
       )
     }
+    persistUserSettings()
     refreshRawPreview()
     refreshMetricPlotSeries()
   }
@@ -1370,7 +1533,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val contaminatedShare = recentContamination.count { it }.toFloat() / recentContamination.size
     _ui.update { it.copy(recentContaminatedShare = contaminatedShare) }
     sessionStats.add(smoothed.meditationProxy, atMs = now, state = smoothed.displayedState)
-    if (!_ui.value.hasScore) _ui.update { it.copy(hasScore = true) }
+    if (!_ui.value.hasScore) {
+      practiceStartElapsedSec = _ui.value.sessionElapsedSec
+      _ui.update { it.copy(hasScore = true) }
+    }
     metricHistory.add(smoothed.metricHistorySample(_ui.value.meditation, _ui.value.attention))
     // Scrolled back: keep the view on the same stretch of the session while new points arrive.
     if (_ui.value.metricPlotOffsetSeconds > 0) {
@@ -1783,6 +1949,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       client = null
     }
     SessionKeepAliveService.stop(ctx)
+    SessionControl.publish(SessionNotice())
   }
 
   private companion object {
@@ -1800,7 +1967,10 @@ internal fun calibrationEyesClosedCountdownValue(remainingSeconds: Int): Int? {
 internal const val WHOLE_SESSION_WINDOW = 0
 /** How long Stop waits for Undo before the sit ends. */
 internal const val STOP_UNDO_MS = 5_000L
-/** A session shorter than this gets no closing card. */
+/** While a dropped link is held: how often to look for its return, and how often to try reconnecting. */
+private const val LINK_HOLD_POLL_MS = 500L
+private const val LINK_RETRY_MS = 3_000L
+/** A sit with less practice than this (after calibration and capture) gets no closing card. */
 private const val SUMMARY_MIN_SECONDS = 30
 /**
  * An eyes-open calibration whose alpha centroid median falls below this (Hz) measured a drowsy

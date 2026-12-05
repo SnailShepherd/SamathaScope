@@ -3,6 +3,7 @@ package com.mordin.samathascope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -366,6 +367,51 @@ internal fun InfoIcon(color: Color, modifier: Modifier = Modifier) {
     val cx = size.width / 2
     drawCircle(color, radius = 1.3.dp.toPx(), center = Offset(cx, size.height * 0.31f))
     drawLine(color, Offset(cx, size.height * 0.44f), Offset(cx, size.height * 0.72f), strokeWidth = stroke * 1.15f, cap = StrokeCap.Round)
+  }
+}
+
+/** A drawn chevron, for a control that takes you to another tab. Same stroke as [InfoIcon]. */
+@Composable
+internal fun ChevronMark(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier.size(width = 8.dp, height = 12.dp)) {
+    val stroke = 1.6.dp.toPx()
+    val path = Path().apply {
+      moveTo(stroke, stroke)
+      lineTo(size.width - stroke, size.height / 2)
+      lineTo(stroke, size.height - stroke)
+    }
+    drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+  }
+}
+
+/**
+ * A drawn "leaves the app" mark: an arrow out of the corner of a square, for links that open the
+ * browser. Same stroke as [InfoIcon].
+ */
+@Composable
+internal fun ExternalLinkMark(color: Color, modifier: Modifier = Modifier) {
+  Canvas(modifier = modifier.size(12.dp)) {
+    val stroke = 1.4.dp.toPx()
+    val w = size.width
+    val h = size.height
+    val gap = w * 0.42f
+    // The square, open at its top-right corner where the arrow leaves it.
+    val box = Path().apply {
+      moveTo(gap, stroke / 2)
+      lineTo(stroke / 2, stroke / 2)
+      lineTo(stroke / 2, h - stroke / 2)
+      lineTo(w - stroke / 2, h - stroke / 2)
+      lineTo(w - stroke / 2, h - gap)
+    }
+    drawPath(box, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val tip = Offset(w - stroke / 2, stroke / 2)
+    drawLine(color, Offset(w * 0.45f, h * 0.55f), tip, strokeWidth = stroke, cap = StrokeCap.Round)
+    val head = Path().apply {
+      moveTo(w * 0.58f, tip.y)
+      lineTo(tip.x, tip.y)
+      lineTo(tip.x, h * 0.42f)
+    }
+    drawPath(head, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
   }
 }
 

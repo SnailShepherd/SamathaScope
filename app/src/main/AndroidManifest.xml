@@ -8,7 +8,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
-  <!-- Shows the ongoing "Session running" notification on Android 13+; asked for when a session starts. -->
+  <!-- Shows the sit's notification (clock, Pause, Stop) on Android 13+; asked for when a session starts. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
   <application
@@ -44,5 +44,10 @@
         android:name=".SessionKeepAliveService"
         android:exported="false"
         android:foregroundServiceType="connectedDevice|mediaPlayback" />
+
+    <!-- The notification's Pause, Resume, Stop and Undo; reached only by this app's own intents. -->
+    <receiver
+        android:name=".SessionActionReceiver"
+        android:exported="false" />
   </application>
 </manifest>

@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,10 +25,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mordin.samathascope.ui.theme.Teal900
 
 // Learn tab: a two-way switch (metrics, foundations) above a single column of cards.
 
@@ -116,66 +122,105 @@ private fun MetricsView() {
   LearnCard(R.string.learn_eeg_assumptions_title, R.string.learn_eeg_assumptions_body)
 }
 
+/**
+ * Foundations, in three groups so the twelve cards have a shape: the practice first, then what the
+ * headset measures, then the texts and papers behind both.
+ */
 @Composable
 private fun FoundationsView() {
-  LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
-  LearnCard(
-    R.string.learn_bands_title,
-    R.string.learn_bands_body,
-    chips = listOf(
-      LearnLink(R.string.link_eeg, wiki("Electroencephalography")),
-      LearnLink(R.string.link_fourier, wiki("Fourier_analysis")),
-      LearnLink(R.string.link_delta, wiki("Delta_wave")),
-      LearnLink(R.string.link_theta, wiki("Theta_wave")),
-      LearnLink(R.string.link_alpha, wiki("Alpha_wave")),
-      LearnLink(R.string.link_beta, wiki("Beta_wave")),
-      LearnLink(R.string.link_gamma, wiki("Gamma_wave")),
-    ),
-  )
-  LearnCard(
-    R.string.learn_terms_title,
-    R.string.learn_terms_body,
-    chips = listOf(
-      LearnLink(R.string.link_samatha, wiki("Samatha")),
-      LearnLink(R.string.link_mind_wandering, wiki("Mind-wandering")),
-      LearnLink(R.string.link_default_mode_network, wiki("Default_mode_network")),
-      LearnLink(R.string.link_five_hindrances, wiki("Five_hindrances")),
-      LearnLink(R.string.link_emg, wiki("Electromyography")),
-      LearnLink(R.string.link_neurofeedback, wiki("Neurofeedback")),
-    ),
-  )
-  LearnCard(
-    R.string.learn_suttas_title,
-    R.string.learn_suttas_body,
-    links = listOf(
-      LearnLink(R.string.learn_link_mn20, "https://suttacentral.net/mn20/en/sujato"),
-      LearnLink(R.string.learn_link_mn19, "https://suttacentral.net/mn19/en/sujato"),
-      LearnLink(R.string.learn_link_mn118, "https://suttacentral.net/mn118/en/sujato"),
-    ),
-  )
-  LearnCard(
-    R.string.learn_cycle_title,
-    R.string.learn_cycle_body,
-    links = listOf(
-      LearnLink(R.string.learn_link_hasenkamp, "https://doi.org/10.1016/j.neuroimage.2011.07.008"),
-      LearnLink(R.string.learn_link_brewer, "https://doi.org/10.1073/pnas.1112029108"),
-    ),
-  )
-  LearnCard(R.string.learn_score_title, R.string.learn_score_body)
-  LearnCard(R.string.learn_metric_difference_title, R.string.learn_metric_difference_body)
-  LearnCard(R.string.learn_calibration_title, R.string.learn_calibration_body)
-  LearnCard(R.string.learn_practice_title, R.string.learn_practice_body)
-  LearnCard(R.string.learn_artifact_calibration_title, R.string.learn_artifact_calibration_body)
-  LearnCard(R.string.learn_caveat_title, R.string.learn_caveat_body)
-  LearnCard(
-    R.string.learn_sources_title,
-    R.string.learn_sources_intro,
-    links = listOf(
-      LearnLink(R.string.learn_source_1, "https://www.accesstoinsight.org/tipitaka/an/an11/an11.002.than.html"),
-      LearnLink(R.string.learn_source_2, "https://suttacentral.net/an4.41/en/sujato"),
-      LearnLink(R.string.learn_source_3, "https://www.dhammatalks.org/books/WithEachAndEveryBreath/Section0005.html"),
-    ),
-  )
+  LearnGroup(R.string.learn_group_practice) {
+    LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
+    LearnCard(
+      R.string.learn_terms_title,
+      R.string.learn_terms_body,
+      chips = listOf(
+        LearnLink(R.string.link_samatha, wiki("Samatha")),
+        LearnLink(R.string.link_mind_wandering, wiki("Mind-wandering")),
+        LearnLink(R.string.link_default_mode_network, wiki("Default_mode_network")),
+        LearnLink(R.string.link_five_hindrances, wiki("Five_hindrances")),
+        LearnLink(R.string.link_emg, wiki("Electromyography")),
+        LearnLink(R.string.link_neurofeedback, wiki("Neurofeedback")),
+      ),
+    )
+    LearnCard(R.string.learn_metric_difference_title, R.string.learn_metric_difference_body)
+    LearnCard(R.string.learn_practice_title, R.string.learn_practice_body)
+  }
+  LearnGroup(R.string.learn_group_signal) {
+    LearnCard(
+      R.string.learn_bands_title,
+      R.string.learn_bands_body,
+      chips = listOf(
+        LearnLink(R.string.link_eeg, wiki("Electroencephalography")),
+        LearnLink(R.string.link_fourier, wiki("Fourier_analysis")),
+        LearnLink(R.string.link_delta, wiki("Delta_wave")),
+        LearnLink(R.string.link_theta, wiki("Theta_wave")),
+        LearnLink(R.string.link_alpha, wiki("Alpha_wave")),
+        LearnLink(R.string.link_beta, wiki("Beta_wave")),
+        LearnLink(R.string.link_gamma, wiki("Gamma_wave")),
+      ),
+    )
+    LearnCard(R.string.learn_score_title, R.string.learn_score_body)
+    LearnCard(R.string.learn_calibration_title, R.string.learn_calibration_body)
+    LearnCard(R.string.learn_artifact_calibration_title, R.string.learn_artifact_calibration_body)
+    LearnCard(R.string.learn_caveat_title, R.string.learn_caveat_body)
+  }
+  LearnGroup(R.string.learn_group_texts) {
+    LearnCard(
+      R.string.learn_suttas_title,
+      R.string.learn_suttas_body,
+      links = listOf(
+        LearnLink(R.string.learn_link_mn20, "https://suttacentral.net/mn20/en/sujato"),
+        LearnLink(R.string.learn_link_mn19, "https://suttacentral.net/mn19/en/sujato"),
+        LearnLink(R.string.learn_link_mn118, "https://suttacentral.net/mn118/en/sujato"),
+      ),
+    )
+    LearnCard(
+      R.string.learn_cycle_title,
+      R.string.learn_cycle_body,
+      links = listOf(
+        LearnLink(R.string.learn_link_hasenkamp, "https://doi.org/10.1016/j.neuroimage.2011.07.008"),
+        LearnLink(R.string.learn_link_brewer, "https://doi.org/10.1073/pnas.1112029108"),
+      ),
+    )
+    LearnCard(
+      R.string.learn_sources_title,
+      R.string.learn_sources_intro,
+      links = listOf(
+        LearnLink(R.string.learn_source_1, "https://www.accesstoinsight.org/tipitaka/an/an11/an11.002.than.html"),
+        LearnLink(R.string.learn_source_2, "https://suttacentral.net/an4.41/en/sujato"),
+        LearnLink(R.string.learn_source_3, "https://www.dhammatalks.org/books/WithEachAndEveryBreath/Section0005.html"),
+      ),
+    )
+  }
+}
+
+/**
+ * A heading and the cards under it. The heading sits nearer its own cards than the group above, and
+ * is marked as a heading so TalkBack can jump between groups.
+ */
+@Composable
+private fun LearnGroup(title: Int, content: @Composable () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val dark = colors.background.luminance() < 0.5f
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(top = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+      stringResource(title),
+      style = MaterialTheme.typography.titleSmall,
+      // Teal 500 is about 3:1 on the light page; the deepest teal keeps 6:1.
+      color = if (dark) colors.primary else Teal900,
+      modifier = Modifier
+        .padding(horizontal = 4.dp)
+        .semantics { heading() },
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+      content()
+    }
+  }
 }
 
 @Composable
@@ -188,12 +233,20 @@ private fun LearnCard(
   chips: List<LearnLink> = emptyList(),
 ) {
   val uriHandler = LocalUriHandler.current
+  // Every link here leaves the app, so each carries the drawn mark, and TalkBack hears where it goes.
+  val leaves = stringResource(R.string.link_opens_in_browser)
   LearnBox(highlighted) {
     CardTitle(title)
     Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
     links.forEach { link ->
       TextButton(onClick = { uriHandler.openUri(link.url) }) {
         Text(stringResource(link.label), style = MaterialTheme.typography.bodySmall)
+        ExternalLinkMark(
+          color = LocalContentColor.current,
+          modifier = Modifier
+            .padding(start = 6.dp)
+            .semantics { contentDescription = leaves },
+        )
       }
     }
     if (chips.isNotEmpty()) {
@@ -202,6 +255,12 @@ private fun LearnCard(
           AssistChip(
             onClick = { uriHandler.openUri(link.url) },
             label = { Text(stringResource(link.label), style = MaterialTheme.typography.labelSmall) },
+            trailingIcon = {
+              ExternalLinkMark(
+                color = LocalContentColor.current,
+                modifier = Modifier.semantics { contentDescription = leaves },
+              )
+            },
           )
         }
       }

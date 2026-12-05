@@ -1,6 +1,6 @@
 # Docs
 
-- `samatha_score_methodology.md` - technical reference for the v0.90 pipeline: signal intake and loss detection, stream checks, features, calibration and adaptation, quality gate, classifier, smoothing and lag, audio (noise and soundscape), Practice scene input and tower physics, and recording. Names the source file for each part.
+- `samatha_score_methodology.md` - technical reference for the v0.90 pipeline: signal intake and loss detection, stream checks, features, calibration and adaptation, quality gate, classifier, smoothing and lag, audio (noise and soundscape), Practice scene input and tower physics, recording, and how a sit waits for a dropped headset link. Names the source file for each part.
 - `samatha_theravada_context.md` - practical Theravada framing, terminology caveats, and source links.
 - `SamathaScope_Design_Documentation_v0.1.docx` - design/pipeline notes from the v0.7 product shape; its game sections describe code removed in v0.80.
 

@@ -21,7 +21,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import kotlinx.coroutines.launch
@@ -35,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 
-// Settings tab: session, sound, data and sharing, appearance, developer options.
+// Settings tab: General (session, appearance, data and sharing, developer options) and Sound.
 
 @Composable
 internal fun SettingsTab(
@@ -55,19 +60,8 @@ internal fun SettingsTab(
   onCancelDebugRawLoopCapture: () -> Unit,
 ) {
   val layout = LocalLayoutClass.current
-  // What the session listens to and how it sounds.
+  // How the session sounds. Sound is most of the settings, so it has a view of its own.
   val soundPanels: @Composable () -> Unit = {
-    // What every sound and game follows comes first.
-    Panel {
-      PanelTitle(R.string.settings_session_title, info = infoOf(R.string.section_feedback_source to R.string.feedback_source_helper))
-      SettingLabel(stringResource(R.string.section_feedback_source))
-      FeedbackSourceDropdown(
-        selected = ui.feedbackMetric,
-        options = MetricGlossary.feedbackSourceMetrics(),
-        onSelect = onSetFeedbackMetric,
-      )
-    }
-
     // Sound is split by kind: what plays and a preview, how loud each part is, what it sounds like,
     // and how it follows you. Levels never sit next to thresholds.
     Panel {
@@ -99,8 +93,38 @@ internal fun SettingsTab(
       SoundReset(ui.soundscape, onSoundscapeChange)
     }
   }
-  // Recording, appearance and developer options.
-  val otherPanels: @Composable () -> Unit = {
+  // What the session follows, appearance, recording and developer options.
+  val generalPanels: @Composable () -> Unit = {
+    // What every sound and scene follows comes first.
+    Panel {
+      PanelTitle(R.string.settings_session_title, info = infoOf(R.string.section_feedback_source to R.string.feedback_source_helper))
+      SettingLabel(stringResource(R.string.section_feedback_source))
+      FeedbackSourceDropdown(
+        selected = ui.feedbackMetric,
+        options = MetricGlossary.feedbackSourceMetrics(),
+        onSelect = onSetFeedbackMetric,
+      )
+    }
+
+    Panel {
+      PanelTitle(R.string.settings_appearance_title)
+      ChoiceRow(ThemeMode.entries) { mode, itemModifier ->
+        CompactActionButton(
+          label = stringResource(
+            when (mode) {
+              ThemeMode.SYSTEM -> R.string.theme_system
+              ThemeMode.LIGHT -> R.string.theme_light
+              ThemeMode.DARK -> R.string.theme_dark
+            }
+          ),
+          enabled = true,
+          filled = ui.themeMode == mode,
+          onClick = { onThemeModeChange(mode) },
+          modifier = itemModifier,
+        )
+      }
+    }
+
     Panel {
       PanelTitle(R.string.settings_data_title, info = infoOf(R.string.share_last_session to R.string.share_last_session_helper, R.string.notch_50_enabled to R.string.notch_50_helper))
       // Recording, when it was last made, and sharing it read as one sequence; the filter follows.
@@ -136,25 +160,6 @@ internal fun SettingsTab(
     }
 
     Panel {
-      PanelTitle(R.string.settings_appearance_title)
-      ChoiceRow(ThemeMode.entries) { mode, itemModifier ->
-        CompactActionButton(
-          label = stringResource(
-            when (mode) {
-              ThemeMode.SYSTEM -> R.string.theme_system
-              ThemeMode.LIGHT -> R.string.theme_light
-              ThemeMode.DARK -> R.string.theme_dark
-            }
-          ),
-          enabled = true,
-          filled = ui.themeMode == mode,
-          onClick = { onThemeModeChange(mode) },
-          modifier = itemModifier,
-        )
-      }
-    }
-
-    Panel {
       PanelTitle(R.string.developer_options_title, info = infoOf(null to R.string.developer_options_helper))
       LabeledCheckbox(
         checked = ui.developerOptionsEnabled,
@@ -173,24 +178,47 @@ internal fun SettingsTab(
   }
 
   val spacing = Arrangement.spacedBy(16.dp)
-  val scroll = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
   if (layout.width == WidthClass.EXPANDED) {
-    // A tablet: sound on the left, everything else on the right.
-    Box(modifier = scroll) {
+    // A tablet: both fit side by side, so there is nothing to switch.
+    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
       Row(horizontalArrangement = spacing, modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
+        Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { generalPanels() }
         Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
-        Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { otherPanels() }
       }
     }
   } else {
-    // One column, at a readable width on a tablet held upright or a phone on its side.
-    Box(modifier = scroll) {
-      Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
-        soundPanels()
-        otherPanels()
+    // One column, at a readable width on a tablet held upright or a phone on its side, with the
+    // two views behind a switch like Learn's. Each view opens at its top.
+    var view by rememberSaveable { mutableStateOf(SettingsView.GENERAL) }
+    key(view) {
+      Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            SettingsView.entries.forEach { option ->
+              ChoiceButton(
+                label = stringResource(option.label),
+                selected = view == option,
+                onClick = { view = option },
+                modifier = Modifier
+                  .weight(1f)
+                  .testTag("settings_view_${option.name.lowercase()}"),
+              )
+            }
+          }
+          when (view) {
+            SettingsView.GENERAL -> generalPanels()
+            SettingsView.SOUND -> soundPanels()
+          }
+        }
       }
     }
   }
+}
+
+/** Settings on a phone: what the app does, and how it sounds. */
+private enum class SettingsView(val label: Int) {
+  GENERAL(R.string.settings_view_general),
+  SOUND(R.string.settings_view_sound),
 }
 
 /** Puts every sound setting back to its default, with an Undo, since it wipes careful tuning. */

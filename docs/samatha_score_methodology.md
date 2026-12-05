@@ -29,11 +29,13 @@ Design goals:
 
 ## App workflow
 
-- `Dashboard`: headset connection, session control (eyes mode, feedback source), raw EEG, metric explorer, diagnostics
-- `Settings`: audio, recording and sharing, mains notch, developer options (debug replay), appearance (the plot window sits under the metric plot on the Dashboard)
-- `Learn`: glossary, formulas, caveats
+- `Dashboard`: headset connection, session control (eyes mode, the artefact-capture switch, pause and stop), raw EEG, metric explorer, diagnostics
+- `Settings`, on a phone in two views (a tablet shows both side by side):
+  - `General`: the feedback source, appearance, recording and sharing, mains notch, developer options (debug replay; the choice to use the loop is remembered)
+  - `Sound`: audio and its preview, sound levels, sound character, how the sound follows you, reset
+- `Learn`: glossary, formulas, caveats; `Foundations` in three groups (practice, brain and signal, texts and sources)
 
-The audio feedback source is chosen in the `Session` card from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
+The plot window sits under the metric plot on the Dashboard. The audio feedback source is chosen in the `Session` card (Settings, General) from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
 
 ## Signal intake (`ThinkGearParser.kt`, `EegStream.kt`)
 
@@ -242,7 +244,15 @@ Displayed state:
 
 ## Plots, audio, recording
 
-Closing card (`SessionStats` in `WindowScore.kt`): after a session of at least `30 s`, the Dashboard shows its length, the time in the displayed `SETTLED` state (the interval since the previous scored window, summed over settled windows) and the number of returns: settled windows that follow a `MIND_WANDERING`, `SINKING` or `OFF_OBJECT` window with no settled window between. Lines that would read zero are omitted. Until the running session scores its first window, the Dashboard shows dashes rather than values.
+Closing card (`SessionStats` in `WindowScore.kt`): after a sit with at least `30 s` of practice, the Dashboard shows the practice time, the time in the displayed `SETTLED` state (the interval since the previous scored window, summed over settled windows) and the number of returns: settled windows that follow a `MIND_WANDERING`, `SINKING` or `OFF_OBJECT` window with no settled window between. Lines that would read zero are omitted. Practice time runs from the first scored window, so the baseline and the artefact capture don't count, and pauses are left out. It is said in seconds under a minute, then in minutes rounded to the nearest one, and from an hour as hours and minutes. Until the running session scores its first window, the Dashboard shows dashes rather than values.
+
+Dropped headset link (`LinkHold.kt`): a Bluetooth socket that closes during a sit holds the sit rather than ending it.
+- The sit pauses, unless it already was. The paused time is left out of the clock, and `SessionStats` marks a gap on resume, as for any pause.
+- The calibration chime plays, and the saved headset is retried every `3 s`.
+- When the stream is ready again, the chime plays, and the sit resumes if the drop is what paused it.
+- After `60 s` without a link, the sit ends as a Stop would.
+- The baseline, the smoothing and the recording are kept through the gap. `meta.txt` gets `link_lost`, `link_restored` or `link_hold_expired`, each with the wall-clock time.
+- A stream that stalls while the socket stays open is not treated as a drop.
 
 Plots:
 

@@ -13,6 +13,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import com.mordin.samathascope.ui.theme.Teal700
 import com.mordin.samathascope.practice.tower.InkRidges
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -348,7 +352,15 @@ private fun HeadsetSection(
     }
 
     if (ui.developerOptionsEnabled) {
-      DebugReplayToggle(ui = ui, onDebugRawLoopEnabledChange = onDebugRawLoopEnabledChange)
+      // Ticking the loop starts a stream, which would fold the card from under the finger: it stays
+      // open, the box where it was, until Hide.
+      DebugReplayToggle(
+        ui = ui,
+        onDebugRawLoopEnabledChange = { enabled ->
+          manage = true
+          onDebugRawLoopEnabledChange(enabled)
+        },
+      )
     }
   }
 }
@@ -414,6 +426,37 @@ private fun SitCard(
 
     // What is happening, in one glance.
     when {
+      // A pause must read at a glance, from across the room: the word large and in teal, the stopped
+      // clock (or calibration countdown) dimmed under it. While a stop is pending the row below says
+      // so instead.
+      ui.sessionRunning && ui.sessionPaused && stopUndoUntil == null -> {
+        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val linkHoldUntil = ui.linkHoldUntilMs
+        Text(
+          stringResource(if (linkHoldUntil != null) R.string.session_notification_link_lost else R.string.sit_paused),
+          // The longer link line wraps at the larger size on a phone.
+          style = if (linkHoldUntil != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+          // Teal 500 is under 4.5:1 on the light wash; the deeper teal holds it.
+          color = if (dark) MaterialTheme.colorScheme.primary else Teal700,
+          modifier = Modifier
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("dashboard_paused_headline"),
+        )
+        Text(
+          if (ui.calibrating) stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec) else clock(ui.sessionElapsedSec),
+          style = if (ui.calibrating) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall,
+          // Large enough that half strength still clears 3:1 on either wash.
+          modifier = Modifier.alpha(0.55f),
+        )
+        if (linkHoldUntil != null) {
+          // What to do, and how long the sit waits; not a live region, as it changes every second.
+          Text(
+            stringResource(R.string.link_hold_line, secondsUntil(linkHoldUntil)),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag("dashboard_link_hold_line"),
+          )
+        }
+      }
       ui.calibrating -> {
         Text(stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec), style = MaterialTheme.typography.headlineSmall)
         LinearProgressIndicator(
@@ -606,11 +649,15 @@ private fun SitCard(
         // Teal tonal, from the app's own palette (the theme's secondary is an off-palette mauve).
         FilledTonalButton(
           onClick = onTogglePause,
+          // Nothing to resume into while the headset is away; the sit resumes when it returns.
+          enabled = ui.linkHoldUntilMs == null,
           colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
             contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContentColor = disabledContent(),
           ),
-          modifier = Modifier.weight(1f).height(48.dp),
+          modifier = Modifier.weight(1f).height(48.dp).testTag("dashboard_pause_session"),
         ) {
           Text(stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session))
         }
@@ -634,8 +681,8 @@ private fun SitCard(
   }
 }
 
-/** Elapsed time as a clock, m:ss (h:mm:ss past an hour). */
-private fun clock(seconds: Int): String {
+/** Elapsed time as a clock, m:ss (h:mm:ss past an hour). Also the paused notification's. */
+internal fun clock(seconds: Int): String {
   val h = seconds / 3600
   val m = (seconds % 3600) / 60
   val sec = seconds % 60

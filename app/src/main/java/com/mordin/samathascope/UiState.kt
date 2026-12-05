@@ -184,6 +184,11 @@ data class UiState(
    * pressed first. Null when no stop is pending.
    */
   val stopUndoUntilMs: Long? = null,
+  /**
+   * The headset link dropped during the sit: it is held, paused, and ends at this time
+   * (elapsedRealtime, ms) unless the link comes back first. Null while the link is up.
+   */
+  val linkHoldUntilMs: Long? = null,
   /** True when the session was paused because another app took the audio output. */
   val pausedByAudioFocus: Boolean = false,
   val calibrating: Boolean = false,
