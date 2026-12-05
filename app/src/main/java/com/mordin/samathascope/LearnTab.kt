@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +82,7 @@ private fun MetricsView() {
 
   LearnBox {
     CardTitle(R.string.learn_deep_dive_title)
-    Text(stringResource(R.string.learn_how_metrics_body), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.learn_how_metrics_body), style = MaterialTheme.typography.bodyMedium)
     FlowRow(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -100,14 +101,14 @@ private fun MetricsView() {
 
   LearnBox {
     MetricExplainer(entry)
-    Text(stringResource(entry.longMeaning), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(entry.longMeaning), style = MaterialTheme.typography.bodyMedium)
     entry.interpretiveNote?.let { note ->
       Text(
         stringResource(R.string.learn_interpretive_note_title),
         fontWeight = FontWeight.SemiBold,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
       )
-      Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
+      Text(stringResource(note), style = MaterialTheme.typography.bodyMedium)
     }
   }
 
@@ -189,7 +190,7 @@ private fun LearnCard(
   val uriHandler = LocalUriHandler.current
   LearnBox(highlighted) {
     CardTitle(title)
-    Text(stringResource(body), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
     links.forEach { link ->
       TextButton(onClick = { uriHandler.openUri(link.url) }) {
         Text(stringResource(link.label), style = MaterialTheme.typography.bodySmall)
@@ -216,13 +217,20 @@ private fun CardTitle(text: Int) {
   Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 
-/** A Learn card: the app's raised surface panel, or tinted with a border for the one card to read first. */
+/**
+ * A Learn card: the app's raised surface panel, or tinted with a border for the one card to read
+ * first. The tint is light, so the body text keeps its full contrast (the theme's primaryContainer
+ * left it at about 4:1).
+ */
 @Composable
 private fun LearnBox(highlighted: Boolean = false, content: @Composable () -> Unit) {
   val colors = MaterialTheme.colorScheme
   Card(
     modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surface),
+    colors = CardDefaults.cardColors(
+      containerColor = if (highlighted) colors.primary.copy(alpha = 0.14f).compositeOver(colors.surface) else colors.surface,
+      contentColor = colors.onSurface,
+    ),
     shape = RoundedCornerShape(16.dp),
     border = if (highlighted) BorderStroke(1.5.dp, colors.primary) else null,
     elevation = CardDefaults.cardElevation(defaultElevation = if (highlighted) 0.dp else 1.dp),

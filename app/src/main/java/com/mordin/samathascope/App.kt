@@ -161,9 +161,8 @@ private fun MainScreen(vm: MainViewModel) {
             onMetricWindowChange = vm::setMetricWindowSeconds,
             onDismissSummary = vm::dismissSessionSummary,
             onResetMetricPlot = vm::resetMetricPlotToLatest,
-            onStartArtefactCalibration = vm::startArtefactCalibration,
-            onLaterArtefactCalibration = vm::dismissArtefactCalibrationOffer,
-            onSkipArtefactCalibration = vm::skipArtefactCalibration,
+            onArtefactCaptureChange = vm::setArtefactCaptureOn,
+            onCancelArtefactCapture = vm::cancelArtefactCapture,
             onDismissBaselineDrowsy = vm::dismissBaselineDrowsyNotice,
             onRecalibrateBaseline = vm::recalibrateBaseline,
           )
@@ -180,8 +179,8 @@ private fun MainScreen(vm: MainViewModel) {
             onUndoStop = vm::undoStop,
             onDismissSummary = vm::dismissSessionSummary,
             onSkipCalibration = vm::skipCalibration,
-            onStartArtefactCalibration = vm::startArtefactCalibration,
-            onSkipArtefactCalibration = vm::skipArtefactCalibration,
+            onCancelArtefactCapture = vm::cancelArtefactCapture,
+            onOpenDashboard = { vm.selectTab(AppTab.DASHBOARD) },
             onSceneEvents = vm::recordPracticeEvents,
           )
 

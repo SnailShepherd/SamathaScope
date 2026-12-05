@@ -77,6 +77,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
       practiceScene = initialSettings.practiceScene,
       eyesChoice = rememberedEyesChoice,
+      artefactCaptureOn = initialSettings.artefactCaptureAfterBaseline,
       soundscape = initialSettings.soundscape,
     )
   )
@@ -135,6 +136,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         developerOptionsEnabled = state.developerOptionsEnabled,
         practiceScene = state.practiceScene,
         autoEyesMode = rememberedEyesChoice == EyesChoice.AUTO,
+        artefactCaptureAfterBaseline = state.artefactCaptureOn,
         soundscape = state.soundscape,
       )
     )
@@ -311,6 +313,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // background app, confines it to the little cores and starves its audio (it breaks up badly,
     // worst while a screen recorder competes). So the preview only plays while the app is visible.
     if (!visible) stopSoundPreview()
+    // Back from Android's Bluetooth settings with no headset listed: pick up a newly paired one
+    // without a Refresh. Only then, so a connect error on screen is not wiped by a glance away.
+    val state = _ui.value
+    if (visible && state.btPermissionGranted && state.bondedDevices.isEmpty() && !state.sessionRunning) {
+      refreshBondedDevices()
+    }
     scheduleAutoEyesMode()
   }
 
@@ -752,7 +760,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val elapsed = _ui.value.sessionElapsedSec
     // Only for a sit that got past calibration to at least one scored window.
     val summary = if (ran && elapsed >= SUMMARY_MIN_SECONDS && _ui.value.hasScore) {
-      SessionSummary(durationSec = elapsed, settledSec = sessionStats.secondsSettled, returns = sessionStats.returns)
+      SessionSummary(
+        durationSec = elapsed,
+        settledSec = sessionStats.secondsSettled,
+        returns = sessionStats.returns,
+        avgMeditationProxy = _ui.value.avgMeditationProxy,
+      )
     } else {
       null
     }
@@ -1067,8 +1080,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     refreshMetricPlotSeries()
   }
 
-  fun startArtefactCalibration() = synchronized(lock) {
-    if (!_ui.value.sessionRunning || _ui.value.calibrating) return@synchronized
+  /**
+   * Whether each sit runs the artefact capture straight after its baseline. Chosen before the sit and
+   * remembered; a change during a sit applies when its baseline ends, if it has not yet.
+   */
+  fun setArtefactCaptureOn(on: Boolean) = synchronized(lock) {
+    _ui.update { it.copy(artefactCaptureOn = on) }
+    persistUserSettings()
+  }
+
+  /** Starts the guided artefact capture. Called with [lock] held, when the baseline ends. */
+  private fun startArtefactCaptureLocked() {
     calibration.resetArtefactCapture()
     artefactPromptIndex = 0
     artefactPromptStartMs = nowMs()
@@ -1076,14 +1098,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     _ui.update {
       it.copy(
         artefactCalibrationState = ArtefactCalibrationUiState(
-          available = true,
           running = true,
-          completed = false,
-          skipped = false,
           prompt = artefactPromptOrder.first(),
           promptLabel = artefactPromptLabel(artefactPromptOrder.first()),
           remainingSec = ARTEFACT_PROMPT_SECONDS,
-          completedPrompts = 0,
         ),
         selectedMetricInfo = PlotType.ARTEFACT_SCORE,
       )
@@ -1091,32 +1109,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     syncFeedbackAudioState()
   }
 
-  fun dismissArtefactCalibrationOffer() {
-    _ui.update {
-      it.copy(
-        artefactCalibrationState = it.artefactCalibrationState.copy(
-          available = true,
-          dismissed = true,
-        )
-      )
-    }
-  }
-
-  fun skipArtefactCalibration() = synchronized(lock) {
+  /**
+   * Stops a running artefact capture. What it gathered is dropped: the sit keeps the default blink
+   * and muscle thresholds.
+   */
+  fun cancelArtefactCapture() = synchronized(lock) {
+    if (!_ui.value.artefactCalibrationState.running) return@synchronized
     BellSoundPlayer.stopTask()
-    _ui.update {
-      it.copy(
-        artefactCalibrationState = it.artefactCalibrationState.copy(
-          available = false,
-          dismissed = false,
-          skipped = true,
-          running = false,
-          prompt = null,
-          promptLabel = "",
-          remainingSec = 0,
-        )
-      )
-    }
+    calibration.resetArtefactCapture()
+    _ui.update { it.copy(artefactCalibrationState = ArtefactCalibrationUiState()) }
     syncFeedbackAudioState()
   }
 
@@ -1458,14 +1459,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         calibrationPhase = CalibrationPhase.BASELINE_COMPLETE,
         calibrationInstruction = calibrationInstructionFor(CalibrationPhase.BASELINE_COMPLETE),
         calibrationRemainingSec = 0,
-        artefactCalibrationState = ArtefactCalibrationUiState(available = true),
+        artefactCalibrationState = ArtefactCalibrationUiState(),
         baselineProvisional = baseline == null,
         baselineDrowsy = baseline != null && baseline.alphaCentroid.median < DROWSY_ALPHA_CENTROID_HZ,
       )
     }
 
-    if (!skipped) playCalibrationCue()
-    syncFeedbackAudioState()
+    if (_ui.value.artefactCaptureOn) {
+      // Chosen before the sit: the capture follows at once, and its first task's chime marks the change.
+      startArtefactCaptureLocked()
+    } else {
+      if (!skipped) playCalibrationCue()
+      syncFeedbackAudioState()
+    }
     // Calibration ran both eyes states itself; from now on the session may follow the app's visibility.
     scheduleAutoEyesMode()
   }
@@ -1481,15 +1487,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update {
           it.copy(
             sessionElapsedSec = elapsedSec,
-            artefactCalibrationState = it.artefactCalibrationState.copy(
-              available = false,
-              dismissed = false,
-              running = false,
+            artefactCalibrationState = ArtefactCalibrationUiState(
               completed = true,
-              prompt = null,
-              promptLabel = "",
-              remainingSec = 0,
               completedPrompts = artefactPromptOrder.size,
+              savedNoticeUntilMs = now + ARTEFACT_SAVED_NOTICE_MS,
             ),
             artefactBlinkNormalizationHz = artefactCalibrationProfile.blinkNormalizationHz,
             artefactEmgNormalizationHfRatio = artefactCalibrationProfile.emgNormalizationHfRatio,
@@ -1509,8 +1510,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       it.copy(
         sessionElapsedSec = elapsedSec,
         artefactCalibrationState = it.artefactCalibrationState.copy(
-          available = true,
-          dismissed = false,
           running = true,
           completed = false,
           prompt = prompt,
@@ -1684,6 +1683,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       it.copy(
         metricPlotSeries = series,
         metricPlotOffsetSeconds = clampedOffset,
+        metricPlotSpanSeconds = windowSeconds,
       )
     }
   }
@@ -1812,6 +1812,9 @@ internal const val DROWSY_ALPHA_CENTROID_HZ = 9.5f
 internal val METRIC_WINDOW_OPTIONS = listOf(60, 180, 300, 600, WHOLE_SESSION_WINDOW)
 /** Long series are averaged down to this many points for drawing. */
 internal const val MAX_PLOT_POINTS = 1_200
+
+/** How long "Artefact capture saved" stays in view after the capture ends. */
+internal const val ARTEFACT_SAVED_NOTICE_MS = 5_000L
 
 private const val RAW_PREVIEW_REFRESH_MS = 62L
 /** Stream stalls are shown in steps of this size; the jitter below it means nothing. */

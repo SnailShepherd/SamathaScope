@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -54,14 +55,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.LaunchedEffect
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -89,9 +103,8 @@ internal fun DashboardTab(
   onPanMetricPlot: (Int) -> Unit,
   onMetricWindowChange: (Int) -> Unit,
   onResetMetricPlot: () -> Unit,
-  onStartArtefactCalibration: () -> Unit,
-  onLaterArtefactCalibration: () -> Unit,
-  onSkipArtefactCalibration: () -> Unit,
+  onArtefactCaptureChange: (Boolean) -> Unit,
+  onCancelArtefactCapture: () -> Unit,
   onDismissSummary: () -> Unit,
   onDismissBaselineDrowsy: () -> Unit,
   onRecalibrateBaseline: () -> Unit,
@@ -106,12 +119,13 @@ internal fun DashboardTab(
       onTogglePause = onTogglePause,
       onStopSession = onStopSession,
       onUndoStop = onUndoStop,
-      onStartArtefactCalibration = onStartArtefactCalibration,
-      onLaterArtefactCalibration = onLaterArtefactCalibration,
-      onSkipArtefactCalibration = onSkipArtefactCalibration,
+      onArtefactCaptureChange = onArtefactCaptureChange,
+      onCancelArtefactCapture = onCancelArtefactCapture,
       onDismissSummary = onDismissSummary,
       onDismissBaselineDrowsy = onDismissBaselineDrowsy,
       onRecalibrateBaseline = onRecalibrateBaseline,
+      onGrantPermissions = onGrantPermissions,
+      onConnect = onConnectToggle,
     )
   }
   val headset: @Composable () -> Unit = {
@@ -283,12 +297,27 @@ private fun HeadsetSection(
     }
 
     Spacer(Modifier.height(6.dp))
-    DevicePicker(
-      devices = ui.bondedDevices,
-      selectedMac = ui.selectedDeviceMac,
-      enabled = ui.btPermissionGranted && !ui.connected && !ui.headsetConnecting && !ui.debugRawLoopEnabled,
-      onSelect = onSelectDevice,
-    )
+    if (ui.btPermissionGranted && ui.bondedDevices.isEmpty() && !ui.debugRawLoopEnabled) {
+      // An empty list to choose from helps no one: say what is missing and where to fix it.
+      val context = LocalContext.current
+      Text(stringResource(R.string.ready_step_pair), style = MaterialTheme.typography.bodyMedium)
+      OutlinedButton(
+        onClick = { openBluetoothSettings(context) },
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(48.dp)
+          .testTag("dashboard_bluetooth_settings"),
+      ) {
+        Text(stringResource(R.string.ready_action_bluetooth_settings))
+      }
+    } else {
+      DevicePicker(
+        devices = ui.bondedDevices,
+        selectedMac = ui.selectedDeviceMac,
+        enabled = ui.btPermissionGranted && !ui.connected && !ui.headsetConnecting && !ui.debugRawLoopEnabled,
+        onSelect = onSelectDevice,
+      )
+    }
 
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -367,12 +396,13 @@ private fun SitCard(
   onTogglePause: () -> Unit,
   onStopSession: () -> Unit,
   onUndoStop: () -> Unit,
-  onStartArtefactCalibration: () -> Unit,
-  onLaterArtefactCalibration: () -> Unit,
-  onSkipArtefactCalibration: () -> Unit,
+  onArtefactCaptureChange: (Boolean) -> Unit,
+  onCancelArtefactCapture: () -> Unit,
   onDismissSummary: () -> Unit,
   onDismissBaselineDrowsy: () -> Unit,
   onRecalibrateBaseline: () -> Unit,
+  onGrantPermissions: () -> Unit,
+  onConnect: () -> Unit,
 ) {
   InkWashCard {
     val summary = ui.sessionSummary
@@ -401,24 +431,39 @@ private fun SitCard(
         Text(clock(ui.sessionElapsedSec), style = MaterialTheme.typography.displaySmall)
       }
       else -> {
+        // Not ready: the one next step, and the button that takes it.
+        val step = readyStep(ui)
+        val context = LocalContext.current
         Text(
           stringResource(if (ui.eegStreamReady) R.string.sit_ready else R.string.sit_not_ready),
           style = MaterialTheme.typography.headlineSmall,
         )
         Text(
-          text = stringResource(
-            when {
-              ui.debugRawLoopEnabled && !ui.eegStreamReady -> R.string.session_start_blocked_debug_replay_waiting
-              ui.debugRawLoopEnabled -> R.string.session_start_ready_debug_replay
-              ui.headsetConnecting -> R.string.session_start_blocked_connecting
-              !ui.connected -> R.string.session_start_blocked_disconnected
-              ui.eegStreamStatus == EegStreamStatus.WRONG_RATE -> R.string.session_start_blocked_wrong_rate
-              !ui.eegStreamReady -> R.string.session_start_blocked_waiting_for_stream
-              else -> R.string.session_start_ready
-            }
-          ),
+          text = stringResource(step.line),
           style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.testTag("dashboard_ready_line"),
         )
+        step.action?.let { action ->
+          FilledTonalButton(
+            onClick = {
+              when (action) {
+                ReadyAction.GRANT_PERMISSIONS -> onGrantPermissions()
+                ReadyAction.BLUETOOTH_SETTINGS -> openBluetoothSettings(context)
+                ReadyAction.CONNECT -> onConnect()
+              }
+            },
+            colors = ButtonDefaults.filledTonalButtonColors(
+              containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+              contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(48.dp)
+              .testTag("dashboard_next_step"),
+          ) {
+            Text(stringResource(action.label))
+          }
+        }
       }
     }
 
@@ -457,6 +502,28 @@ private fun SitCard(
       )
     }
 
+    // The artefact capture is decided here, before the sit, so nothing asks for it while settling.
+    if (!ui.sessionRunning) {
+      Column(modifier = Modifier.fillMaxWidth()) {
+        LabeledCheckbox(
+          checked = ui.artefactCaptureOn,
+          label = stringResource(
+            R.string.artefact_capture_switch,
+            ui.artefactCalibrationState.totalPrompts * ARTEFACT_PROMPT_SECONDS,
+          ),
+          onCheckedChange = onArtefactCaptureChange,
+          modifier = Modifier.testTag("dashboard_artefact_capture"),
+        )
+        Text(
+          stringResource(R.string.artefact_capture_switch_line),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          // Under the label, past the box (24 dp) and its gap (12 dp).
+          modifier = Modifier.padding(start = 36.dp),
+        )
+      }
+    }
+
     if (ui.sessionRunning && !ui.calibrating) {
       // A drowsy baseline: scoring against it understates sinking, so offer a fresh calibration.
       if (ui.baselineDrowsy) {
@@ -490,15 +557,21 @@ private fun SitCard(
           modifier = Modifier.testTag("dashboard_provisional_baseline"),
         )
       }
+      // One reading, in the meditator's words: what the mind seems to be doing now. No running score
+      // to watch; the average waits in Signal details.
       Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
         HudRow(
           label = stringResource(R.string.session_state_label),
           value = if (ui.hasScore) stateLabelLabel(ui.displayedStateLabel) else "—",
         )
-        HudRow(
-          label = stringResource(R.string.session_avg_proxy_label),
-          value = if (ui.hasScore) "${(ui.avgMeditationProxy * 100).roundToInt()}%" else "—",
-        )
+        if (ui.hasScore && ui.displayedStateLabel == StateLabel.SIGNAL_CONTAMINATED) {
+          Text(
+            stringResource(R.string.state_contaminated_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("dashboard_contaminated_hint"),
+          )
+        }
       }
     }
 
@@ -556,12 +629,7 @@ private fun SitCard(
     }
 
     if (stopUndoUntil == null) {
-      ArtefactCalibrationCallout(
-        ui = ui,
-        onStartArtefactCalibration = onStartArtefactCalibration,
-        onLaterArtefactCalibration = onLaterArtefactCalibration,
-        onSkipArtefactCalibration = onSkipArtefactCalibration,
-      )
+      ArtefactCalibrationCallout(ui = ui, onCancel = onCancelArtefactCapture)
     }
   }
 }
@@ -700,16 +768,21 @@ private fun MetricExplorerSection(
     Text(stringResource(R.string.section_live_plot), fontWeight = FontWeight.SemiBold)
     Text(stringResource(R.string.metric_explorer_hint), style = MaterialTheme.typography.bodySmall)
     Spacer(Modifier.height(6.dp))
+    // How much of the session the plot shows, right where it matters.
+    val window = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds
+    val whole = window == WHOLE_SESSION_WINDOW
     // Drag sideways to look back, also while a session runs; not needed when the whole session shows.
+    // A fixed window keeps its time axis: early in a sit the lines fill only its right-hand part.
     MultiMetricPlot(
       series = ui.metricPlotSeries,
-      pannable = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds != WHOLE_SESSION_WINDOW,
-      windowSeconds = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds,
+      pannable = !whole,
+      windowSeconds = window,
+      slots = if (whole) null else window,
+      spanSeconds = ui.metricPlotSpanSeconds,
+      endSecondsAgo = ui.metricPlotOffsetSeconds,
       onPan = onPanPlot,
     )
     Spacer(Modifier.height(6.dp))
-    // How much of the session the plot shows, right where it matters.
-    val window = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds
     // Five choices: on a narrow phone or with large text they wrap to a second row.
     ChoiceRow(METRIC_WINDOW_OPTIONS, spacing = 4.dp) { seconds, itemModifier ->
       ChoiceButton(
@@ -730,6 +803,8 @@ private fun MetricExplorerSection(
     MetricChipRow(
       options = MetricGlossary.dashboardMetrics(),
       visibleMetrics = ui.visibleMetrics,
+      // The value at the plot's right edge: the latest while live, what the plot shows when panned.
+      latest = ui.metricPlotSeries.mapValues { it.value.lastOrNull() },
       explained = ui.selectedMetricInfo,
       onTap = onToggleMetric,
       onLongPress = {
@@ -757,6 +832,17 @@ private fun DiagnosticsSection(ui: UiState) {
     ReliabilityBadge(ui, measured)
     Spacer(Modifier.height(8.dp))
     HudRow(label = stringResource(R.string.state_label), value = if (measured) stateLabelLabel(ui.displayedStateLabel) else "—")
+    // The session average lives here rather than on the sit card: during the sit, then the last
+    // sit's value while its closing lines are up.
+    val lastAverage = ui.sessionSummary?.takeIf { !ui.sessionRunning }?.avgMeditationProxy
+    HudRow(
+      label = stringResource(R.string.session_avg_proxy_label),
+      value = when {
+        measured -> "${(ui.avgMeditationProxy * 100).roundToInt()}%"
+        lastAverage != null -> "${(lastAverage * 100).roundToInt()}%"
+        else -> "—"
+      },
+    )
     HudRow(label = stringResource(R.string.telemetry_poor_signal), value = "${ui.poorSignal}")
     HudRow(label = stringResource(R.string.telemetry_samples_per_second), value = "${ui.samplesPerSecond.roundToInt()}")
     HudRow(label = stringResource(R.string.telemetry_stall_ms), value = "${ui.streamStallMs} ms")
@@ -785,6 +871,12 @@ private fun DiagnosticsSection(ui: UiState) {
     SignedValueRow(label = stringResource(R.string.drift_term_settled), value = ui.driftTermSettled, measured = measured)
 
     Spacer(Modifier.height(8.dp))
+    // Unlike the bars above, these count what spoils the signal.
+    Text(
+      stringResource(R.string.diagnostic_artefacts_caption),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     MetricBar(stringResource(R.string.diagnostic_contact), ui.artefactContact, measured = measured)
     MetricBar(stringResource(R.string.diagnostic_line), ui.artefactLine, measured = measured)
     MetricBar(stringResource(R.string.diagnostic_emg), ui.artefactEmg, measured = measured)
@@ -896,64 +988,65 @@ private enum class ReliabilityLevel {
   HIGH,
 }
 
+/**
+ * The artefact capture while it runs (the task, how far, and Cancel), then a short "saved" line that
+ * fades after a few seconds. It is chosen before the sit, so there is no offer here.
+ */
 @Composable
-private fun ArtefactCalibrationCallout(
-  ui: UiState,
-  onStartArtefactCalibration: () -> Unit,
-  onLaterArtefactCalibration: () -> Unit,
-  onSkipArtefactCalibration: () -> Unit,
-) {
+private fun ArtefactCalibrationCallout(ui: UiState, onCancel: () -> Unit) {
   val artefact = ui.artefactCalibrationState
   if (ui.calibrating) return
 
-  when {
-    artefact.running -> {
-      Spacer(Modifier.height(8.dp))
-      Text(stringResource(R.string.artifact_calibration_title), fontWeight = FontWeight.SemiBold)
-      Text(artefact.promptLabel, style = MaterialTheme.typography.bodySmall)
-      LinearProgressIndicator(
-        progress = {
-          ((artefact.completedPrompts * ARTEFACT_PROMPT_SECONDS) + (ARTEFACT_PROMPT_SECONDS - artefact.remainingSec)) /
-            (artefact.totalPrompts * ARTEFACT_PROMPT_SECONDS).toFloat()
-        },
-        modifier = Modifier.fillMaxWidth()
-      )
-      Text(stringResource(R.string.artifact_calibration_remaining, artefact.remainingSec), style = MaterialTheme.typography.bodySmall)
-    }
-
-    artefact.completed -> {
-      Spacer(Modifier.height(8.dp))
-      Text(stringResource(R.string.artifact_calibration_complete), style = MaterialTheme.typography.bodySmall)
-    }
-
-    artefact.available && !artefact.skipped -> {
-      Spacer(Modifier.height(8.dp))
-      Text(stringResource(R.string.artifact_calibration_prompt), style = MaterialTheme.typography.bodySmall)
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = onStartArtefactCalibration) {
-          Text(stringResource(R.string.artifact_calibration_run))
-        }
-        if (!artefact.dismissed) {
-          TextButton(onClick = onLaterArtefactCalibration) {
-            Text(stringResource(R.string.artifact_calibration_later))
-          }
-          TextButton(
-            onClick = onSkipArtefactCalibration,
-            modifier = Modifier.testTag("dashboard_skip_artefact_calibration"),
-          ) {
-            Text(stringResource(R.string.artifact_calibration_skip))
-          }
+  if (artefact.running) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+      Text(stringResource(R.string.artifact_calibration_title), style = MaterialTheme.typography.labelLarge)
+      Text(artefact.promptLabel, style = MaterialTheme.typography.titleMedium)
+      LinearProgressIndicator(progress = { artefact.progress }, modifier = Modifier.fillMaxWidth())
+      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+          stringResource(R.string.artefact_task_progress, artefact.completedPrompts + 1, artefact.totalPrompts, artefact.remainingSec),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onCancel, modifier = Modifier.testTag("artefact_cancel")) {
+          Text(stringResource(R.string.artefact_cancel))
         }
       }
     }
+    return
+  }
+
+  // "Saved" says the capture worked, then gets out of the way.
+  val until = artefact.savedNoticeUntilMs
+  var showSaved by remember(until) { mutableStateOf(until != null && SystemClock.elapsedRealtime() < until) }
+  LaunchedEffect(until) {
+    if (until != null) {
+      delay((until - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+      showSaved = false
+    }
+  }
+  AnimatedVisibility(visible = showSaved, enter = fadeIn(), exit = fadeOut(tween(durationMillis = 600))) {
+    Text(
+      stringResource(R.string.artifact_calibration_complete),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag("artefact_saved"),
+    )
   }
 }
 
+/**
+ * One chip per metric. A shown metric has a filled dot, a tinted fill and its value at the plot's
+ * right edge; a hidden one has a hollow ring, so the state never rests on colour alone. Each chip is
+ * a checkbox to accessibility services.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MetricChipRow(
   options: List<PlotType>,
   visibleMetrics: Set<PlotType>,
+  latest: Map<PlotType, Float?>,
   explained: PlotType,
   onTap: (PlotType) -> Unit,
   onLongPress: (PlotType) -> Unit,
@@ -967,27 +1060,39 @@ private fun MetricChipRow(
     options.forEach { option ->
       val entry = MetricGlossary.entryFor(option)
       val isVisible = visibleMetrics.contains(option)
+      val color = metricColorFor(option)
+      val value = latest[option]?.takeIf { isVisible }
       Box(
         modifier = Modifier
+          .heightIn(min = MIN_TOUCH)
           .border(
             width = if (isVisible) 2.dp else 1.dp,
-            color = if (isVisible) metricColorFor(option) else MaterialTheme.colorScheme.outline,
-            shape = RoundedCornerShape(20.dp),
+            color = if (isVisible) color else MaterialTheme.colorScheme.outline,
+            shape = RoundedCornerShape(24.dp),
           )
           .background(
-            color = if (isVisible) metricColorFor(option).copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(20.dp),
+            color = if (isVisible) color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(24.dp),
           )
+          .clip(RoundedCornerShape(24.dp))
           .combinedClickable(
+            role = Role.Checkbox,
             onClick = { onTap(option) },
             onLongClickLabel = explainLabel,
             onLongClick = { onLongPress(option) },
           )
-          .padding(horizontal = 12.dp, vertical = 8.dp)
+          .semantics { toggleableState = ToggleableState(isVisible) }
+          .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
       ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-          Canvas(modifier = Modifier.width(10.dp).height(10.dp)) {
-            drawCircle(color = metricColorFor(option))
+          Canvas(modifier = Modifier.size(10.dp)) {
+            if (isVisible) {
+              drawCircle(color = color)
+            } else {
+              val stroke = 1.5.dp.toPx()
+              drawCircle(color = color, radius = size.minDimension / 2 - stroke / 2, style = Stroke(width = stroke))
+            }
           }
           Text(
             stringResource(entry.plainName),
@@ -995,6 +1100,13 @@ private fun MetricChipRow(
             fontWeight = if (option == explained) FontWeight.SemiBold else null,
             textDecoration = if (option == explained) TextDecoration.Underline else null,
           )
+          if (value != null) {
+            Text(
+              value.roundToInt().toString(),
+              style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
         }
       }
     }
@@ -1133,6 +1245,10 @@ private fun headsetStatusHelperText(status: EegStreamStatus): Int {
 
 /** A plot window choice as shown on its button: seconds, or "Whole" for the whole session. */
 @Composable
-internal fun plotWindowLabel(seconds: Int): String =
-  if (seconds == WHOLE_SESSION_WINDOW) stringResource(R.string.plot_window_whole) else stringResource(R.string.seconds_value, seconds)
+internal fun plotWindowLabel(seconds: Int): String = when {
+  seconds == WHOLE_SESSION_WINDOW -> stringResource(R.string.plot_window_whole)
+  // Minutes, as people say it.
+  seconds % 60 == 0 -> stringResource(R.string.minutes_value, seconds / 60)
+  else -> stringResource(R.string.seconds_value, seconds)
+}
 

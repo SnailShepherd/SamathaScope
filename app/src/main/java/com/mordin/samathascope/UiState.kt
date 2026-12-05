@@ -123,18 +123,25 @@ data class BondedDevice(
   val display: String,
 )
 
+/**
+ * The optional artefact capture, run after the baseline when [UiState.artefactCaptureOn] is set.
+ * [savedNoticeUntilMs] (elapsedRealtime) is how long "saved" stays in view after it completes.
+ */
 data class ArtefactCalibrationUiState(
-  val available: Boolean = false,
-  val dismissed: Boolean = false,
   val running: Boolean = false,
   val completed: Boolean = false,
-  val skipped: Boolean = false,
+  val savedNoticeUntilMs: Long? = null,
   val prompt: ArtefactPrompt? = null,
   val promptLabel: String = "",
   val remainingSec: Int = 0,
   val completedPrompts: Int = 0,
   val totalPrompts: Int = ArtefactPrompt.entries.size,
-)
+) {
+  /** How far through the whole capture, 0 to 1. */
+  val progress: Float
+    get() = ((completedPrompts * ARTEFACT_PROMPT_SECONDS) + (ARTEFACT_PROMPT_SECONDS - remainingSec)) /
+      (totalPrompts * ARTEFACT_PROMPT_SECONDS).toFloat()
+}
 data class UiState(
   val selectedTab: AppTab = AppTab.DASHBOARD,
 
@@ -162,6 +169,8 @@ data class UiState(
   val visibleMetrics: Set<PlotType> = defaultVisibleMetrics(),
   val selectedMetricInfo: PlotType = PlotType.MEDITATION_PROXY,
   val metricPlotSeries: Map<PlotType, List<Float>> = emptyMap(),
+  /** Seconds the metric plot spans: the chosen window, or the whole session so far. */
+  val metricPlotSpanSeconds: Int = 0,
   val plotSettings: Map<PlotType, PlotSettings> = defaultPlotSettings(),
   val rawPlotOffsetSeconds: Int = 0,
   val metricPlotOffsetSeconds: Int = 0,
@@ -182,6 +191,8 @@ data class UiState(
   val calibrationInstruction: String = "",
   val calibrationRemainingSec: Int = 0,
   val artefactCalibrationState: ArtefactCalibrationUiState = ArtefactCalibrationUiState(),
+  /** Run the artefact capture straight after each sit's baseline (a remembered choice). */
+  val artefactCaptureOn: Boolean = false,
   /** True after an early calibration skip, until the adaptive window has enough clean windows for a baseline. */
   val baselineProvisional: Boolean = false,
   /**
@@ -304,4 +315,8 @@ fun defaultPlotSettings(): Map<PlotType, PlotSettings> {
 }
 
 /** What the closing card shows after a sit: how long, how long settled, how often the mind came back. */
-data class SessionSummary(val durationSec: Int, val settledSec: Int, val returns: Int)
+/**
+ * The closing lines' facts. [avgMeditationProxy] is not among them (the closing lines carry no
+ * score); Signal details shows it after the sit.
+ */
+data class SessionSummary(val durationSec: Int, val settledSec: Int, val returns: Int, val avgMeditationProxy: Float? = null)

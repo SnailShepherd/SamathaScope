@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -226,6 +228,10 @@ internal fun ValueText(text: String) {
   )
 }
 
+/**
+ * A checkbox and its label as one control: tapping the label toggles it too, and accessibility
+ * services read the label together with the checked state.
+ */
 @Composable
 internal fun LabeledCheckbox(
   checked: Boolean,
@@ -234,17 +240,22 @@ internal fun LabeledCheckbox(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
 ) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Checkbox(
-      checked = checked,
-      onCheckedChange = onCheckedChange,
-      enabled = enabled,
-      modifier = modifier,
-    )
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = modifier
+      .fillMaxWidth()
+      .heightIn(min = MIN_TOUCH)
+      .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
+  ) {
+    // The row handles the tap, so the box lines up with the text column above it.
+    Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(end = 12.dp))
     Text(
       label,
-      style = MaterialTheme.typography.bodySmall,
-      color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+      style = MaterialTheme.typography.bodyMedium,
+      color = if (enabled) MaterialTheme.colorScheme.onSurface else disabledContent(),
+      modifier = Modifier
+        .weight(1f)
+        .padding(vertical = 6.dp),
     )
   }
 }
@@ -278,8 +289,8 @@ internal fun MetricExplainer(
       }
       Text("${stringResource(entry.plainName)} (${entry.abbreviation})", fontWeight = FontWeight.SemiBold)
     }
-    Text(stringResource(entry.shortMeaning), style = MaterialTheme.typography.bodySmall)
-    Text(stringResource(R.string.metric_drivers_line, stringResource(entry.drivers)), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(entry.shortMeaning), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.metric_drivers_line, stringResource(entry.drivers)), style = MaterialTheme.typography.bodyMedium)
     Text(
       text = if (entry.canBeFeedbackSource) {
         stringResource(R.string.metric_source_eligible)
@@ -290,7 +301,7 @@ internal fun MetricExplainer(
     )
     Text(stringResource(entry.displayFormula), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
     entry.terms.forEach { term ->
-      Text("${term.label}: ${stringResource(term.meaning)}", style = MaterialTheme.typography.bodySmall)
+      Text("${term.label}: ${stringResource(term.meaning)}", style = MaterialTheme.typography.bodyMedium)
     }
   }
 }

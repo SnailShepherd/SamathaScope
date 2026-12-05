@@ -4,7 +4,7 @@ Whole app, functionality and user experience. Review only: nothing in the code w
 
 **Score: 27/40 (Acceptable, one point under Good).** Previous run on 21 November: 24/40.
 
-**Update, same day:** the three P1 findings are fixed. Each has a "Fixed" note below, with after-fix screenshots (24–31). The score above is from before the fixes.
+**Update, same day:** the three P1 findings are fixed, and then the six P2 findings. Each has a "Fixed" note below, with after-fix screenshots (24–31 for P1, 32–48 for P2). The score above is from before the fixes.
 
 ## Summary
 
@@ -120,7 +120,7 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 > |---|---|---|
 > | ![Dashboard Undo row](shots/27-fixed-dashboard-stop-pending.png) | ![Light band](shots/30-fixed-light-practice-band.png) | ![Light closing lines](shots/31-fixed-light-practice-closing.png) |
 >
-> **Still open, under P2 #4:** in the light theme, the band's grey scrim leaves Stop and the calibration text dark on grey.
+> **Then fixed under P2 #4:** in the light theme, the band's grey scrim left Stop and the calibration text dark on grey.
 
 #### 3. The eyes control shows a choice the app ignores
 
@@ -170,6 +170,23 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 |---|---|---|
 | ![Calibrating on Flame](shots/05-calibrating-flame.png) | ![Artefact offer over Fern](shots/06-artefact-offer-fern.png) | ![Light theme Practice](shots/17-light-practice.png) |
 
+> **Fixed.**
+> - **The controls step aside.** During a running sit the band and the top row fade 5 s after the last touch. A tap anywhere on the scene brings them back. That tap only shows them, so it can't press Pause by accident.
+> - **When they stay:** while paused, calibrating or capturing, while Stop can still be undone, and always with TalkBack on (Android's recommended timeout comes back as "never").
+> - **The prompt is said once, large.** While calibrating, the band holds "Calibrating · 56 s" with Skip calibration, then the instruction in large type and its progress. The top pill steps aside. The artefact capture shows the same way, with Cancel.
+> - **No offer over the art.** The capture is chosen before the sit (finding 8), so nothing appears mid-sit.
+> - **The light theme has its own band.** Over the Tower and the Fern it is the page's own paper, with dark text.
+> - **The Flame keeps the dark band** in both themes, because its wall stays a muted teal in the light theme. There its controls take the dark palette, so they keep their contrast.
+> - **Where:** `SceneBand`, `CalibrationControls` and `SceneTopRow` in [PracticeTab.kt](../../app/src/main/java/com/mordin/samathascope/practice/PracticeTab.kt).
+>
+> | The prompt, once, in the band | 5 s after the last touch | Light theme: paper band |
+> |---|---|---|
+> | ![Calibrating, large prompt](shots/32-fixed-calibration-band.png) | ![Controls faded](shots/33-fixed-controls-faded.png) | ![Light Tower band](shots/34-fixed-light-tower-band.png) |
+>
+> | Light theme, Flame | Light theme, capture | Light theme, Flame's end |
+> |---|---|---|
+> | ![Light Flame keeps the dark band](shots/35-fixed-light-flame-band.png) | ![Capture task in the band](shots/36-fixed-light-capture.png) | ![Closing lines on the Flame](shots/37-fixed-light-flame-closing.png) |
+
 #### 5. Accessibility semantics are missing where state matters
 
 - **What I saw in the accessibility tree:**
@@ -189,6 +206,18 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 |---|---|
 | ![Metric chips](shots/21-metric-chips-idle.png) | ![Learn highlighted card, light](shots/18-light-learn-highlight.png) |
 
+> **Fixed.**
+> - **Each checkbox row is one element.** The whole row toggles and is announced as a checkbox with its label, so tapping the label works. This covers the debug loop, Settings and the new artefact switch.
+> - **Chips report checked or not checked.** They also carry a mark that isn't colour: a filled dot when the line is shown, a hollow ring when it is hidden. The choice buttons were already covered under finding 3.
+> - **Control is olive** (`#8A8A1C`), clear of Alertness's orange on the plot.
+> - **The highlighted Learn card** is the primary colour at 14 % over the surface, with the normal text colour. It measured 14.5:1 on the phone in the light theme.
+> - **Reading text is 14 sp:** the Learn bodies and notes, the Practice guide and the metric explainer. One-line captions under controls stay 12 sp.
+> - **The signal dot reads by its fill as well as its colour:** full when good, half when fair, a quarter when poor, and an empty ring with no signal.
+>
+> | Chips: dot or ring, with values | Highlighted card, light | Signal dot: good, fair, poor, none |
+> |---|---|---|
+> | ![Chips and plot](shots/38-fixed-plot-and-chips.png) | ![Learn highlighted card](shots/40-fixed-light-learn-highlight.png) | ![Signal dot fills](shots/41-fixed-signal-dot.png) |
+
 #### 6. The words on the sit card are the model's, not the meditator's
 
 - **What I saw:**
@@ -202,6 +231,22 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 - **Fix:** Rename the two sit-card readings in plain words. Put a short next step beside "Signal contaminated". Use minutes for plot windows. Relabel the artefact bars so higher clearly means worse. Pick one word for scenes and one spelling.
 - **Command:** `/impeccable clarify`
 
+> **Fixed.**
+> - **One reading on the sit card:** "Now", with the state ("Now: Settled").
+> - **The average Meditation Proxy moved to Signal details.** It shows the running sit's average, then the last sit's while its closing lines are up, and "—" otherwise. The closing lines keep no score.
+> - **"Signal contaminated" now has a next step under it:** "Soften the face and jaw, and check the headset sits snugly."
+> - **Plot windows read 1 min, 3 min, 5 min, 10 min and Whole.**
+> - **The diagnostics read the same way round:**
+>   - "Poor contact" replaces "Contact quality".
+>   - "Poor signal (0 is best)".
+>   - "Artefacts: 0 is clean; higher is worse." heads the artefact bars.
+> - **"Scene" everywhere, and British spelling in everything users see:** practise as the verb, colour, behaviour, artefact. Resource names are unchanged.
+> - **Left as it was, by decision:** dB stays in the Sound settings.
+>
+> | The sit card | Signal details during the sit |
+> |---|---|
+> | ![Now: Sinking](shots/42-fixed-sit-card-now.png) | ![Average in Signal details](shots/43-fixed-signal-details-average.png) |
+
 #### 7. Nothing helps a first-timer reach "Ready to practice"
 
 - **What I saw:** First launch opens on "Not ready yet / Connect the headset first". The steps (pair in Android's Bluetooth settings, pick the device, Connect, wait for live signal) are in the README only. No string in the app mentions pairing except the generic connect error. With no paired devices, "Select paired device" opens an empty menu (read in code).
@@ -209,6 +254,21 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 - **Why it matters:** The first five minutes are the hardest part of this product: hardware, pairing, contact, calibration.
 - **Fix:** When no device is paired, say so and offer a button to Bluetooth settings. Turn the not-ready line into the next step with its action. Make the Practice pill tappable.
 - **Command:** `/impeccable onboard`
+
+> **Fixed.**
+> - **The not-ready line names the next step and carries its button:**
+>   - No permission: "Allow Bluetooth so the app can reach the headset." with **Grant permissions**.
+>   - Nothing paired: "No paired headset yet. Pair it in Android's Bluetooth settings, then come back." with **Bluetooth settings**.
+>   - None chosen: "Choose your headset under Headset."
+>   - Chosen: "Switch the headset on, then connect." with **Connect**.
+> - **With nothing paired, the Headset card says so too.** Its empty menu is replaced by the same line and button. Coming back from Android's settings refreshes the list.
+> - **The Practice pill is a button.** With no stream it reads "Connect the headset ›" and opens the Dashboard; TalkBack hears "double tap to open the Dashboard".
+> - **What was tested where:** the Connect step and the pill on the phone. The permission and nothing-paired steps by unit test only (`ReadyStepTest`): the phone's pairing and permissions were left alone.
+> - **Where:** [ReadyStep.kt](../../app/src/main/java/com/mordin/samathascope/ReadyStep.kt).
+>
+> | First run, headset off | Practice with no stream |
+> |---|---|
+> | ![Next step with Connect](shots/46-fixed-not-ready.png) | ![Connect the headset pill](shots/47-fixed-practice-no-stream.png) |
 
 #### 8. The sit card overloads right after calibration
 
@@ -226,6 +286,17 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 |---|---|
 | ![Sit card overloaded](shots/09-sit-card-after-skip.png) | ![Artefact capture](shots/07-artefact-running.png) |
 
+> **Fixed.**
+> - **The capture is chosen before the sit.** Under Eyes, "Artefact capture after the baseline (42 s)" sits with one line on what it does, and the choice is remembered.
+> - **With it on,** the capture follows the baseline at once, whether the baseline finished or was skipped. With it off, nothing is offered. Run now, Later and Skip are gone.
+> - **A running capture can be cancelled** from either tab, and a cancelled capture applies nothing.
+> - **"Artefact capture saved" fades** after 5 s.
+> - **During a sit the card holds** the clock, Eyes, "Now", and Pause and Stop.
+>
+> | Before the sit | Capture running, with Cancel | During the sit |
+> |---|---|---|
+> | ![The switch under Eyes](shots/44-fixed-ready-switch.png) | ![Capture on the Dashboard](shots/45-fixed-dashboard-capture.png) | ![Sit card](shots/42-fixed-sit-card-now.png) |
+
 #### 9. The metric plot cannot be read as a measurement
 
 - **What I saw:**
@@ -240,6 +311,17 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 | Plot at about 75 s, window 300 s | Diagnostics |
 |---|---|
 | ![Metric plot](shots/10-plot.png) | ![Diagnostics](shots/11-diagnostics.png) |
+
+> **Fixed.**
+> - **The time axis is pinned to the window.** Early in a sit, a 5-minute window shows the lines starting part-way across, with the newest point at the right edge. Whole still spreads the session across the width.
+> - **The axes are labelled:** 100, 50 and 0 inside the left edge, and "−5:00 … now" under the plot. Dragging back shifts both ends (seen: "−1:36 … −0:36").
+> - **Each shown chip carries its latest value,** the one at the plot's right edge.
+> - **When idle the box says why it is empty:** "Lines appear here once a session is scoring." With every line hidden: "Tap a name below to show its line."
+> - **Also fixed:** the plot's background no longer shows past its rounded corners.
+>
+> | 5 min window, about 2 min of scores | Dragged back, 1 min window | Idle |
+> |---|---|---|
+> | ![Plot with axes and values](shots/38-fixed-plot-and-chips.png) | ![Labels shift when dragged](shots/48-fixed-plot-dragged-back.png) | ![Idle message](shots/39-fixed-plot-idle.png) |
 
 ### P3
 
@@ -293,18 +375,30 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 - **Stop:** pauses at once, with 5 s to undo, on both tabs. Pause leads in the Practice bar, and Reset moved to the scene's corner.
 - **Eyes:** one Auto / Open / Closed control. A change during a sit lasts for that sit only.
 - **The Practice band:** flush with the scene's edges, with no gaps.
+- **Controls over a scene:** they fade 5 s after the last touch during a running sit, and a tap brings them back.
+- **The calibration prompt:** shown once, large, in the bottom band; the top pill hides meanwhile.
+- **The artefact capture:** chosen before the sit with a remembered switch. It runs straight after the baseline, and the mid-sit offer is gone.
+- **The sit card's readings:** the state only ("Now"). The average Meditation Proxy is in Signal details only; the closing lines keep no score.
+- **Spelling:** British throughout.
+- **Made during the fixes, open to change:**
+  - "Scene" is the one word; "game" is gone.
+  - Only reading text moved to 14 sp.
+  - The plot's newest point sits at the right edge.
+  - The not-ready line names the next step and carries its button.
+  - dB stays in the Sound settings.
+  - The Flame keeps the dark band in the light theme.
 - **Off-limits:** the artwork of the three scenes. Fixes change only the controls and text over them.
-- **Scope:** report only at first. The P1 findings were then fixed on request, the same day.
+- **Scope:** report only at first. The P1 findings were then fixed on request, the same day, and then the P2 findings.
 
 ## Suggested order when you do fix
 
 1. `/impeccable harden` — ~~Back handling during a session (finding 1)~~ done; the reconnect grace (18) is still open.
 2. `/impeccable shape` — ~~the sit's ending in Practice and a guarded Stop (2)~~ done.
-3. `/impeccable clarify` — ~~the eyes control (3)~~ done; the sit-card vocabulary (6) is still open.
-4. `/impeccable distill` — the floating controls (4) and the post-calibration sit card (8).
-5. `/impeccable audit` — accessibility semantics, colour and contrast (5).
-6. `/impeccable onboard` — first run and pairing (7).
-7. `/impeccable layout` — the metric plot (9).
+3. `/impeccable clarify` — ~~the eyes control (3)~~ and ~~the sit-card vocabulary (6)~~ done.
+4. `/impeccable distill` — ~~the floating controls (4) and the post-calibration sit card (8)~~ done.
+5. `/impeccable audit` — ~~accessibility semantics, colour and contrast (5)~~ done.
+6. `/impeccable onboard` — ~~first run and pairing (7)~~ done.
+7. `/impeccable layout` — ~~the metric plot (9)~~ done.
 8. `/impeccable polish` — the P3 list.
 
 ## Questions worth answering before the fixes
@@ -320,3 +414,4 @@ Severity: **P1** fix before release, **P2** fix in the next pass, **P3** polish.
 - Recording was on, so three debug-loop sessions were recorded. "Last recording" now points at one of them.
 - Theme, eyes state, scene and the debug loop were put back as found.
 - Checking the fixes installed the new build over the old one, again keeping settings and data. It recorded more debug-loop sits (recording is on), and the phone was put back as found: theme System, Eyes Auto, scene Tower, debug loop on.
+- Checking the P2 fixes did the same: new builds over the old, settings and data kept, more debug-loop sits recorded. The phone was put back as found: theme System, Eyes Auto, scene Tower, plot window 5 min, debug loop on, and the new artefact switch off. The headset's pairing and the app's permissions were not touched.

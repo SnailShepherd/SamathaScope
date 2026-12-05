@@ -4,10 +4,29 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.mordin.samathascope.SessionClosing
 import com.mordin.samathascope.StopUndoRow
 import androidx.compose.foundation.layout.Box
@@ -30,7 +49,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,7 +73,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mordin.samathascope.ARTEFACT_PROMPT_SECONDS
 import com.mordin.samathascope.CALIBRATION_SECONDS
 import com.mordin.samathascope.ChoiceButton
 import com.mordin.samathascope.CompactActionButton
@@ -63,6 +80,7 @@ import com.mordin.samathascope.Panel
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.R
 import com.mordin.samathascope.UiState
+import com.mordin.samathascope.ui.theme.DarkPatch
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -83,8 +101,8 @@ internal fun PracticeTab(
   onUndoStop: () -> Unit,
   onDismissSummary: () -> Unit,
   onSkipCalibration: () -> Unit,
-  onStartArtefactCalibration: () -> Unit,
-  onSkipArtefactCalibration: () -> Unit,
+  onCancelArtefactCapture: () -> Unit,
+  onOpenDashboard: () -> Unit,
   onSceneEvents: (PracticeSceneKind, List<SceneEvent>) -> Unit,
 ) {
   val generationValue by generation.collectAsStateWithLifecycle()
@@ -127,6 +145,37 @@ internal fun PracticeTab(
 
   val layout = LocalLayoutClass.current
 
+  // While a sit runs and nothing needs an answer, the controls over the scene fade a few seconds
+  // after the last touch, and any touch brings them back. With TalkBack on, the recommended timeout
+  // is endless, so they stay.
+  val mayFade = ui.sessionRunning && !ui.sessionPaused && !ui.calibrating &&
+    !ui.artefactCalibrationState.running && stopUndoUntil == null && summary == null
+  val accessibility = LocalAccessibilityManager.current
+  val fadeAfterMs = remember(accessibility) {
+    accessibility?.calculateRecommendedTimeoutMillis(
+      CONTROLS_FADE_MS,
+      containsIcons = false,
+      containsText = true,
+      containsControls = true,
+    ) ?: CONTROLS_FADE_MS
+  }
+  var touches by remember { mutableIntStateOf(0) }
+  var controlsShown by remember { mutableStateOf(true) }
+  LaunchedEffect(mayFade, touches, fadeAfterMs) {
+    controlsShown = true
+    if (mayFade && fadeAfterMs != Long.MAX_VALUE) {
+      delay(fadeAfterMs)
+      controlsShown = false
+    }
+  }
+  // Sees every touch on its way down, consuming none: the scene and the controls behave as before.
+  val noteTouches = Modifier.pointerInput(Unit) {
+    awaitEachGesture {
+      awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+      touches++
+    }
+  }
+
   // The page picker: four choices, two by two when the space is narrow or the text large.
   val picker: @Composable () -> Unit = {
     ChoiceRow(PracticeSceneKind.entries) { option, itemModifier ->
@@ -153,7 +202,8 @@ internal fun PracticeTab(
       Box(
         modifier = modifier
           .clip(RoundedCornerShape(16.dp))
-          .background(Color.Black),
+          .background(Color.Black)
+          .then(noteTouches),
       ) {
         SceneCanvas(
           scene = scene,
@@ -167,38 +217,13 @@ internal fun PracticeTab(
         )
         // The status on the left; Reset, which acts on the scene rather than the sit, on the right.
         // Neither while the closing lines show: the end of a sit stays quiet.
-        if (summary == null) Row(
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier
-            .align(Alignment.TopStart)
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+        androidx.compose.animation.AnimatedVisibility(
+          visible = summary == null && controlsShown,
+          enter = fadeIn(tween(CONTROLS_FADE_IN_MS)),
+          exit = fadeOut(tween(CONTROLS_FADE_OUT_MS)),
+          modifier = Modifier.align(Alignment.TopStart),
         ) {
-          Text(
-            text = practiceStatus(ui),
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.92f),
-            modifier = Modifier
-              .weight(1f, fill = false)
-              .background(Color.Black.copy(alpha = 0.45f), PillShape)
-              .padding(horizontal = 12.dp, vertical = 6.dp),
-          )
-          Surface(
-            onClick = resetScene,
-            shape = PillShape,
-            color = Color.Black.copy(alpha = 0.45f),
-            contentColor = Color.White.copy(alpha = 0.92f),
-            modifier = Modifier
-              .padding(start = 8.dp)
-              .testTag("practice_reset_scene"),
-          ) {
-            Text(
-              stringResource(R.string.practice_reset_scene),
-              style = MaterialTheme.typography.labelLarge,
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-            )
-          }
+          SceneTopRow(ui = ui, onReset = resetScene, onOpenDashboard = onOpenDashboard)
         }
       }
     } else {
@@ -252,8 +277,7 @@ internal fun PracticeTab(
       CalibrationControls(
         ui = ui,
         onSkipCalibration = onSkipCalibration,
-        onStartArtefactCalibration = onStartArtefactCalibration,
-        onSkipArtefactCalibration = onSkipArtefactCalibration,
+        onCancelArtefactCapture = onCancelArtefactCapture,
       )
     }
   }
@@ -270,7 +294,8 @@ internal fun PracticeTab(
 
   if (layout.sideBySide) {
     // A phone on its side, or a tablet: the scene takes the full height, with the picker and the
-    // session controls in a column beside it, so neither squeezes the other.
+    // session controls in a column beside it, so neither squeezes the other. The column covers
+    // nothing, so only the scene's own top row fades.
     Row(
       modifier = Modifier
         .fillMaxSize()
@@ -307,7 +332,9 @@ internal fun PracticeTab(
             .weight(1f)
             .fillMaxWidth()
             // The band follows the scene's rounded corners.
-            .clip(RoundedCornerShape(16.dp)),
+            .clip(RoundedCornerShape(16.dp))
+            // Touches on the band count too: using the controls keeps them in view.
+            .then(noteTouches),
         ) {
           page(Modifier.fillMaxSize())
           if (summary != null) {
@@ -320,14 +347,22 @@ internal fun PracticeTab(
               enter = fadeIn(tween(durationMillis = 800, delayMillis = 1_500, easing = LinearOutSlowInEasing)),
               modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-              SceneBand(scrimAlpha = 0.55f) {
-                SessionClosing(summary, onDone = onDismissSummary, doneTag = "practice_summary_done", onScene = true)
+              val dark = isDarkScene(kind)
+              SceneBand(dark = dark, closing = true) {
+                SessionClosing(summary, onDone = onDismissSummary, doneTag = "practice_summary_done", onScene = dark)
               }
             }
           } else {
-            SceneBand(scrimAlpha = 0.35f, modifier = Modifier.align(Alignment.BottomCenter)) {
-              calibrationControls()
-              sessionButtons()
+            androidx.compose.animation.AnimatedVisibility(
+              visible = controlsShown,
+              enter = fadeIn(tween(CONTROLS_FADE_IN_MS)),
+              exit = fadeOut(tween(CONTROLS_FADE_OUT_MS)),
+              modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+              SceneBand(dark = isDarkScene(kind)) {
+                calibrationControls()
+                sessionButtons()
+              }
             }
           }
         }
@@ -344,77 +379,206 @@ internal fun PracticeTab(
   }
 }
 
+/** How long the controls over a scene stay after the last touch during a running sit. */
+private const val CONTROLS_FADE_MS = 5_000L
+private const val CONTROLS_FADE_IN_MS = 200
+private const val CONTROLS_FADE_OUT_MS = 600
+
 /**
- * A translucent band across the bottom of a scene, edge to edge; on a wide screen its content keeps
- * to the column width, centred.
+ * Whether a scene's ground is dark: every scene in the dark theme (by the same test the scenes use
+ * to pick their palette), and the Flame in both, whose wall stays a muted teal in the light theme.
  */
 @Composable
-private fun SceneBand(scrimAlpha: Float, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-  Box(
-    modifier = modifier
+private fun isDarkScene(kind: PracticeSceneKind): Boolean =
+  kind == PracticeSceneKind.KASINA || MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+/**
+ * The scene's top row: the status pill on the left (hidden while the band carries the calibration
+ * or capture prompt), Reset on the right. With no live signal, the pill is a button to the
+ * Dashboard, where the headset is connected.
+ */
+@Composable
+private fun SceneTopRow(ui: UiState, onReset: () -> Unit, onOpenDashboard: () -> Unit) {
+  val promptInBand = ui.sessionRunning && !ui.sessionPaused && (ui.calibrating || ui.artefactCalibrationState.running)
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = Modifier
       .fillMaxWidth()
-      .background(Color.Black.copy(alpha = scrimAlpha))
-      .padding(12.dp),
+      .padding(horizontal = 12.dp, vertical = 4.dp),
   ) {
-    Column(
-      modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-      content = content,
+    when {
+      promptInBand -> Spacer(Modifier.weight(1f))
+      !ui.sessionRunning && !ui.eegStreamReady -> {
+        Box(modifier = Modifier.weight(1f)) {
+          ScenePill(
+            text = stringResource(R.string.practice_status_no_stream),
+            onClick = onOpenDashboard,
+            onClickLabel = stringResource(R.string.practice_open_dashboard_label),
+            leadsAway = true,
+            modifier = Modifier.testTag("practice_open_dashboard"),
+          )
+        }
+      }
+      else -> {
+        Box(modifier = Modifier.weight(1f)) {
+          Text(
+            text = practiceStatus(ui),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.92f),
+            modifier = Modifier
+              .background(Color.Black.copy(alpha = 0.45f), PillShape)
+              .padding(horizontal = 12.dp, vertical = 6.dp),
+          )
+        }
+      }
+    }
+    ScenePill(
+      text = stringResource(R.string.practice_reset_scene),
+      onClick = onReset,
+      modifier = Modifier
+        .padding(start = 8.dp)
+        .testTag("practice_reset_scene"),
     )
   }
 }
 
+/**
+ * A dark pill button over the scene, readable on any of them. [onClickLabel] tells TalkBack what a
+ * tap does when the text alone doesn't; [leadsAway] adds a chevron for a pill that opens another tab.
+ */
+@Composable
+private fun ScenePill(
+  text: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  onClickLabel: String? = null,
+  leadsAway: Boolean = false,
+) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = modifier
+      .minimumInteractiveComponentSize()
+      .clip(PillShape)
+      .background(Color.Black.copy(alpha = 0.45f))
+      .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+      .padding(horizontal = 14.dp, vertical = 6.dp),
+  ) {
+    val style = MaterialTheme.typography.labelLarge
+    val color = Color.White.copy(alpha = 0.92f)
+    Text(text, style = style, color = color)
+    if (leadsAway) {
+      Text(" ›", style = style, color = color, modifier = Modifier.clearAndSetSemantics {})
+    }
+  }
+}
+
+/**
+ * A translucent band across the bottom of a scene, edge to edge; on a wide screen its content keeps
+ * to the column width, centred. Dark over a dark ground ([dark], from [isDarkScene]); over a light
+ * one it is the page's own paper, so it reads as part of the watercolour rather than a grey smudge
+ * on it. A dark band in the light theme lends its controls the dark palette, so they keep their
+ * contrast. [closing] makes it a little denser for the closing lines.
+ */
+@Composable
+private fun SceneBand(
+  dark: Boolean,
+  modifier: Modifier = Modifier,
+  closing: Boolean = false,
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  val lightTheme = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+  val scrim = if (dark) {
+    Color.Black.copy(alpha = if (closing) 0.55f else 0.35f)
+  } else {
+    MaterialTheme.colorScheme.background.copy(alpha = if (closing) 0.9f else 0.82f)
+  }
+  val band: @Composable () -> Unit = {
+    Box(
+      modifier = modifier
+        .fillMaxWidth()
+        .background(scrim)
+        .padding(12.dp),
+    ) {
+      CompositionLocalProvider(LocalContentColor provides if (dark) Color.White else MaterialTheme.colorScheme.onSurface) {
+        Column(
+          modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+          content = content,
+        )
+      }
+    }
+  }
+  if (dark && lightTheme) DarkPatch(band) else band()
+}
+
 private val PillShape = RoundedCornerShape(999.dp)
 
-/** Skip for the clean baseline, then the optional artefact capture, as on the Dashboard. */
+/**
+ * The prompt while the baseline is calibrated, or while the artefact capture runs: said once, large,
+ * in the band (the top pill steps aside), with its Skip or Cancel.
+ */
 @Composable
 private fun CalibrationControls(
   ui: UiState,
   onSkipCalibration: () -> Unit,
-  onStartArtefactCalibration: () -> Unit,
-  onSkipArtefactCalibration: () -> Unit,
+  onCancelArtefactCapture: () -> Unit,
 ) {
   val artefact = ui.artefactCalibrationState
+  val quiet = LocalContentColor.current.copy(alpha = 0.78f)
   when {
     !ui.sessionRunning -> Unit
-    ui.calibrating -> Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        stringResource(R.string.practice_calibrating_hint),
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.weight(1f),
-      )
-      TextButton(onClick = onSkipCalibration, modifier = Modifier.testTag("practice_skip_calibration")) {
-        Text(stringResource(R.string.skip_calibration))
+    ui.calibrating -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          stringResource(R.string.practice_calibrating_label, ui.calibrationRemainingSec),
+          style = MaterialTheme.typography.labelLarge,
+          color = quiet,
+          modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onSkipCalibration, modifier = Modifier.testTag("practice_skip_calibration")) {
+          Text(stringResource(R.string.skip_calibration))
+        }
       }
-    }
-    artefact.running -> Column {
       Text(
-        stringResource(R.string.practice_artefact_running, artefact.promptLabel, artefact.remainingSec),
-        style = MaterialTheme.typography.bodySmall,
-        fontWeight = FontWeight.SemiBold,
+        ui.calibrationInstruction,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier
+          .fillMaxWidth()
+          .semantics { liveRegion = LiveRegionMode.Polite }
+          .testTag("practice_calibration_prompt"),
       )
       LinearProgressIndicator(
-        progress = {
-          ((artefact.completedPrompts * ARTEFACT_PROMPT_SECONDS) + (ARTEFACT_PROMPT_SECONDS - artefact.remainingSec)) /
-            (artefact.totalPrompts * ARTEFACT_PROMPT_SECONDS).toFloat()
-        },
-        modifier = Modifier.fillMaxWidth(),
+        progress = { (CALIBRATION_SECONDS - ui.calibrationRemainingSec).coerceIn(0, CALIBRATION_SECONDS) / CALIBRATION_SECONDS.toFloat() },
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(top = 6.dp),
       )
     }
-    artefact.available && !artefact.skipped && !artefact.completed -> Column {
-      Text(stringResource(R.string.practice_artefact_offer), style = MaterialTheme.typography.bodySmall)
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        TextButton(onClick = onSkipArtefactCalibration) {
-          Text(stringResource(R.string.artifact_calibration_skip))
-        }
-        OutlinedButton(onClick = onStartArtefactCalibration, modifier = Modifier.testTag("practice_run_artefact_calibration")) {
-          Text(stringResource(R.string.artifact_calibration_run))
+    artefact.running -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          stringResource(R.string.artefact_task_progress, artefact.completedPrompts + 1, artefact.totalPrompts, artefact.remainingSec),
+          style = MaterialTheme.typography.labelLarge,
+          color = quiet,
+          modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onCancelArtefactCapture, modifier = Modifier.testTag("practice_cancel_artefact")) {
+          Text(stringResource(R.string.artefact_cancel))
         }
       }
+      Text(
+        artefact.promptLabel,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier
+          .fillMaxWidth()
+          .semantics { liveRegion = LiveRegionMode.Polite },
+      )
+      LinearProgressIndicator(
+        progress = { artefact.progress },
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(top = 6.dp),
+      )
     }
     else -> Unit
   }
@@ -428,11 +592,11 @@ private fun PracticeGuide(
   val intro: @Composable () -> Unit = {
     Panel {
       GuideTitle(R.string.practice_guide_common_title)
-      Text(stringResource(R.string.practice_guide_common_body), style = MaterialTheme.typography.bodySmall)
+      Text(stringResource(R.string.practice_guide_common_body), style = MaterialTheme.typography.bodyMedium)
     }
     Panel {
       GuideTitle(R.string.insight_return_title)
-      Text(stringResource(R.string.insight_return_short), style = MaterialTheme.typography.bodySmall)
+      Text(stringResource(R.string.insight_return_short), style = MaterialTheme.typography.bodyMedium)
     }
   }
   val kasina: @Composable () -> Unit = {
@@ -522,11 +686,11 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
         Text(
           stringResource(what),
-          style = MaterialTheme.typography.bodySmall,
+          style = MaterialTheme.typography.bodyMedium,
           fontWeight = FontWeight.SemiBold,
           modifier = Modifier.weight(0.42f),
         )
-        Text(stringResource(why), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.58f))
+        Text(stringResource(why), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.58f))
       }
     }
     extra()
@@ -548,8 +712,6 @@ private fun practiceStatus(ui: UiState): String = when {
   !ui.sessionRunning && !ui.eegStreamReady -> stringResource(R.string.practice_status_no_stream)
   !ui.sessionRunning -> stringResource(R.string.practice_status_ready)
   ui.sessionPaused -> stringResource(R.string.practice_status_paused)
-  ui.calibrating -> stringResource(R.string.practice_status_calibrating, ui.calibrationRemainingSec, ui.calibrationInstruction)
-  ui.artefactCalibrationState.running -> ui.artefactCalibrationState.promptLabel
   else -> stringResource(R.string.practice_status_running, ui.sessionElapsedSec / 60, ui.sessionElapsedSec % 60)
 }
 

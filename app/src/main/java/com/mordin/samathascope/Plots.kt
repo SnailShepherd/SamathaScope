@@ -4,12 +4,22 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,7 +36,8 @@ internal fun metricColorFor(type: PlotType): Color {
   return when (type) {
     PlotType.MEDITATION_PROXY -> Color(0xFF0B8F94)
     PlotType.SETTLEDNESS -> Color(0xFF4E9F3D)
-    PlotType.CONTROL -> Color(0xFFB56A00)
+    // Olive, not a second orange: Alertness keeps the orange and the two must tell apart on the plot.
+    PlotType.CONTROL -> Color(0xFF8A8A1C)
     PlotType.ALERTNESS -> Color(0xFFE08A1E)
     PlotType.DRIFT_SCORE -> Color(0xFF9A4F3F)
     PlotType.SINKING_SCORE -> Color(0xFF6E6A8A)
@@ -96,62 +107,105 @@ internal fun WaveformPlot(
   }
 }
 
+/**
+ * The metric traces on a fixed 0–100 scale, labelled 100, 50 and 0. With [slots] (the points a full
+ * window holds) the time axis is pinned to the window: the newest point is at the right edge and a
+ * young session fills only part of it. [spanSeconds] and [endSecondsAgo] label the two ends of the
+ * time axis ("−5:00" … "now"). With no traces it says why the box is empty.
+ */
 @Composable
 internal fun MultiMetricPlot(
   series: Map<PlotType, List<Float>>,
   pannable: Boolean = false,
   /** Seconds of data across the plot, so a drag scrolls as far as the finger moves. */
   windowSeconds: Int = 60,
+  slots: Int? = null,
+  spanSeconds: Int = windowSeconds,
+  endSecondsAgo: Int = 0,
   onPan: (Int) -> Unit = {},
 ) {
-  if (series.isEmpty()) return
-
   val colorScheme = MaterialTheme.colorScheme
-  Canvas(
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(220.dp)
-      .background(colorScheme.surfaceVariant)
-      .border(1.dp, colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-      .pointerInput(pannable, windowSeconds) {
-        if (!pannable) return@pointerInput
-        // The trace follows the finger: the plot's width is one window of data.
-        val accumulator = DragPanAccumulator((size.width.toFloat() / windowSeconds.coerceAtLeast(1)).coerceAtLeast(1f))
-        detectHorizontalDragGestures { _, dragAmount ->
-          val seconds = accumulator.add(dragAmount)
-          if (seconds != 0) onPan(seconds)
+  val hasData = series.values.any { it.size >= 2 }
+  val textMeasurer = rememberTextMeasurer()
+  val axisStyle = MaterialTheme.typography.labelSmall.copy(color = colorScheme.onSurfaceVariant)
+  Column(modifier = Modifier.fillMaxWidth()) {
+    Box(contentAlignment = Alignment.Center) {
+      Canvas(
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(220.dp)
+          .clip(RoundedCornerShape(12.dp))
+          .background(colorScheme.surfaceVariant)
+          .border(1.dp, colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+          .pointerInput(pannable, windowSeconds) {
+            if (!pannable) return@pointerInput
+            // The trace follows the finger: the plot's width is one window of data.
+            val accumulator = DragPanAccumulator((size.width.toFloat() / windowSeconds.coerceAtLeast(1)).coerceAtLeast(1f))
+            detectHorizontalDragGestures { _, dragAmount ->
+              val seconds = accumulator.add(dragAmount)
+              if (seconds != 0) onPan(seconds)
+            }
+          }
+          .padding(6.dp)
+      ) {
+        val w = size.width
+        val h = size.height
+
+        for (i in 0..4) {
+          val y = h * i / 4f
+          drawLine(
+            color = colorScheme.outline.copy(alpha = 0.25f),
+            start = Offset(0f, y),
+            end = Offset(w, y),
+            strokeWidth = 1f,
+          )
+        }
+        if (!hasData) return@Canvas
+
+        series.entries.forEach { entry ->
+          val values = entry.value
+          if (values.size < 2) return@forEach
+          val points = PlotMath.toPlotPoints(values, 0f, 100f, width = 1f, height = 1f, slots = slots ?: values.size)
+          val path = Path()
+          points.forEachIndexed { pointIndex, point ->
+            val x = point.x * w
+            val y = point.y * h
+            if (pointIndex == 0) path.moveTo(x, y) else path.lineTo(x, y)
+          }
+          drawPath(
+            path = path,
+            color = metricColorFor(entry.key),
+            style = Stroke(width = if (entry.key == PlotType.MEDITATION_PROXY) 3.8f else 3.0f),
+          )
+        }
+
+        // The scale, at the left edge over the traces: 100 under the top line, 50 and 0 above theirs.
+        val gap = 3.dp.toPx()
+        listOf(0f to "100", 0.5f to "50", 1f to "0").forEach { (at, label) ->
+          val layout = textMeasurer.measure(label, axisStyle)
+          val y = if (at == 0f) gap else h * at - layout.size.height - gap
+          drawText(layout, topLeft = Offset(gap, y))
         }
       }
-      .padding(6.dp)
-  ) {
-    val w = size.width
-    val h = size.height
-
-    for (i in 0..4) {
-      val y = h * i / 4f
-      drawLine(
-        color = colorScheme.outline.copy(alpha = 0.25f),
-        start = Offset(0f, y),
-        end = Offset(w, y),
-        strokeWidth = 1f,
-      )
-    }
-
-    series.entries.forEach { entry ->
-      val values = entry.value
-      if (values.size < 2) return@forEach
-      val points = PlotMath.toPlotPoints(values, 0f, 100f, width = 1f, height = 1f)
-      val path = Path()
-      points.forEachIndexed { pointIndex, point ->
-        val x = point.x * w
-        val y = point.y * h
-        if (pointIndex == 0) path.moveTo(x, y) else path.lineTo(x, y)
+      if (!hasData) {
+        Text(
+          stringResource(if (series.isEmpty()) R.string.plot_none_shown else R.string.plot_idle),
+          style = MaterialTheme.typography.bodyMedium,
+          color = colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.padding(24.dp),
+        )
       }
-      drawPath(
-        path = path,
-        color = metricColorFor(entry.key),
-        style = Stroke(width = if (entry.key == PlotType.MEDITATION_PROXY) 3.8f else 3.0f),
-      )
+    }
+    if (hasData) {
+      // The two ends of the time axis, counted back from now.
+      Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)) {
+        Text(PlotMath.timeAgoLabel(endSecondsAgo + spanSeconds), style = axisStyle, modifier = Modifier.weight(1f))
+        Text(
+          if (endSecondsAgo == 0) stringResource(R.string.plot_time_now) else PlotMath.timeAgoLabel(endSecondsAgo),
+          style = axisStyle,
+        )
+      }
     }
   }
 }

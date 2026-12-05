@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,10 +42,21 @@ internal fun signalLevel(ui: UiState): SignalLevel = when {
   else -> SignalLevel.HIGH
 }
 
+/** How much of the signal dot is filled: the level without its colour. */
+internal fun signalDotFill(level: SignalLevel): Float = when (level) {
+  SignalLevel.HIGH -> 1f
+  SignalLevel.MEDIUM -> 0.5f
+  SignalLevel.LOW -> 0.25f
+  SignalLevel.NONE -> 0f
+}
+
 /** How many recent windows the signal level looks at (one per second). */
 internal const val RECENT_WINDOWS = 10
 
-/** A small coloured dot: green good, amber fair, red poor, grey no signal. Tapping it opens the Dashboard. */
+/**
+ * A small coloured dot: green good, amber fair, red poor, grey no signal. Its fill says the same
+ * without colour, like a gauge: full, half, a quarter, empty. Tapping it opens the Dashboard.
+ */
 @Composable
 internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
   val level = signalLevel(ui)
@@ -72,11 +84,16 @@ internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Mo
       .semantics { contentDescription = description },
   ) {
     Canvas(modifier = Modifier.size(14.dp)) {
-      // No signal is a hollow ring, so it can't be mistaken for a colour.
-      if (level == SignalLevel.NONE) {
-        drawCircle(color, radius = size.minDimension / 2 - 1.5.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
-      } else {
+      val fill = signalDotFill(level)
+      if (fill >= 1f) {
         drawCircle(color)
+        return@Canvas
+      }
+      // A ring, filled from the bottom up to the level.
+      val stroke = 2.dp.toPx()
+      drawCircle(color, radius = size.minDimension / 2 - stroke / 2, style = Stroke(width = stroke))
+      if (fill > 0f) {
+        clipRect(top = size.height * (1f - fill)) { drawCircle(color) }
       }
     }
   }

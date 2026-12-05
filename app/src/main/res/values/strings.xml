@@ -34,7 +34,7 @@
   <string name="connect">Connect</string>
   <string name="disconnect">Disconnect</string>
   <string name="select_device">Select paired device</string>
-  <string name="telemetry_poor_signal">Poor signal</string>
+  <string name="telemetry_poor_signal">Poor signal (0 is best)</string>
   <string name="telemetry_samples_per_second">Samples/s</string>
   <string name="telemetry_stall_ms">Stream stall</string>
 
@@ -44,7 +44,11 @@
   <string name="stop_session">Stop</string>
   <string name="stop_pending">Session ending</string>
   <string name="session_start_blocked_connecting">The app is still connecting to the headset.</string>
-  <string name="session_start_blocked_disconnected">Connect the headset first.</string>
+  <string name="ready_step_allow_bluetooth">Allow Bluetooth so the app can reach the headset.</string>
+  <string name="ready_step_pair">No paired headset yet. Pair it in Android\'s Bluetooth settings, then come back.</string>
+  <string name="ready_step_choose">Choose your headset under Headset.</string>
+  <string name="ready_step_connect">Switch the headset on, then connect.</string>
+  <string name="ready_action_bluetooth_settings">Bluetooth settings</string>
   <string name="session_start_blocked_wrong_rate">The headset is not sending 512 samples per second, so a session cannot start. See the Headset card.</string>
   <string name="session_start_blocked_waiting_for_stream">Wait for live signal before starting the session.</string>
   <string name="session_start_ready">Live signal detected. You can start the session.</string>
@@ -61,7 +65,7 @@
   <string name="calibration_drowsy_recalibrate">Recalibrate</string>
   <string name="calibration_drowsy_keep">Keep this baseline</string>
   <string name="skip_calibration">Skip calibration</string>
-  <string name="session_state_label">Calculated state</string>
+  <string name="session_state_label">Now</string>
   <string name="session_avg_proxy_label">Average Meditation Proxy</string>
 
   <string name="section_raw_eeg">Live signal</string>
@@ -83,7 +87,8 @@
   <string name="reliability_message_medium">Input quality is mixed; treat short-term swings with caution.</string>
   <string name="reliability_message_high">Input quality is strong enough for educational interpretation and audio feedback.</string>
   <string name="drift_contributors_title">Drift model terms</string>
-  <string name="diagnostic_contact">Contact quality</string>
+  <string name="diagnostic_artefacts_caption">Artefacts: 0 is clean; higher is worse.</string>
+  <string name="diagnostic_contact">Poor contact</string>
   <string name="diagnostic_line">Line noise (50/60 Hz, diagnostics only)</string>
   <string name="diagnostic_emg">EMG proxy</string>
   <string name="diagnostic_blink">Blinks and transients</string>
@@ -107,7 +112,7 @@
 
   <string name="settings_audio_title">Audio</string>
   <string name="audio_enabled">Enable audio feedback</string>
-  <string name="noise_color_label">Noise color</string>
+  <string name="noise_color_label">Noise colour</string>
   <string name="soundscape_helper">The feedback is a complex soundscape. Tune any part under Sound levels.</string>
   <string name="soundscape_drone_pitch">Key</string>
   <string name="soundscape_reset">Reset all sound settings</string>
@@ -116,6 +121,7 @@
   <string name="noise_color_brown">Brown</string>
 
   <string name="seconds_value">%1$ds</string>
+  <string name="minutes_value">%1$d min</string>
   <string name="battery_label">Battery</string>
 
   <string name="settings_data_title">Data and filters</string>
@@ -136,13 +142,12 @@
   <string name="debug_raw_replay_storage_hint">Captured loops are mirrored under Android/data/com.mordin.samathascope/files/debug/ and bundled in this repo for fresh debug installs.</string>
   <string name="debug_raw_replay_active">Debug replay active</string>
 
-  <string name="artifact_calibration_title">Optional artefact calibration</string>
-  <string name="artifact_calibration_prompt">Capture a few gently performed eye and face movement examples to personalise blink and muscle artefact thresholds. These examples do not affect your clean meditation baseline.</string>
-  <string name="artifact_calibration_run">Run now</string>
-  <string name="artifact_calibration_later">Later</string>
-  <string name="artifact_calibration_skip">Skip</string>
-  <string name="artifact_calibration_remaining">Current step: %1$ds remaining</string>
-  <string name="artifact_calibration_complete">Artefact calibration saved. Blink and EMG thresholds now use your own capture examples.</string>
+  <string name="artifact_calibration_title">Artefact capture</string>
+  <string name="artefact_capture_switch">Artefact capture after the baseline (%1$d s)</string>
+  <string name="artefact_capture_switch_line">Learns your blinks and face tension for that sit. Your baseline isn\'t affected.</string>
+  <string name="artefact_task_progress">Task %1$d of %2$d · %3$d s</string>
+  <string name="artefact_cancel">Cancel</string>
+  <string name="artifact_calibration_complete">Artefact capture saved: the blink and muscle thresholds now fit you.</string>
   <string name="artifact_prompt_look_left_right">Look left, right, left, right: one look per tick</string>
   <string name="artifact_prompt_look_up_down">Look up, down, up, down: one look per tick</string>
   <string name="artifact_prompt_blink">Blink gently once per tick</string>
@@ -154,7 +159,7 @@
   <string name="learn_bands_title">Brain rhythms</string>
   <string name="learn_bands_body">The app splits the signal into frequency bands with a Fourier transform, which takes a wave apart into the steady sine waves that add up to it, and measures how strong each one is. \n\n• Delta (0.5–4 Hz): deep sleep; at the forehead, eye movements too.\n\n• Theta (4–8 Hz): sleepiness, but also inward attention, memory and meditative absorption.\n\n• Alpha (8–13 Hz): relaxed wakefulness, strongest with the eyes closed.\n\n• Beta (13–30 Hz): active thinking, focus and effort; at the forehead also muscle tension.\n\n• Gamma (above 30 Hz): fast processing; at the forehead mostly muscle noise, so the app leaves it out.\n\nThe app reads bands as log powers, compared with your own baseline; the old ratios (θ/α, θ/β, α/β) are kept only as recorded diagnostics.</string>
   <string name="learn_terms_title">Key terms</string>
-  <string name="learn_terms_body">• Samatha: tranquillity of mind, the steady and bright stillness. Here it means relaxed alertness: at ease and awake at once. The sound and the games reward that blend, and turn less pleasant when the signal drifts away from it.\n\n• Mind wandering: the process when your attention slips off into an imagined world. It happens to everyone, many times per meditation session, and is perfectly normal and expected behavior. It is associated with the default mode network, a set of brain areas that grows busy whenever we are not focused on a task.\n\n• Sinking: the heavy, foggy way of losing the object of meditation, drifting toward sleep. The early meditation texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: everything in the signal that does not come from the brain: blinks, glances, a clenched jaw or a furrowed brow. At the forehead, muscle activity (EMG) can easily drown out the much fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your own brain signal, here as sound and pictures.</string>
+  <string name="learn_terms_body">• Samatha: tranquillity of mind, the steady and bright stillness. Here it means relaxed alertness: at ease and awake at once. The sound and the scenes reward that blend, and turn less pleasant when the signal drifts away from it.\n\n• Mind wandering: the process when your attention slips off into an imagined world. It happens to everyone, many times per meditation session, and is perfectly normal and expected behaviour. It is associated with the default mode network, a set of brain areas that grows busy whenever we are not focused on a task.\n\n• Sinking: the heavy, foggy way of losing the object of meditation, drifting toward sleep. The early meditation texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: everything in the signal that does not come from the brain: blinks, glances, a clenched jaw or a furrowed brow. At the forehead, muscle activity (EMG) can easily drown out the much fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your own brain signal, here as sound and pictures.</string>
   <string name="link_eeg">EEG</string>
   <string name="link_delta">Delta</string>
   <string name="link_theta">Theta</string>
@@ -170,10 +175,10 @@
   <string name="link_fourier">Fourier analysis</string>
   <string name="learn_calibration_title">How the calibration works</string>
   <string name="learn_calibration_body">The clean baseline calibration lasts 60 seconds: one half with your eyes open, the other with your face relaxed and eyes closed. It starts with the eyes state chosen for the session (open when it switches automatically), so you can skip the second half if you don\'t need it. Each half sets its own personal median and MAD baselines, and a session is scored against the half that matches its eyes state.\nDuring the session, the baseline adapts over a 30-minute window, so it follows the electrode drift without erasing a sustained good state.</string>
-  <string name="learn_practice_title">How the Practice games respond</string>
-  <string name="learn_practice_body" formatted="false">Each game follows the feedback source chosen in Settings. The value is measured against your own last three minutes. Sessions started from the Practice tab use your eyes-open baseline.\n\nWhen the brain signal is contaminated by muscle hum (blinking, clenching, frowning), the game keeps its last clean state under a misty veil (the flame smokes instead). After 10 seconds of poor signal it rests until the signal is clean again. Colours start fading to grey when the sinking score passes 55% and complete at 85%; at baseline sinking reads 25%, so the mist marks real drowsiness rather than ordinary quiet.\n\nThe fern zooms at one slow, steady pace forever; it is exactly self-similar, so its shape never changes and the eyes can rest. Blossom builds while you stay above your usual level, fades while you drift, and holds while the signal is poor; its speed is set in Settings.\n\nThe tower uses real physics. Your signal sets how flat and even the next stone is and how gently it is hooked onto the rope. A stone is released every 10 seconds and paused while the signal is lost. Once a stone is crowned by another one, it becomes fixed and grows moss, so only a few top stones can still fall.</string>
-  <string name="learn_artifact_calibration_title">Optional artefact calibration</string>
-  <string name="learn_artifact_calibration_body">After the clean baseline, you can run a short artefact capture: seven tasks (look left and right, look up and down, blink, squeeze the eyes shut, clench the jaw, frown, relax), each announced by a soft chime. Within a task, lower ticks mark each look or blink, and a held tone shows how long to hold the squeeze, clench or frown. The blink task measures how large your blinks are, which helps the app find blinks in very blinky stretches. The squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you personally. None of this interferes with the clean meditation baseline.</string>
+  <string name="learn_practice_title">How the Practice scenes respond</string>
+  <string name="learn_practice_body" formatted="false">Each scene follows the feedback source chosen in Settings. The value is measured against your own last three minutes. Sessions started from the Practice tab use your eyes-open baseline.\n\nWhen the brain signal is contaminated by muscle hum (blinking, clenching, frowning), the scene keeps its last clean state under a misty veil (the flame smokes instead). After 10 seconds of poor signal it rests until the signal is clean again. Colours start fading to grey when the sinking score passes 55% and complete at 85%; at baseline sinking reads 25%, so the mist marks real drowsiness rather than ordinary quiet.\n\nThe fern zooms at one slow, steady pace forever; it is exactly self-similar, so its shape never changes and the eyes can rest. Blossom builds while you stay above your usual level, fades while you drift, and holds while the signal is poor; its speed is set in Settings.\n\nThe tower uses real physics. Your signal sets how flat and even the next stone is and how gently it is hooked onto the rope. A stone is released every 10 seconds and paused while the signal is lost. Once a stone is crowned by another one, it becomes fixed and grows moss, so only a few top stones can still fall.</string>
+  <string name="learn_artifact_calibration_title">Optional artefact capture</string>
+  <string name="learn_artifact_calibration_body">Tick Artefact capture on the Dashboard before a sit, and a short capture follows the clean baseline: seven tasks (look left and right, look up and down, blink, squeeze the eyes shut, clench the jaw, frown, relax), each announced by a soft chime. Within a task, lower ticks mark each look or blink, and a held tone shows how long to hold the squeeze, clench or frown. The blink task measures how large your blinks are, which helps the app find blinks in very blinky stretches. The squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you personally. None of this interferes with the clean meditation baseline. The thresholds last for that sit; Cancel stops the capture and keeps the defaults.</string>
   <string name="learn_score_title">Frontal-state feedback proxy</string>
   <string name="learn_score_body">The live reward is a personalised frontal-state classifier built from 5-second raw EEG windows, updated every second. Dashboard audio uses the source chosen in the Session card.</string>
   <string name="learn_metric_difference_title">Settled is not sinking</string>
@@ -195,6 +200,7 @@
   <string name="learn_source_3">With Each and Every Breath (modern practical guide)</string>
 
   <string name="state_signal_contaminated">Signal contaminated</string>
+  <string name="state_contaminated_hint">Soften the face and jaw, and check the headset sits snugly.</string>
   <string name="state_sinking">Sinking</string>
   <string name="state_settled">Settled</string>
   <string name="state_off_object">Drifting</string>
@@ -335,22 +341,20 @@
   <string name="practice_scene_kasina">Flame</string>
   <string name="practice_scene_fern">Fern</string>
   <string name="practice_scene_tower">Tower</string>
-  <string name="practice_status_no_stream">Connect the headset on the Dashboard, then start a session here.</string>
-  <string name="practice_status_ready">Start a session to bring the game to life. Practice sessions use the eyes-open baseline.</string>
+  <string name="practice_status_no_stream">Connect the headset</string>
+  <string name="practice_open_dashboard_label">open the Dashboard</string>
+  <string name="practice_status_ready">Start a session to bring the scene to life. Practice sessions use the eyes-open baseline.</string>
   <string name="practice_status_paused">Paused</string>
-  <string name="practice_status_calibrating">Calibrating: %1$ds. %2$s</string>
+  <string name="practice_calibrating_label">Calibrating · %1$d s</string>
   <string name="practice_status_running">%1$d:%2$02d</string>
   <!-- Practice: guide, calibration controls, tuning -->
   <string name="practice_scene_guide">Guide</string>
   <string name="practice_scene_kasina_long">Flame (kasina)</string>
   <string name="practice_scene_fern_long">Fern</string>
   <string name="practice_scene_tower_long">Tower</string>
-  <string name="practice_calibrating_hint">Calibrating your baseline. Follow the prompt on the screen.</string>
-  <string name="practice_artefact_offer">Optional: a short artefact capture learns your blinks and muscle tension. A chime announces each task; softer sounds mark each movement.</string>
-  <string name="practice_artefact_running">Artefact calibration: %1$s (%2$d s)</string>
 
-  <string name="practice_guide_common_title">How the games reflect the state</string>
-  <string name="practice_guide_common_body">Each game follows the chosen feedback source, measured against the calibration baseline and your current session. Start a session to bring the scene to life.</string>
+  <string name="practice_guide_common_title">How the scenes reflect the state</string>
+  <string name="practice_guide_common_body">Each scene follows the chosen feedback source, measured against the calibration baseline and your current session. Start a session to bring the scene to life.</string>
 
   <string name="guide_mist">Misty veil</string>
   <string name="guide_mist_why">Disturbed signal: blinks, eye movement or face tension. Soften the face and rest the eyes.</string>
@@ -452,7 +456,7 @@
   <string name="bed_curve_early">Early</string>
   <string name="bed_curve_helper">Early: it starts fading as soon as you begin to settle. \n\nLate: it stays until you are clearly settled, then fades quickly.</string>
   <string name="settings_session_title">Session</string>
-  <string name="feedback_source_helper">The metric that drives the sound and the Practice games.</string>
+  <string name="feedback_source_helper">The metric that drives the sound and the Practice scenes.</string>
   <string name="drop_kind_title">Sound</string>
   <string name="drop_kind_bamboo">Bamboo</string>
   <string name="drop_kind_tent">Tent</string>
@@ -465,6 +469,9 @@
   <string name="signal_dot_low">Signal poor. Opens the Dashboard.</string>
   <string name="signal_dot_none">No signal. Opens the Dashboard.</string>
   <string name="plot_window_whole">Whole</string>
+  <string name="plot_idle">Lines appear here once a session is scoring.</string>
+  <string name="plot_none_shown">Tap a name below to show its line.</string>
+  <string name="plot_time_now">now</string>
   <string name="plot_back_to_live">Back to live</string>
   <string name="reliability_message_none">No live signal from the headset.</string>
   <string name="practice_reset_scene">Reset</string>
@@ -472,11 +479,11 @@
   <string name="info_close">Close</string>
   <string name="drop_kinds_info">Bamboo: %1$s\n\nTent: %2$s\n\nTuned: %3$s</string>
   <!-- Sit card and closing card (Dashboard) -->
-  <string name="sit_ready">Ready to practice</string>
+  <string name="sit_ready">Ready to practise</string>
   <string name="sit_not_ready">Not ready yet</string>
-  <string name="sit_sitting">Practicing</string>
+  <string name="sit_sitting">Practising</string>
   <string name="sit_paused">Paused</string>
-  <string name="summary_title">You practiced for %1$s</string>
+  <string name="summary_title">You practised for %1$s</string>
   <string name="summary_settled">Settled for about %1$s</string>
   <plurals name="summary_returns">
     <item quantity="one">You came back %1$d time</item>

@@ -23,4 +23,10 @@ class SignalLevelTest {
     assertThat(signalLevel(scoring.copy(qualityConfidence = 0.6f))).isEqualTo(SignalLevel.MEDIUM)
     assertThat(signalLevel(scoring.copy(recentContaminatedShare = 0.6f))).isEqualTo(SignalLevel.LOW)
   }
+
+  @Test
+  fun dotFill_tellsTheLevelsApartWithoutColour() {
+    val fills = listOf(SignalLevel.HIGH, SignalLevel.MEDIUM, SignalLevel.LOW, SignalLevel.NONE).map(::signalDotFill)
+    assertThat(fills).containsExactly(1f, 0.5f, 0.25f, 0f).inOrder()
+  }
 }

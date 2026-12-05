@@ -163,6 +163,8 @@ data class UserSettings(
   val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
   val soundscape: SoundscapeSettings = SoundscapeSettings(),
   val autoEyesMode: Boolean = true,
+  /** Run the artefact capture straight after each sit's baseline. */
+  val artefactCaptureAfterBaseline: Boolean = false,
 )
 
 /** Persists [UserSettings]. Values that are out of range or unknown on load fall back to defaults. */
@@ -215,6 +217,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
           .coerceIn(SoundscapeSettings.CURVE_RANGE),
       ),
       autoEyesMode = store.getBoolean(KEY_AUTO_EYES, defaults.autoEyesMode),
+      artefactCaptureAfterBaseline = store.getBoolean(KEY_ARTEFACT_CAPTURE, defaults.artefactCaptureAfterBaseline),
     )
   }
 
@@ -241,6 +244,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putFloat(KEY_SC_BED_DROP, settings.soundscape.bedSettledDropDb)
     store.putFloat(KEY_SC_BED_CURVE, settings.soundscape.bedCurve)
     store.putBoolean(KEY_AUTO_EYES, settings.autoEyesMode)
+    store.putBoolean(KEY_ARTEFACT_CAPTURE, settings.artefactCaptureAfterBaseline)
     store.apply()
   }
 
@@ -278,6 +282,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_SC_BED_DROP = "soundscape_bed_settled_drop_db"
     const val KEY_SC_BED_CURVE = "soundscape_bed_curve"
     const val KEY_AUTO_EYES = "session_auto_eyes_mode"
+    const val KEY_ARTEFACT_CAPTURE = "session_artefact_capture"
   }
 }
 

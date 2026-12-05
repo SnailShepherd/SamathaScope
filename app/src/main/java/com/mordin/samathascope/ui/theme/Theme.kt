@@ -62,6 +62,20 @@ private val AppShapes = Shapes(
   large = RoundedCornerShape(16.dp),
 )
 
+/**
+ * The dark palette for one patch of UI inside the light theme: the controls over the Flame, whose
+ * wall stays a muted teal in both themes.
+ */
+@Composable
+fun DarkPatch(content: @Composable () -> Unit) {
+  MaterialTheme(
+    colorScheme = DarkColors,
+    shapes = MaterialTheme.shapes,
+    typography = MaterialTheme.typography,
+    content = content,
+  )
+}
+
 @Composable
 fun SamathaScopeTheme(
   darkTheme: Boolean = false,

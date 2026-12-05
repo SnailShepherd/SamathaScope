@@ -105,6 +105,38 @@ class SessionLifecycleInstrumentedTest {
     }
   }
 
+  @Test
+  fun artefactCapture_switchedOn_followsTheBaselineAndCanBeCancelled() {
+    val before = vm.ui.value.artefactCaptureOn
+    try {
+      vm.setArtefactCaptureOn(true)
+      startReplaySession()
+      vm.skipCalibration()
+      assertTrue(vm.ui.value.artefactCalibrationState.running)
+
+      vm.cancelArtefactCapture()
+      assertFalse(vm.ui.value.artefactCalibrationState.running)
+      assertFalse(vm.ui.value.artefactCalibrationState.completed)
+    } finally {
+      vm.stopSession()
+      vm.setArtefactCaptureOn(before)
+    }
+  }
+
+  @Test
+  fun artefactCapture_switchedOff_isNotOffered() {
+    val before = vm.ui.value.artefactCaptureOn
+    try {
+      vm.setArtefactCaptureOn(false)
+      startReplaySession()
+      vm.skipCalibration()
+      assertFalse(vm.ui.value.artefactCalibrationState.running)
+    } finally {
+      vm.stopSession()
+      vm.setArtefactCaptureOn(before)
+    }
+  }
+
   private fun startReplaySession() {
     waitUntil(timeoutMs = 3_000) { vm.ui.value.debugRawLoopAvailable }
     vm.setDebugRawLoopEnabled(true)
