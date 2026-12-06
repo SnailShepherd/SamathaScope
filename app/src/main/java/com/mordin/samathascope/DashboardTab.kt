@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -400,7 +401,7 @@ private fun DebugReplayToggle(ui: UiState, onDebugRawLoopEnabledChange: (Boolean
  * buttons to puzzle over); after a session it becomes a short closing card.
  */
 @Composable
-private fun SitCard(
+internal fun SitCard(
   ui: UiState,
   onStartSession: () -> Unit,
   onEyesChoiceChange: (EyesChoice) -> Unit,
@@ -423,55 +424,46 @@ private fun SitCard(
       return@InkWashCard
     }
     val stopUndoUntil = ui.stopUndoUntilMs
+    // A pause must read at a glance, from across the room: the word large and in teal. While a stop
+    // is pending the row by the buttons says so instead.
+    val pausedHeadline: Int? = when {
+      !ui.sessionRunning || !ui.sessionPaused || stopUndoUntil != null -> null
+      ui.linkHoldUntilMs != null -> R.string.sit_link_lost
+      else -> R.string.sit_paused
+    }
 
-    // What is happening, in one glance.
+    // What is happening, in one glance. During a sit every line above Pause and Stop sits in a slot
+    // that keeps its height whatever it shows, so the buttons never move under a finger reaching for
+    // them with half-open eyes: not for a pause, a disturbed signal, a note or the Eyes line.
     when {
-      // A pause must read at a glance, from across the room: the word large and in teal, the stopped
-      // clock (or calibration countdown) dimmed under it. While a stop is pending the row below says
-      // so instead.
-      ui.sessionRunning && ui.sessionPaused && stopUndoUntil == null -> {
-        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        val linkHoldUntil = ui.linkHoldUntilMs
-        Text(
-          stringResource(if (linkHoldUntil != null) R.string.session_notification_link_lost else R.string.sit_paused),
-          // The longer link line wraps at the larger size on a phone.
-          style = if (linkHoldUntil != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-          // Teal 500 is under 4.5:1 on the light wash; the deeper teal holds it.
-          color = if (dark) MaterialTheme.colorScheme.primary else Teal700,
-          modifier = Modifier
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .testTag("dashboard_paused_headline"),
-        )
-        Text(
-          if (ui.calibrating) stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec) else clock(ui.sessionElapsedSec),
-          style = if (ui.calibrating) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall,
-          // Large enough that half strength still clears 3:1 on either wash.
-          modifier = Modifier.alpha(0.55f),
-        )
-        if (linkHoldUntil != null) {
-          // What to do, and how long the sit waits; not a live region, as it changes every second.
-          Text(
-            stringResource(R.string.link_hold_line, secondsUntil(linkHoldUntil)),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag("dashboard_link_hold_line"),
-          )
-        }
-      }
       ui.calibrating -> {
-        Text(stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec), style = MaterialTheme.typography.headlineSmall)
+        SitHeadline(
+          quiet = stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec),
+          quietStyle = MaterialTheme.typography.headlineSmall,
+          quietColor = MaterialTheme.colorScheme.onSurface,
+          headline = pausedHeadline,
+        )
+        // Frozen while paused, so the bar still says how far the baseline got.
         LinearProgressIndicator(
           progress = { (CALIBRATION_SECONDS - ui.calibrationRemainingSec).coerceIn(0, CALIBRATION_SECONDS) / CALIBRATION_SECONDS.toFloat() },
           modifier = Modifier.fillMaxWidth(),
         )
-        Text(ui.calibrationInstruction, style = MaterialTheme.typography.bodyMedium)
+        CalibrationStatusSlot(ui = ui, paused = pausedHeadline != null)
       }
       ui.sessionRunning -> {
-        Text(
-          stringResource(if (ui.sessionPaused) R.string.sit_paused else R.string.sit_sitting),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SitHeadline(
+          quiet = stringResource(if (ui.sessionPaused) R.string.sit_paused else R.string.sit_sitting),
+          quietStyle = MaterialTheme.typography.labelLarge,
+          quietColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          headline = pausedHeadline,
         )
-        Text(clock(ui.sessionElapsedSec), style = MaterialTheme.typography.displaySmall)
+        Text(
+          clock(ui.sessionElapsedSec),
+          style = MaterialTheme.typography.displaySmall,
+          // The stopped clock, dimmed under "Paused": large enough that half strength still clears 3:1.
+          modifier = if (ui.sessionPaused) Modifier.alpha(0.55f) else Modifier,
+        )
+        ReadingSlot(ui)
       }
       else -> {
         // Not ready: the one next step, and the button that takes it.
@@ -529,20 +521,30 @@ private fun SitCard(
           modifier = itemModifier.testTag("dashboard_eyes_${choice.storageKey}"),
         )
       }
-      Text(
-        stringResource(
-          when {
-            ui.calibrating -> R.string.eyes_line_calibrating
-            ui.eyesChoice != EyesChoice.AUTO -> R.string.eyes_line_fixed
-            !ui.sessionRunning -> R.string.eyes_line_auto
-            ui.sessionMode == SessionMode.EYES_OPEN -> R.string.eyes_line_auto_now_open
-            else -> R.string.eyes_line_auto_now_closed
+      // Held at the height of its longest line, so a change of choice, or the app leaving the screen
+      // under Auto, moves nothing below.
+      ReservedSlot(
+        reserve = {
+          EYES_LINES.forEach { line ->
+            Text(stringResource(line), style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
           }
-        ),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testTag("dashboard_eyes_line"),
-      )
+        },
+      ) {
+        Text(
+          stringResource(
+            when {
+              ui.calibrating -> R.string.eyes_line_calibrating
+              ui.eyesChoice != EyesChoice.AUTO -> R.string.eyes_line_fixed
+              !ui.sessionRunning -> R.string.eyes_line_auto
+              ui.sessionMode == SessionMode.EYES_OPEN -> R.string.eyes_line_auto_now_open
+              else -> R.string.eyes_line_auto_now_closed
+            }
+          ),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag("dashboard_eyes_line"),
+        )
+      }
     }
 
     // The artefact capture is decided here, before the sit, so nothing asks for it while settling.
@@ -567,57 +569,6 @@ private fun SitCard(
       }
     }
 
-    if (ui.sessionRunning && !ui.calibrating) {
-      // A drowsy baseline: scoring against it understates sinking, so offer a fresh calibration.
-      if (ui.baselineDrowsy) {
-        Text(
-          stringResource(R.string.calibration_drowsy_baseline),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag("dashboard_drowsy_baseline"),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          CompactActionButton(
-            label = stringResource(R.string.calibration_drowsy_recalibrate),
-            enabled = true,
-            filled = true,
-            onClick = onRecalibrateBaseline,
-            modifier = Modifier.weight(1f),
-          )
-          CompactActionButton(
-            label = stringResource(R.string.calibration_drowsy_keep),
-            enabled = true,
-            filled = false,
-            onClick = onDismissBaselineDrowsy,
-            modifier = Modifier.weight(1f),
-          )
-        }
-      }
-      if (ui.baselineProvisional) {
-        Text(
-          stringResource(R.string.calibration_provisional_baseline),
-          style = MaterialTheme.typography.bodySmall,
-          modifier = Modifier.testTag("dashboard_provisional_baseline"),
-        )
-      }
-      // One reading, in the meditator's words: what the mind seems to be doing now. No running score
-      // to watch; the average waits in Signal details.
-      Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
-        HudRow(
-          label = stringResource(R.string.session_state_label),
-          value = if (ui.hasScore) stateLabelLabel(ui.displayedStateLabel) else "—",
-        )
-        if (ui.hasScore && ui.displayedStateLabel == StateLabel.SIGNAL_CONTAMINATED) {
-          Text(
-            stringResource(R.string.state_contaminated_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("dashboard_contaminated_hint"),
-          )
-        }
-      }
-    }
-
     // The actions.
     if (!ui.sessionRunning) {
       Button(
@@ -631,53 +582,270 @@ private fun SitCard(
       ) {
         Text(stringResource(R.string.start_session), style = MaterialTheme.typography.titleMedium)
       }
-    } else if (stopUndoUntil != null) {
-      StopUndoRow(untilMs = stopUndoUntil, onUndo = onUndoStop)
     } else {
       if (ui.calibrating) {
-        OutlinedButton(
-          onClick = onSkipCalibration,
-          modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .testTag("dashboard_skip_calibration"),
-        ) {
-          Text(stringResource(R.string.skip_calibration))
+        if (stopUndoUntil == null) {
+          OutlinedButton(
+            onClick = onSkipCalibration,
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(48.dp)
+              .testTag("dashboard_skip_calibration"),
+          ) {
+            Text(stringResource(R.string.skip_calibration))
+          }
+        } else {
+          // Skip's place stays while a stop is pending, so Undo comes up where Stop was pressed.
+          Spacer(Modifier.fillMaxWidth().height(48.dp))
         }
       }
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Teal tonal, from the app's own palette (the theme's secondary is an off-palette mauve).
-        FilledTonalButton(
-          onClick = onTogglePause,
-          // Nothing to resume into while the headset is away; the sit resumes when it returns.
-          enabled = ui.linkHoldUntilMs == null,
-          colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = disabledContent(),
-          ),
-          modifier = Modifier.weight(1f).height(48.dp).testTag("dashboard_pause_session"),
-        ) {
-          Text(stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session))
-        }
-        OutlinedButton(onClick = onStopSession, modifier = Modifier.weight(1f).height(48.dp).testTag("dashboard_stop_session")) {
-          Text(stringResource(R.string.stop_session))
-        }
+      if (stopUndoUntil != null) {
+        StopUndoRow(untilMs = stopUndoUntil, onUndo = onUndoStop)
+      } else {
+        PauseStopRow(ui = ui, onTogglePause = onTogglePause, onStopSession = onStopSession)
       }
     }
 
-    if (ui.pausedByAudioFocus) {
-      Text(
-        stringResource(R.string.session_paused_audio_focus),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-      )
-    }
-
+    // Below the buttons: what can come and go without moving them.
     if (stopUndoUntil == null) {
       ArtefactCalibrationCallout(ui = ui, onCancel = onCancelArtefactCapture)
     }
+    if (ui.sessionRunning && !ui.calibrating) {
+      BaselineNotes(ui = ui, onRecalibrateBaseline = onRecalibrateBaseline, onDismissBaselineDrowsy = onDismissBaselineDrowsy)
+    }
+  }
+}
+
+/** Pause (or Resume) and Stop, side by side: the sit's two controls. */
+@Composable
+private fun PauseStopRow(ui: UiState, onTogglePause: () -> Unit, onStopSession: () -> Unit) {
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Teal tonal, from the app's own palette (the theme's secondary is an off-palette mauve).
+    FilledTonalButton(
+      onClick = onTogglePause,
+      // Nothing to resume into while the headset is away; the sit resumes when it returns.
+      enabled = ui.linkHoldUntilMs == null,
+      colors = ButtonDefaults.filledTonalButtonColors(
+        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        disabledContentColor = disabledContent(),
+      ),
+      modifier = Modifier.weight(1f).height(48.dp).testTag("dashboard_pause_session"),
+    ) {
+      Text(stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session))
+    }
+    OutlinedButton(onClick = onStopSession, modifier = Modifier.weight(1f).height(48.dp).testTag("dashboard_stop_session")) {
+      Text(stringResource(R.string.stop_session))
+    }
+  }
+}
+
+/** Every line the Eyes block may show; its slot keeps the height of the longest. */
+private val EYES_LINES = listOf(
+  R.string.eyes_line_calibrating,
+  R.string.eyes_line_fixed,
+  R.string.eyes_line_auto,
+  R.string.eyes_line_auto_now_open,
+  R.string.eyes_line_auto_now_closed,
+)
+
+/**
+ * The line over the clock (or the calibration bar): [quiet] in its own style, or while paused the
+ * large teal word, [headline]. The slot always keeps the large word's height, and the quiet line
+ * sits at its foot, by the clock; so a pause moves nothing below.
+ */
+@Composable
+private fun SitHeadline(quiet: String, quietStyle: TextStyle, quietColor: Color, headline: Int?) {
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val headlineStyle = MaterialTheme.typography.headlineMedium
+  ReservedSlot(
+    contentAlignment = Alignment.BottomStart,
+    reserve = {
+      Text(quiet, style = quietStyle, modifier = Modifier.fillMaxWidth())
+      Text(stringResource(R.string.sit_paused), style = headlineStyle, modifier = Modifier.fillMaxWidth())
+      Text(stringResource(R.string.sit_link_lost), style = headlineStyle, modifier = Modifier.fillMaxWidth())
+    },
+  ) {
+    if (headline != null) {
+      Text(
+        stringResource(headline),
+        style = headlineStyle,
+        // Teal 500 is under 4.5:1 on the light wash; the deeper teal holds it.
+        color = if (dark) MaterialTheme.colorScheme.primary else Teal700,
+        modifier = Modifier
+          .semantics { liveRegion = LiveRegionMode.Polite }
+          .testTag("dashboard_paused_headline"),
+      )
+    } else {
+      Text(quiet, style = quietStyle, color = quietColor)
+    }
+  }
+}
+
+/**
+ * Why a sit is paused, when it wasn't by hand, in the slot under the clock or the calibration bar:
+ * the headset link (what is happening, then what to do) or another app's sound. Nothing for a pause
+ * by hand: the headline says it. Not a live region, as the link line counts down every second.
+ */
+@Composable
+private fun PauseReason(ui: UiState) {
+  val linkHoldUntil = ui.linkHoldUntilMs
+  if (linkHoldUntil != null) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+      Text(
+        stringResource(R.string.link_hold_status, secondsUntil(linkHoldUntil)),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.testTag("dashboard_link_hold_line"),
+      )
+      Text(
+        stringResource(R.string.link_hold_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  } else if (ui.pausedByAudioFocus) {
+    // Another app playing sound is no error: the helper colour, not the error one.
+    Text(
+      stringResource(R.string.session_paused_audio_focus),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag("dashboard_audio_focus_reason"),
+    )
+  }
+}
+
+/** What [PauseReason] may show, for a slot to keep room for. */
+@Composable
+private fun PauseReasonReserve() {
+  Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+    Text(stringResource(R.string.link_hold_status, 60), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth())
+    Text(stringResource(R.string.link_hold_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
+  }
+  Text(stringResource(R.string.session_paused_audio_focus), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth())
+}
+
+/**
+ * Under the calibration bar: what to do now, or while paused where the baseline stopped (dimmed),
+ * or why it paused.
+ */
+@Composable
+private fun CalibrationStatusSlot(ui: UiState, paused: Boolean) {
+  val bodyMedium = MaterialTheme.typography.bodyMedium
+  ReservedSlot(
+    reserve = {
+      CALIBRATION_INSTRUCTIONS.forEach { line ->
+        Text(stringResource(line, 9), style = bodyMedium, modifier = Modifier.fillMaxWidth())
+      }
+      Text(ui.calibrationInstruction, style = bodyMedium, modifier = Modifier.fillMaxWidth())
+      Text(stringResource(R.string.calibrating_countdown, CALIBRATION_SECONDS), style = bodyMedium, modifier = Modifier.fillMaxWidth())
+      PauseReasonReserve()
+    },
+  ) {
+    when {
+      !paused -> Text(ui.calibrationInstruction, style = bodyMedium)
+      ui.linkHoldUntilMs != null || ui.pausedByAudioFocus -> PauseReason(ui)
+      else -> Text(
+        stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec),
+        style = bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+/** Every instruction the calibration may give (a countdown digit fills the one that takes it). */
+private val CALIBRATION_INSTRUCTIONS = listOf(
+  R.string.calibration_phase_eyes_open,
+  R.string.calibration_phase_eyes_open_countdown,
+  R.string.calibration_phase_eyes_closed,
+  R.string.calibration_phase_eyes_closed_now,
+  R.string.calibration_phase_complete,
+)
+
+/**
+ * Under the clock, one reading in the meditator's words: what the mind seems to be doing now, as one
+ * phrase, and under it what to do when the signal is disturbed (blank otherwise). No running score to
+ * watch; the average waits in Signal details. While paused nothing is being read, so the slot says
+ * why the sit paused instead, or nothing. It keeps the height of the tallest of these throughout.
+ */
+@Composable
+private fun ReadingSlot(ui: UiState) {
+  val readingStyle = MaterialTheme.typography.titleMedium
+  val hintStyle = MaterialTheme.typography.bodySmall
+  ReservedSlot(
+    reserve = {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+          Text(stringResource(R.string.session_reading, "—"), style = readingStyle, modifier = Modifier.fillMaxWidth())
+          StateLabel.entries.forEach { label ->
+            Text(stringResource(R.string.session_reading, stateLabelLabel(label)), style = readingStyle, modifier = Modifier.fillMaxWidth())
+          }
+        }
+        Text(stringResource(R.string.state_contaminated_hint), style = hintStyle, modifier = Modifier.fillMaxWidth())
+      }
+      PauseReasonReserve()
+    },
+  ) {
+    if (ui.sessionPaused) {
+      PauseReason(ui)
+    } else {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(
+          stringResource(R.string.session_reading, if (ui.hasScore) stateLabelLabel(ui.displayedStateLabel) else "—"),
+          style = readingStyle,
+          modifier = Modifier.testTag("dashboard_reading"),
+        )
+        if (ui.hasScore && ui.displayedStateLabel == StateLabel.SIGNAL_CONTAMINATED) {
+          Text(
+            stringResource(R.string.state_contaminated_hint),
+            style = hintStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("dashboard_contaminated_hint"),
+          )
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Notes on the baseline, under the buttons so their coming and going never moves them: a drowsy
+ * baseline (scoring against it understates sinking, so a fresh calibration is offered) and a
+ * calibration too short to give one.
+ */
+@Composable
+private fun BaselineNotes(ui: UiState, onRecalibrateBaseline: () -> Unit, onDismissBaselineDrowsy: () -> Unit) {
+  if (ui.baselineDrowsy) {
+    Text(
+      stringResource(R.string.calibration_drowsy_baseline),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag("dashboard_drowsy_baseline"),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      CompactActionButton(
+        label = stringResource(R.string.calibration_drowsy_recalibrate),
+        enabled = true,
+        filled = true,
+        onClick = onRecalibrateBaseline,
+        modifier = Modifier.weight(1f),
+      )
+      CompactActionButton(
+        label = stringResource(R.string.calibration_drowsy_keep),
+        enabled = true,
+        filled = false,
+        onClick = onDismissBaselineDrowsy,
+        modifier = Modifier.weight(1f),
+      )
+    }
+  }
+  if (ui.baselineProvisional) {
+    Text(
+      stringResource(R.string.calibration_provisional_baseline),
+      style = MaterialTheme.typography.bodySmall,
+      modifier = Modifier.testTag("dashboard_provisional_baseline"),
+    )
   }
 }
 

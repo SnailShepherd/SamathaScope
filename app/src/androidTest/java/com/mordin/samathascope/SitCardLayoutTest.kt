@@ -1,0 +1,178 @@
+package com.mordin.samathascope
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.then
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.mordin.samathascope.ui.theme.SamathaScopeTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * Pause and Stop must not move during a sit: they are what a meditator reaches for with half-open
+ * eyes, and a tap that lands on empty card is a sit that doesn't end. Every line above them sits in
+ * a slot that keeps its height, so the reading flipping to contaminated and back, a note coming and
+ * going, a pause, a dropped headset link or a change of Eyes leave them where they were; and Undo
+ * comes up where Stop was pressed. Checked at the usual text size and at 150 %.
+ */
+class SitCardLayoutTest {
+
+  @get:Rule
+  val composeRule = createComposeRule()
+
+  private val context: Context = ApplicationProvider.getApplicationContext()
+  private var ui by mutableStateOf(UiState())
+
+  private fun show(state: UiState, fontScale: Float) {
+    ui = state
+    composeRule.setContent {
+      DeviceConfigurationOverride(
+        DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 1600.dp)) then
+          DeviceConfigurationOverride.FontScale(fontScale)
+      ) {
+        SamathaScopeTheme(darkTheme = false) {
+          Column(modifier = Modifier.padding(16.dp)) {
+            SitCard(
+              ui = ui,
+              onStartSession = {},
+              onEyesChoiceChange = {},
+              onSkipCalibration = {},
+              onTogglePause = {},
+              onStopSession = {},
+              onUndoStop = {},
+              onArtefactCaptureChange = {},
+              onCancelArtefactCapture = {},
+              onDismissSummary = {},
+              onDismissBaselineDrowsy = {},
+              onRecalibrateBaseline = {},
+              onGrantPermissions = {},
+              onConnect = {},
+            )
+          }
+        }
+      }
+    }
+    composeRule.waitForIdle()
+  }
+
+  private fun bounds(tag: String): DpRect = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+
+  /** Applies each change in turn, checking after each that Pause and Stop are where they started. */
+  private fun assertButtonsHoldStill(changes: List<Pair<String, (UiState) -> UiState>>) {
+    val pause = bounds("dashboard_pause_session")
+    val stop = bounds("dashboard_stop_session")
+    changes.forEach { (what, change) ->
+      ui = change(ui)
+      composeRule.waitForIdle()
+      assertEquals("Pause moved: $what", pause, bounds("dashboard_pause_session"))
+      assertEquals("Stop moved: $what", stop, bounds("dashboard_stop_session"))
+    }
+  }
+
+  /** Presses nothing: sets a pending stop and checks Undo has come up where Stop was. */
+  private fun assertUndoTakesStopsPlace() {
+    val stop = bounds("dashboard_stop_session")
+    ui = ui.copy(sessionPaused = true, stopUndoUntilMs = SystemClock.elapsedRealtime() + 5_000L)
+    composeRule.waitForIdle()
+    val undo = bounds("stop_undo")
+    assertEquals("Undo's top", stop.top, undo.top)
+    assertEquals("Undo's right edge", stop.right, undo.right)
+  }
+
+  private val sitting = UiState(
+    eegStreamReady = true,
+    sessionRunning = true,
+    sessionMode = SessionMode.EYES_OPEN,
+    eyesChoice = EyesChoice.AUTO,
+    sessionElapsedSec = 125,
+    hasScore = true,
+    displayedStateLabel = StateLabel.SETTLED,
+  )
+
+  private val sitChanges: List<Pair<String, (UiState) -> UiState>> = listOf(
+    "contaminated" to { s -> s.copy(displayedStateLabel = StateLabel.SIGNAL_CONTAMINATED) },
+    "settled again" to { s -> s.copy(displayedStateLabel = StateLabel.SETTLED) },
+    "mind wandering" to { s -> s.copy(displayedStateLabel = StateLabel.MIND_WANDERING) },
+    "no score yet" to { s -> s.copy(hasScore = false) },
+    "scored again" to { s -> s.copy(hasScore = true) },
+    "short calibration note" to { s -> s.copy(baselineProvisional = true) },
+    "short calibration note gone" to { s -> s.copy(baselineProvisional = false) },
+    "drowsy baseline note" to { s -> s.copy(baselineDrowsy = true) },
+    "drowsy baseline note gone" to { s -> s.copy(baselineDrowsy = false) },
+    "paused" to { s -> s.copy(sessionPaused = true) },
+    "paused by another app's sound" to { s -> s.copy(pausedByAudioFocus = true) },
+    "headset link lost" to { s -> s.copy(pausedByAudioFocus = false, linkHoldUntilMs = SystemClock.elapsedRealtime() + 45_000L) },
+    "link back, resumed" to { s -> s.copy(linkHoldUntilMs = null, sessionPaused = false) },
+    "Auto, eyes now closed" to { s -> s.copy(sessionMode = SessionMode.EYES_CLOSED) },
+    "Eyes fixed open" to { s -> s.copy(eyesChoice = EyesChoice.OPEN, sessionMode = SessionMode.EYES_OPEN) },
+    "past an hour" to { s -> s.copy(sessionElapsedSec = 3_725) },
+  )
+
+  private fun calibrating() = UiState(
+    eegStreamReady = true,
+    sessionRunning = true,
+    calibrating = true,
+    calibrationRemainingSec = 56,
+    calibrationInstruction = context.getString(R.string.calibration_phase_eyes_open),
+  )
+
+  private fun calibrationChanges(): List<Pair<String, (UiState) -> UiState>> = listOf(
+    "countdown to closing the eyes" to { s ->
+      s.copy(calibrationRemainingSec = 35, calibrationInstruction = context.getString(R.string.calibration_phase_eyes_open_countdown, 5))
+    },
+    "close your eyes now" to { s ->
+      s.copy(calibrationRemainingSec = 30, calibrationInstruction = context.getString(R.string.calibration_phase_eyes_closed_now))
+    },
+    "eyes closed" to { s ->
+      s.copy(calibrationRemainingSec = 9, calibrationInstruction = context.getString(R.string.calibration_phase_eyes_closed))
+    },
+    "paused" to { s -> s.copy(sessionPaused = true) },
+    "paused by another app's sound" to { s -> s.copy(pausedByAudioFocus = true) },
+    "headset link lost" to { s -> s.copy(pausedByAudioFocus = false, linkHoldUntilMs = SystemClock.elapsedRealtime() + 45_000L) },
+    "link back, resumed" to { s -> s.copy(linkHoldUntilMs = null, sessionPaused = false) },
+  )
+
+  @Test
+  fun sitting_buttonsHoldStill() {
+    show(sitting, fontScale = 1f)
+    assertButtonsHoldStill(sitChanges)
+    assertUndoTakesStopsPlace()
+  }
+
+  @Test
+  fun sitting_largeText_buttonsHoldStill() {
+    show(sitting, fontScale = 1.5f)
+    assertButtonsHoldStill(sitChanges)
+    assertUndoTakesStopsPlace()
+  }
+
+  @Test
+  fun calibrating_buttonsHoldStill() {
+    show(calibrating(), fontScale = 1f)
+    assertButtonsHoldStill(calibrationChanges())
+    assertUndoTakesStopsPlace()
+  }
+
+  @Test
+  fun calibrating_largeText_buttonsHoldStill() {
+    show(calibrating(), fontScale = 1.5f)
+    assertButtonsHoldStill(calibrationChanges())
+    assertUndoTakesStopsPlace()
+  }
+}

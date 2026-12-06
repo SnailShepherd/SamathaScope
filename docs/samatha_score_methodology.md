@@ -29,13 +29,13 @@ Design goals:
 
 ## App workflow
 
-- `Dashboard`: headset connection, session control (eyes mode, the artefact-capture switch, pause and stop), raw EEG, metric explorer, diagnostics
+- `Dashboard`: headset connection, session control (eyes mode, the artefact-capture switch, pause and stop), raw EEG, metric explorer, diagnostics. In the sit card every line above Pause and Stop sits in a slot as tall as the tallest line it may hold (`ReservedSlot` in `UiComponents.kt`), so a state change, a pause or a note never moves the buttons; the baseline notes sit below them.
 - `Settings`, on a phone in two views (a tablet shows both side by side):
   - `General`: the feedback source, appearance, recording and sharing, mains notch, developer options (debug replay; the choice to use the loop is remembered)
   - `Sound`: audio and its preview, sound levels, sound character, how the sound follows you, reset
 - `Learn`: glossary, formulas, caveats; `Foundations` in three groups (practice, brain and signal, texts and sources)
 
-The plot window sits under the metric plot on the Dashboard. The audio feedback source is chosen in the `Session` card (Settings, General) from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
+The plot window sits under the metric plot on the Dashboard. The feedback source, which drives both the sound and the Practice scenes, is chosen in Settings (General, `Session`) from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
 
 ## Signal intake (`ThinkGearParser.kt`, `EegStream.kt`)
 

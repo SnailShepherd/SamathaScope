@@ -12,7 +12,10 @@ import androidx.compose.material3.ButtonDefaults
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -270,6 +273,31 @@ internal fun HudRow(label: String, value: String) {
   ) {
     Text(label, style = MaterialTheme.typography.bodySmall)
     ValueText(value)
+  }
+}
+
+/**
+ * A full-width slot as tall as the tallest of the lines it may hold: [reserve] lays out every
+ * candidate, stacked and invisible (and silent to TalkBack), and [content] draws the one shown. So
+ * swapping one line for another, or for nothing, never moves what is below, at any width or text
+ * size. Each candidate in [reserve] should fill the width, so it wraps as the shown line would.
+ */
+@Composable
+internal fun ReservedSlot(
+  reserve: @Composable BoxScope.() -> Unit,
+  modifier: Modifier = Modifier,
+  contentAlignment: Alignment = Alignment.TopStart,
+  content: @Composable BoxScope.() -> Unit,
+) {
+  Box(modifier = modifier.fillMaxWidth(), contentAlignment = contentAlignment) {
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .alpha(0f)
+        .clearAndSetSemantics {},
+      content = reserve,
+    )
+    content()
   }
 }
 

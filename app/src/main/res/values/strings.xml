@@ -65,7 +65,8 @@
   <string name="calibration_drowsy_recalibrate">Recalibrate</string>
   <string name="calibration_drowsy_keep">Keep this baseline</string>
   <string name="skip_calibration">Skip calibration</string>
-  <string name="session_state_label">Now</string>
+  <!-- The sit card's one reading, under the clock: "Now · Settled". -->
+  <string name="session_reading">Now · %1$s</string>
   <string name="session_avg_proxy_label">Average Meditation Proxy</string>
 
   <string name="section_raw_eeg">Live signal</string>
@@ -73,8 +74,8 @@
   <string name="section_live_plot">Metric explorer</string>
   <string name="metric_explain_action">Explain this metric</string>
   <string name="metric_explorer_hint">Tap a name to show or hide its line. Hold a name to read what it means below. Drag the plot to look back in time.</string>
-  <string name="metric_source_eligible">Eligible as a dashboard audio feedback source.</string>
-  <string name="metric_source_plot_only">Plot-only metric for context and diagnostics.</string>
+  <string name="metric_source_eligible">Can drive the sound and scenes</string>
+  <string name="metric_source_plot_only">Plot only</string>
 
   <string name="section_diagnostics">Diagnostics</string>
   <string name="state_label">State</string>
@@ -157,7 +158,7 @@
   <string name="artifact_prompt_relax">Relax and return to neutral</string>
 
   <string name="learn_bands_title">Brain rhythms</string>
-  <string name="learn_bands_body">The app splits the signal into frequency bands with a Fourier transform, which takes a wave apart into the steady sine waves that add up to it, and measures how strong each one is. \n\n• Delta (0.5–4 Hz): deep sleep; at the forehead, eye movements too.\n\n• Theta (4–8 Hz): sleepiness, but also inward attention, memory and meditative absorption.\n\n• Alpha (8–13 Hz): relaxed wakefulness, strongest with the eyes closed.\n\n• Beta (13–30 Hz): active thinking, focus and effort; at the forehead also muscle tension.\n\n• Gamma (above 30 Hz): fast processing; at the forehead mostly muscle noise, so the app leaves it out.\n\nThe app reads bands as log powers, compared with your own baseline; the old ratios (θ/α, θ/β, α/β) are kept only as recorded diagnostics.</string>
+  <string name="learn_bands_body">The app splits the signal into frequency bands with a Fourier transform, which takes a wave apart into the sine waves that add up to it, and measures how strong each band is against your baseline.\n\n• Delta, 0.5–4 Hz: deep sleep; at the forehead, eye movements too\n\n• Theta, 4–8 Hz: drowsiness, but also inward attention, memory and absorption\n\n• Alpha, 8–13 Hz: relaxed wakefulness, strongest with eyes closed\n\n• Beta, 13–30 Hz: thinking and effort; at the forehead, muscle tension too\n\n• Gamma, above 30 Hz: at the forehead mostly muscle noise, so left out</string>
   <string name="learn_terms_title">Key terms</string>
   <string name="learn_terms_body">• Samatha: tranquillity of mind, the steady and bright stillness. Here it means relaxed alertness: at ease and awake at once. The sound and the scenes reward that blend, and turn less pleasant when the signal drifts away from it.\n\n• Mind wandering: the process when your attention slips off into an imagined world. It happens to everyone, many times per meditation session, and is perfectly normal and expected behaviour. It is associated with the default mode network, a set of brain areas that grows busy whenever we are not focused on a task.\n\n• Sinking: the heavy, foggy way of losing the object of meditation, drifting toward sleep. The early meditation texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: everything in the signal that does not come from the brain: blinks, glances, a clenched jaw or a furrowed brow. At the forehead, muscle activity (EMG) can easily drown out the much fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your own brain signal, here as sound and pictures.</string>
   <string name="link_eeg">EEG</string>
@@ -175,12 +176,12 @@
   <string name="link_fourier">Fourier analysis</string>
   <string name="learn_calibration_title">How the calibration works</string>
   <string name="learn_calibration_body">The clean baseline calibration lasts 60 seconds: one half with your eyes open, the other with your face relaxed and eyes closed. It starts with the eyes state chosen for the session (open when it switches automatically), so you can skip the second half if you don\'t need it. Each half sets its own personal median and MAD baselines, and a session is scored against the half that matches its eyes state.\nDuring the session, the baseline adapts over a 30-minute window, so it follows the electrode drift without erasing a sustained good state.</string>
-  <string name="learn_practice_title">How the Practice scenes respond</string>
-  <string name="learn_practice_body" formatted="false">Each scene follows the feedback source chosen in Settings. The value is measured against your own last three minutes. Sessions started from the Practice tab use your eyes-open baseline.\n\nWhen the brain signal is contaminated by muscle hum (blinking, clenching, frowning), the scene keeps its last clean state under a misty veil (the flame smokes instead). After 10 seconds of poor signal it rests until the signal is clean again. Colours start fading to grey when the sinking score passes 55% and complete at 85%; at baseline sinking reads 25%, so the mist marks real drowsiness rather than ordinary quiet.\n\nThe fern zooms at one slow, steady pace forever; it is exactly self-similar, so its shape never changes and the eyes can rest. Blossom builds while you stay above your usual level, fades while you drift, and holds while the signal is poor; its speed is set in Settings.\n\nThe tower uses real physics. Your signal sets how flat and even the next stone is and how gently it is hooked onto the rope. A stone is released every 10 seconds and paused while the signal is lost. Once a stone is crowned by another one, it becomes fixed and grows moss, so only a few top stones can still fall.</string>
+  <string name="learn_practice_title">How the scenes respond</string>
+  <string name="learn_practice_body">Each scene follows the feedback source chosen in Settings, scaled against your last three minutes. Practice sits use the eyes-open baseline.\n\n• Disturbed signal (blinks, a clenched jaw, a frown): the scene holds its last clean state under a veil of mist, or the flame smokes. After 10 seconds it rests until the signal clears.\n\n• Sinking: colours fade towards grey once sinking passes 55, and are grey at 85. It reads about 25 at your baseline, so grey means real drowsiness, not ordinary quiet.\n\nWhat each scene shows is in the Guide on the Practice tab.</string>
   <string name="learn_artifact_calibration_title">Optional artefact capture</string>
   <string name="learn_artifact_calibration_body">Tick Artefact capture on the Dashboard before a sit, and a short capture follows the clean baseline: seven tasks (look left and right, look up and down, blink, squeeze the eyes shut, clench the jaw, frown, relax), each announced by a soft chime. Within a task, lower ticks mark each look or blink, and a held tone shows how long to hold the squeeze, clench or frown. The blink task measures how large your blinks are, which helps the app find blinks in very blinky stretches. The squeeze, jaw and frown tasks set how much muscle noise counts as contamination for you personally. None of this interferes with the clean meditation baseline. The thresholds last for that sit; Cancel stops the capture and keeps the defaults.</string>
-  <string name="learn_score_title">Frontal-state feedback proxy</string>
-  <string name="learn_score_body">The live reward is a personalised frontal-state classifier built from 5-second raw EEG windows, updated every second. Dashboard audio uses the source chosen in the Session card.</string>
+  <string name="learn_score_title">How the feedback is scored</string>
+  <string name="learn_score_body">Every second, the app scores the last 5 seconds of signal against your baseline. The feedback source you choose in Settings (Meditation Proxy unless you change it) drives both the sound and the scenes.</string>
   <string name="learn_metric_difference_title">Settled is not sinking</string>
   <string name="learn_metric_difference_body">The app estimates two things: whether attention has left the object (drift, from theta, alpha and low-beta power), and tentatively where it went (wandering or sinking, from the alpha frequency). Sinking is never rewarded: settling scores need an awake, on-the-object state.</string>
   <string name="learn_caveat_title">Interpretation limits</string>
@@ -206,7 +207,7 @@
   <string name="learn_source_3">With Each and Every Breath (modern practical guide)</string>
 
   <string name="state_signal_contaminated">Signal contaminated</string>
-  <string name="state_contaminated_hint">Soften the face and jaw, and check the headset sits snugly.</string>
+  <string name="state_contaminated_hint">Soften face and jaw · check the headset\'s fit</string>
   <string name="state_sinking">Sinking</string>
   <string name="state_settled">Settled</string>
   <string name="state_off_object">Drifting</string>
@@ -219,12 +220,13 @@
   <string name="bt_error_connect_failed">Could not connect to the headset. Check that it is switched on, paired and worn correctly, then try again.</string>
   <string name="bt_error_connection_lost">The headset connection was lost.</string>
   <string name="bt_error_connection_lost_sit_ended">The headset connection was lost and didn\'t come back within a minute, so the sit ended.</string>
-  <!-- While a dropped link is waited for. The Dashboard's headline is session_notification_link_lost;
-       %1$d below is the seconds left of the minute. -->
+  <!-- While a dropped link is waited for. The Dashboard's headline is sit_link_lost, with
+       link_hold_status and link_hold_hint under the clock; %1$d is the seconds left of the minute. -->
   <string name="link_hold_countdown">Headset lost · reconnecting (%1$d s)</string>
-  <string name="link_hold_line">Switch it back on if it went off. The sit carries on when it\'s back, or ends in %1$d s.</string>
+  <string name="link_hold_status">Reconnecting · the sit ends in %1$d s</string>
+  <string name="link_hold_hint">Switch the headset back on if it went off.</string>
 
-  <string name="session_paused_audio_focus">Paused because another app started playing audio. Tap Resume when you are ready.</string>
+  <string name="session_paused_audio_focus">Another app played sound</string>
 
   <string name="settings_appearance_title">Appearance</string>
   <string name="theme_system">System</string>
@@ -370,7 +372,7 @@
   <string name="practice_scene_tower_long">Tower</string>
 
   <string name="practice_guide_common_title">How the scenes reflect the state</string>
-  <string name="practice_guide_common_body">Each scene follows the chosen feedback source, measured against the calibration baseline and your current session. Start a session to bring the scene to life.</string>
+  <string name="practice_guide_common_body">Each scene follows your feedback source. Pick one above to sit with it.</string>
 
   <string name="guide_mist">Misty veil</string>
   <string name="guide_mist_why">Disturbed signal: blinks, eye movement or face tension. Soften the face and rest the eyes.</string>
@@ -502,6 +504,7 @@
   <string name="sit_not_ready">Not ready yet</string>
   <string name="sit_sitting">Practising</string>
   <string name="sit_paused">Paused</string>
+  <string name="sit_link_lost">Headset lost</string>
   <string name="summary_title">You practised for %1$s</string>
   <string name="summary_settled">Settled for about %1$s</string>
   <plurals name="summary_returns">

@@ -4,6 +4,8 @@
 - `samatha_theravada_context.md` - practical Theravada framing, terminology caveats, and source links.
 - `SamathaScope_Design_Documentation_v0.1.docx` - design/pipeline notes from the v0.7 product shape; its game sections describe code removed in v0.80.
 
+Keeping the help true: when a setting or a rule changes, search Learn (`learn_*` in `strings.xml`) and the Practice Guide (`guide_*`, `practice_guide_*`) for it, as well as these docs. `HelpTextTest` guards against claims the app has already outgrown.
+
 Historical note:
 
 - `v0.3` and earlier docs described the retired RAI/Samatha-score pipeline.
