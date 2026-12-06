@@ -61,6 +61,15 @@ class AdaptiveLayoutTest {
   }
 
   @Test
+  fun phoneUpright_plotWindowsInOneRow() {
+    show(360, 760)
+    // Five plot-window choices share one row on a 360 dp phone at the usual text size.
+    val first = composeRule.onNodeWithTag("dashboard_plot_window_60").getUnclippedBoundsInRoot()
+    val last = composeRule.onNodeWithTag("dashboard_plot_window_0").getUnclippedBoundsInRoot()
+    assertEquals(first.top, last.top)
+  }
+
+  @Test
   fun smallPhone_largeText_keepsTargetsAndTabs() {
     show(320, 640, fontScale = 2f)
     assertTrue(!tabsAreARail())

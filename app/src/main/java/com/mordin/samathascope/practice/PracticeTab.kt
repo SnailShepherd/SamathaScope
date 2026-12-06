@@ -48,8 +48,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import com.mordin.samathascope.PlainProgressBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -243,6 +247,7 @@ internal fun PracticeTab(
         ) {
           SceneTopRow(
             ui = ui,
+            dark = isDarkScene(kind),
             undoOffered = undoOffered,
             onReset = resetScene,
             onUndoReset = undoReset,
@@ -258,14 +263,13 @@ internal fun PracticeTab(
             .align(Alignment.BottomCenter)
             .padding(bottom = 24.dp),
         ) {
-          Text(
+          SceneTag(
             text = stringResource(R.string.practice_fade_hint),
+            dark = isDarkScene(kind),
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.92f),
-            modifier = Modifier
-              .background(Color.Black.copy(alpha = 0.45f), PillShape)
-              .padding(horizontal = 16.dp, vertical = 8.dp)
-              .testTag("practice_fade_hint"),
+            horizontalPadding = 16.dp,
+            verticalPadding = 8.dp,
+            modifier = Modifier.testTag("practice_fade_hint"),
           )
         }
       }
@@ -444,11 +448,12 @@ private fun isDarkScene(kind: PracticeSceneKind): Boolean =
  * The scene's top row: the status pill on the left (hidden while the band carries the calibration
  * or capture prompt), Reset on the right, which reads Undo for a few seconds after a reset
  * ([undoOffered]). With no live signal, the pill is a button to the Dashboard, where the headset
- * is connected.
+ * is connected. [dark] says which pill style suits the ground ([scenePillStyle]).
  */
 @Composable
 private fun SceneTopRow(
   ui: UiState,
+  dark: Boolean,
   undoOffered: Boolean,
   onReset: () -> Unit,
   onUndoReset: () -> Unit,
@@ -467,6 +472,7 @@ private fun SceneTopRow(
         Box(modifier = Modifier.weight(1f)) {
           ScenePill(
             text = stringResource(R.string.practice_status_no_stream),
+            dark = dark,
             onClick = onOpenDashboard,
             onClickLabel = stringResource(R.string.practice_open_dashboard_label),
             leadsAway = true,
@@ -477,23 +483,22 @@ private fun SceneTopRow(
       else -> {
         Box(modifier = Modifier.weight(1f)) {
           practiceStatus(ui)?.let { status ->
-            Text(
+            SceneTag(
               text = status,
+              dark = dark,
               style = MaterialTheme.typography.bodySmall,
-              color = Color.White.copy(alpha = 0.92f),
-              modifier = Modifier
-                .background(Color.Black.copy(alpha = 0.45f), PillShape)
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .testTag("practice_status"),
+              modifier = Modifier.testTag("practice_status"),
             )
           }
         }
       }
     }
-    // Only while a sit runs past calibration is there a grown scene to reset (or a reset to undo).
-    if (undoOffered || (ui.sessionRunning && !ui.calibrating)) {
+    // Only while a sit runs past calibration is there a grown scene to reset (or a reset to undo);
+    // and not while it is ending, when the band's Undo is the one thing to press.
+    if ((undoOffered || (ui.sessionRunning && !ui.calibrating)) && ui.stopUndoUntilMs == null) {
       ScenePill(
         text = stringResource(if (undoOffered) R.string.undo else R.string.practice_reset_scene),
+        dark = dark,
         onClick = if (undoOffered) onUndoReset else onReset,
         announce = true,
         modifier = Modifier
@@ -511,34 +516,82 @@ private class ResetUndo(val kind: PracticeSceneKind, val previous: PracticeScene
 private const val RESET_UNDO_MS = 5_000L
 
 /**
- * A dark pill button over the scene, readable on any of them. [onClickLabel] tells TalkBack what a
- * tap does when the text alone doesn't; [leadsAway] adds a chevron for a pill that opens another tab;
- * [announce] makes a change of its text heard (Reset turning into Undo).
+ * How a pill over a scene is drawn. Over a dark ground, a dark scrim and white text. Over a light
+ * one, the band's paper and dark text, with a hairline so the pill keeps its shape on the pale
+ * Tower and Fern: part of the watercolour, not a grey blot on it.
+ */
+private class ScenePillStyle(val fill: Color, val content: Color, val border: BorderStroke?)
+
+@Composable
+private fun scenePillStyle(dark: Boolean): ScenePillStyle {
+  val colors = MaterialTheme.colorScheme
+  return if (dark) {
+    ScenePillStyle(fill = Color.Black.copy(alpha = 0.45f), content = Color.White.copy(alpha = 0.92f), border = null)
+  } else {
+    ScenePillStyle(
+      fill = colors.background.copy(alpha = PAPER_ALPHA),
+      content = colors.onSurface,
+      border = BorderStroke(1.dp, colors.outline.copy(alpha = HAIRLINE_ALPHA)),
+    )
+  }
+}
+
+/** The pill's fill and outline, on a modifier. */
+private fun Modifier.scenePill(style: ScenePillStyle): Modifier =
+  clip(PillShape)
+    .background(style.fill)
+    .then(if (style.border != null) Modifier.border(style.border, PillShape) else Modifier)
+
+/**
+ * A pill button over the scene, styled for its ground by [dark]. [onClickLabel] tells TalkBack what
+ * a tap does when the text alone doesn't; [leadsAway] adds a chevron for a pill that opens another
+ * tab; [announce] makes a change of its text heard (Reset turning into Undo).
  */
 @Composable
 private fun ScenePill(
   text: String,
+  dark: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   onClickLabel: String? = null,
   leadsAway: Boolean = false,
   announce: Boolean = false,
 ) {
+  val style = scenePillStyle(dark)
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
     modifier = modifier
       .minimumInteractiveComponentSize()
-      .clip(PillShape)
-      .background(Color.Black.copy(alpha = 0.45f))
+      .scenePill(style)
       .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
       .then(if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
       .padding(horizontal = 14.dp, vertical = 6.dp),
   ) {
-    val color = Color.White.copy(alpha = 0.92f)
-    Text(text, style = MaterialTheme.typography.labelLarge, color = color)
-    if (leadsAway) ChevronMark(color)
+    Text(text, style = MaterialTheme.typography.labelLarge, color = style.content)
+    if (leadsAway) ChevronMark(style.content)
   }
+}
+
+/** A pill over the scene that only says something: the status, or the one-time fade hint. */
+@Composable
+private fun SceneTag(
+  text: String,
+  dark: Boolean,
+  style: TextStyle,
+  modifier: Modifier = Modifier,
+  horizontalPadding: Dp = 12.dp,
+  verticalPadding: Dp = 6.dp,
+) {
+  val pill = scenePillStyle(dark)
+  Text(
+    text = text,
+    style = style,
+    color = pill.content,
+    modifier = modifier
+      .scenePill(pill)
+      .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+  )
 }
 
 /**
@@ -559,7 +612,7 @@ private fun SceneBand(
   val scrim = if (dark) {
     Color.Black.copy(alpha = if (closing) 0.55f else 0.35f)
   } else {
-    MaterialTheme.colorScheme.background.copy(alpha = if (closing) 0.9f else 0.82f)
+    MaterialTheme.colorScheme.background.copy(alpha = if (closing) 0.9f else PAPER_ALPHA)
   }
   val band: @Composable () -> Unit = {
     Box(
@@ -581,6 +634,12 @@ private fun SceneBand(
 }
 
 private val PillShape = RoundedCornerShape(999.dp)
+
+/** The page's paper over a light scene: the band and the pills share it. */
+private const val PAPER_ALPHA = 0.82f
+
+/** The pills' outline over a light scene. */
+private const val HAIRLINE_ALPHA = 0.5f
 
 /**
  * The prompt while the baseline is calibrated, or while the artefact capture runs: said once, large,
@@ -616,7 +675,7 @@ private fun CalibrationControls(
           .semantics { liveRegion = LiveRegionMode.Polite }
           .testTag("practice_calibration_prompt"),
       )
-      LinearProgressIndicator(
+      PlainProgressBar(
         progress = { (CALIBRATION_SECONDS - ui.calibrationRemainingSec).coerceIn(0, CALIBRATION_SECONDS) / CALIBRATION_SECONDS.toFloat() },
         modifier = Modifier
           .fillMaxWidth()
@@ -642,7 +701,7 @@ private fun CalibrationControls(
           .fillMaxWidth()
           .semantics { liveRegion = LiveRegionMode.Polite },
       )
-      LinearProgressIndicator(
+      PlainProgressBar(
         progress = { artefact.progress },
         modifier = Modifier
           .fillMaxWidth()
@@ -778,7 +837,8 @@ private fun GuideTitle(text: Int) {
 
 /**
  * The status pill's text, or null for none: nothing during a sit until practice begins (the band
- * carries the lead-in), apart from a pause or a lost headset. Then the practice clock, from 0:00.
+ * carries the lead-in), apart from a pause or a lost headset, and nothing while a stop is pending.
+ * Then the practice clock, from 0:00.
  */
 @Composable
 private fun practiceStatus(ui: UiState): String? {
@@ -786,6 +846,8 @@ private fun practiceStatus(ui: UiState): String? {
   return when {
     !ui.sessionRunning && !ui.eegStreamReady -> stringResource(R.string.practice_status_no_stream)
     !ui.sessionRunning -> stringResource(R.string.practice_status_ready)
+    // A stop that can still be undone: the band's "Sit ending" is the one message.
+    ui.stopUndoUntilMs != null -> null
     ui.linkHoldUntilMs != null -> stringResource(R.string.link_hold_countdown, secondsUntil(ui.linkHoldUntilMs))
     ui.sessionPaused -> stringResource(R.string.practice_status_paused)
     practised == null -> null

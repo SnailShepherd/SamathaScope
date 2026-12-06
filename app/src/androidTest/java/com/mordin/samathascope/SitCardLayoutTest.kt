@@ -31,7 +31,8 @@ import org.junit.Test
  * eyes, and a tap that lands on empty card is a sit that doesn't end. Every line above them sits in
  * a slot that keeps its height, so the reading flipping to contaminated and back, a note coming and
  * going, a pause, a dropped headset link or a change of Eyes leave them where they were; and Undo
- * comes up where Stop was pressed. Checked at the usual text size and at 150 %.
+ * comes up where Stop was pressed, with "Sit ending" the card's one message. Checked at the usual
+ * text size and at 150 %.
  */
 class SitCardLayoutTest {
 
@@ -87,14 +88,28 @@ class SitCardLayoutTest {
     }
   }
 
-  /** Presses nothing: sets a pending stop and checks Undo has come up where Stop was. */
+  /**
+   * Presses nothing: sets a pending stop and checks Undo has come up where Stop was, and that
+   * "Sit ending" is the card's one message: no "Paused", no reading, no calibration instruction.
+   */
   private fun assertUndoTakesStopsPlace() {
     val stop = bounds("dashboard_stop_session")
+    val instruction = ui.calibrationInstruction.takeIf { ui.calibrating }
     ui = ui.copy(sessionPaused = true, stopUndoUntilMs = SystemClock.elapsedRealtime() + 5_000L)
     composeRule.waitForIdle()
     val undo = bounds("stop_undo")
     assertEquals("Undo's top", stop.top, undo.top)
     assertEquals("Undo's right edge", stop.right, undo.right)
+
+    composeRule.onNodeWithText(context.getString(R.string.stop_pending)).assertExists()
+    composeRule.onNodeWithTag("dashboard_paused_headline").assertDoesNotExist()
+    composeRule.onNodeWithText(context.getString(R.string.sit_paused)).assertDoesNotExist()
+    if (instruction != null) {
+      composeRule.onNodeWithText(instruction).assertDoesNotExist()
+    } else {
+      composeRule.onNodeWithTag("sit_clock").assertExists()
+      composeRule.onNodeWithTag("dashboard_reading").assertDoesNotExist()
+    }
   }
 
   private val sitting = UiState(

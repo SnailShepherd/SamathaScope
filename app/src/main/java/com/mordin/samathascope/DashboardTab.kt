@@ -44,7 +44,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -430,10 +429,12 @@ internal fun SitCard(
       return@InkWashCard
     }
     val stopUndoUntil = ui.stopUndoUntilMs
-    // A pause must read at a glance, from across the room: the word large and in teal. While a stop
-    // is pending the row by the buttons says so instead.
+    // While a stop can still be undone, "Sit ending" by the buttons is the card's one message: no
+    // pause word, no reading or instruction, and the clock (or the countdown) dimmed.
+    val ending = stopUndoUntil != null
+    // A pause must read at a glance, from across the room: the word large and in teal.
     val pausedHeadline: Int? = when {
-      !ui.sessionRunning || !ui.sessionPaused || stopUndoUntil != null -> null
+      !ui.sessionRunning || !ui.sessionPaused || ending -> null
       ui.linkHoldUntilMs != null -> R.string.sit_link_lost
       else -> R.string.sit_paused
     }
@@ -448,26 +449,26 @@ internal fun SitCard(
           quietStyle = MaterialTheme.typography.headlineSmall,
           quietColor = MaterialTheme.colorScheme.onSurface,
           headline = pausedHeadline,
+          dimmed = ending,
         )
         // Frozen while paused, so the bar still says how far the baseline got.
-        LinearProgressIndicator(
+        PlainProgressBar(
           progress = { (CALIBRATION_SECONDS - ui.calibrationRemainingSec).coerceIn(0, CALIBRATION_SECONDS) / CALIBRATION_SECONDS.toFloat() },
           modifier = Modifier.fillMaxWidth(),
         )
-        CalibrationStatusSlot(ui = ui, paused = pausedHeadline != null)
+        CalibrationStatusSlot(ui = ui, paused = pausedHeadline != null, ending = ending)
       }
       ui.sessionRunning -> {
         // The artefact capture counts down in the clock's place; practice then counts up from 0:00,
         // the same time the closing card reports.
         val capturing = ui.artefactCalibrationState.running
         SitHeadline(
-          quiet = stringResource(
-            when {
-              ui.sessionPaused -> R.string.sit_paused
-              capturing -> R.string.artifact_calibration_title
-              else -> R.string.sit_sitting
-            }
-          ),
+          quiet = when {
+            ending -> null
+            ui.sessionPaused -> stringResource(R.string.sit_paused)
+            capturing -> stringResource(R.string.artifact_calibration_title)
+            else -> stringResource(R.string.sit_sitting)
+          },
           quietStyle = MaterialTheme.typography.labelLarge,
           quietColor = MaterialTheme.colorScheme.onSurfaceVariant,
           headline = pausedHeadline,
@@ -480,7 +481,7 @@ internal fun SitCard(
             .testTag("sit_clock")
             .then(if (ui.sessionPaused) Modifier.alpha(0.55f) else Modifier),
         )
-        ReadingSlot(ui)
+        ReadingSlot(ui, ending = ending)
       }
       else -> {
         // Not ready: the one next step, and the button that takes it.
@@ -671,16 +672,23 @@ private val EYES_LINES = listOf(
 /**
  * The line over the clock (or the calibration bar): [quiet] in its own style, or while paused the
  * large teal word, [headline]. The slot always keeps the large word's height, and the quiet line
- * sits at its foot, by the clock; so a pause moves nothing below.
+ * sits at its foot, by the clock; so a pause moves nothing below. A null [quiet] leaves the slot
+ * empty; [dimmed] fades it as the stopped clock is faded.
  */
 @Composable
-private fun SitHeadline(quiet: String, quietStyle: TextStyle, quietColor: Color, headline: Int?) {
+private fun SitHeadline(
+  quiet: String?,
+  quietStyle: TextStyle,
+  quietColor: Color,
+  headline: Int?,
+  dimmed: Boolean = false,
+) {
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val headlineStyle = MaterialTheme.typography.headlineMedium
   ReservedSlot(
     contentAlignment = Alignment.BottomStart,
     reserve = {
-      Text(quiet, style = quietStyle, modifier = Modifier.fillMaxWidth())
+      Text(quiet.orEmpty(), style = quietStyle, modifier = Modifier.fillMaxWidth())
       Text(stringResource(R.string.sit_paused), style = headlineStyle, modifier = Modifier.fillMaxWidth())
       Text(stringResource(R.string.sit_link_lost), style = headlineStyle, modifier = Modifier.fillMaxWidth())
     },
@@ -695,8 +703,13 @@ private fun SitHeadline(quiet: String, quietStyle: TextStyle, quietColor: Color,
           .semantics { liveRegion = LiveRegionMode.Polite }
           .testTag("dashboard_paused_headline"),
       )
-    } else {
-      Text(quiet, style = quietStyle, color = quietColor)
+    } else if (quiet != null) {
+      Text(
+        quiet,
+        style = quietStyle,
+        color = quietColor,
+        modifier = if (dimmed) Modifier.alpha(0.55f) else Modifier,
+      )
     }
   }
 }
@@ -748,7 +761,7 @@ private fun PauseReasonReserve() {
  * or why it paused.
  */
 @Composable
-private fun CalibrationStatusSlot(ui: UiState, paused: Boolean) {
+private fun CalibrationStatusSlot(ui: UiState, paused: Boolean, ending: Boolean) {
   val bodyMedium = MaterialTheme.typography.bodyMedium
   ReservedSlot(
     reserve = {
@@ -761,6 +774,8 @@ private fun CalibrationStatusSlot(ui: UiState, paused: Boolean) {
     },
   ) {
     when {
+      // No instruction for a sit that is ending.
+      ending -> Unit
       !paused -> Text(ui.calibrationInstruction, style = bodyMedium)
       ui.linkHoldUntilMs != null || ui.pausedByAudioFocus -> PauseReason(ui)
       else -> Text(
@@ -785,10 +800,11 @@ private val CALIBRATION_INSTRUCTIONS = listOf(
  * Under the clock, one reading in the meditator's words: what the mind seems to be doing now, as one
  * phrase, and under it what to do when the signal is disturbed (blank otherwise). No running score to
  * watch; the average waits in Signal details. While paused nothing is being read, so the slot says
- * why the sit paused instead, or nothing. It keeps the height of the tallest of these throughout.
+ * why the sit paused instead, or nothing; and nothing while the sit is [ending]. It keeps the height
+ * of the tallest of these throughout.
  */
 @Composable
-private fun ReadingSlot(ui: UiState) {
+private fun ReadingSlot(ui: UiState, ending: Boolean) {
   val readingStyle = MaterialTheme.typography.titleMedium
   val hintStyle = MaterialTheme.typography.bodySmall
   ReservedSlot(
@@ -805,10 +821,10 @@ private fun ReadingSlot(ui: UiState) {
       PauseReasonReserve()
     },
   ) {
-    if (ui.sessionPaused) {
-      PauseReason(ui)
-    } else {
-      Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+    when {
+      ending -> Unit
+      ui.sessionPaused -> PauseReason(ui)
+      else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
         Text(
           stringResource(R.string.session_reading, if (ui.hasScore) stateLabelLabel(ui.displayedStateLabel) else "—"),
           style = readingStyle,
@@ -1016,8 +1032,9 @@ private fun MetricExplorerSection(
       onPan = onPanPlot,
     )
     Spacer(Modifier.height(6.dp))
-    // Five choices: on a narrow phone or with large text they wrap to a second row.
-    ChoiceRow(METRIC_WINDOW_OPTIONS, spacing = 4.dp) { seconds, itemModifier ->
+    // Five choices, in one row on a 360 dp phone: the widest label, "10 min", needs about 53 dp with
+    // the button's padding. With large text they wrap to three and two.
+    ChoiceRow(METRIC_WINDOW_OPTIONS, spacing = 4.dp, minItemWidth = 52.dp) { seconds, itemModifier ->
       ChoiceButton(
         label = plotWindowLabel(seconds),
         selected = seconds == window,
@@ -1236,7 +1253,7 @@ private fun ArtefactCalibrationCallout(ui: UiState, onCancel: () -> Unit) {
     // No heading: the line over the clock already says "Artefact capture".
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
       Text(artefact.promptLabel, style = MaterialTheme.typography.titleMedium)
-      LinearProgressIndicator(progress = { artefact.progress }, modifier = Modifier.fillMaxWidth())
+      PlainProgressBar(progress = { artefact.progress }, modifier = Modifier.fillMaxWidth())
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
           stringResource(R.string.artefact_task_progress, artefact.completedPrompts + 1, artefact.totalPrompts, artefact.remainingSec),

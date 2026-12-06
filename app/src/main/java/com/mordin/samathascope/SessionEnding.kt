@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -107,7 +106,7 @@ internal fun StopUndoRow(
         color = contentColor,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
       )
-      LinearProgressIndicator(progress = { remaining }, modifier = Modifier.fillMaxWidth())
+      PlainProgressBar(progress = { remaining }, modifier = Modifier.fillMaxWidth())
     }
     CompactActionButton(
       label = stringResource(R.string.undo),

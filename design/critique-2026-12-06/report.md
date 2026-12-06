@@ -6,7 +6,7 @@ The whole app again, after the eighteen fixes of the 5 December critique ([repor
 
 **Score: 30/40 (Good).** Previous runs: 24/40 on 21 November, 27/40 on 5 December.
 
-**Update, same day:** the two P1 findings are fixed, and then the six P2 findings (3–8) with finding 12 and most of 13; finding 10 was fixed in passing. Each has a "Fixed" note below, with after-fix screenshots 34–45 for P1 and 46–68 for P2. The score above is from before the fixes. Still open: 9, 11 and the plot windows in 13.
+**Update, same day:** the two P1 findings are fixed, and then the six P2 findings (3–8) with finding 12 and most of 13; finding 10 was fixed in passing. Then the P3 findings: 9, 11 and the plot windows in 13. Each has a "Fixed" note below, with after-fix screenshots 34–45 for P1, 46–68 for P2 and 69–78 for P3. The score above is from before the fixes. Nothing from this report is still open.
 
 ## Summary
 
@@ -481,6 +481,18 @@ The bottom band got paper in the light theme last time, but the clock pill, the 
 
 ![Grey pills on the light Tower](shots/31-light-tower-idle.png)
 
+> **Fixed,** as you decided: in the light theme, the pills over the Tower and Fern take the band's paper, with dark text and a hairline edge.
+> - **Which pills:** the practice clock and the other status lines, Reset scene and its Undo, Connect the headset ›, and the one-time "Tap to show the controls".
+> - **The style:** one `scenePillStyle` in [PracticeTab.kt](../../app/src/main/java/com/mordin/samathascope/practice/PracticeTab.kt).
+>   - The fill is the background at 0.82, the same paper as the band, from a shared constant.
+>   - The text is `onSurface`.
+>   - The hairline is `outline` at 0.5. On the phone that held the pill's shape on the palest sky of the Tower, so it needed no tuning.
+> - **The Flame keeps its dark pills,** as its band does.
+>
+> | Tower, in a sit | Tower, idle | Fern | Flame |
+> |---|---|---|---|
+> | ![Paper pills on the Tower](shots/73-fixed-light-tower-pills.png) | ![Status pill on the idle Tower](shots/74-fixed-light-tower-idle.png) | ![Paper pills on the Fern](shots/75-fixed-light-fern.png) | ![Dark pills on the Flame](shots/76-fixed-light-flame.png) |
+
 #### 10. A wrapping link squeezes its mark to a sliver
 
 "With Each and Every Breath (modern practical guide)" wraps to two lines and the drawn "opens in browser" mark beside it shrinks to a vertical bar. The mark has no minimum width inside the `TextButton` row ([`LearnCard`](../../app/src/main/java/com/mordin/samathascope/LearnTab.kt#L241)). **Fix:** give the mark a fixed size that the row cannot shrink, and shorten the label (Appendix A).
@@ -497,7 +509,21 @@ While a stop can be undone, the Dashboard's label reads "Paused" and the row und
 |---|---|
 | ![Paused and Session ending](shots/12-stop-pending-dashboard.png) | ![Paused pill over the band](shots/15-flame-stop-pending.png) |
 
-*Still open.* The row now reads "Sit ending" (finding 6), but the label above it still reads "Paused" while a stop is pending.
+> **Fixed,** as you decided: while a stop can be undone, "Sit ending" and Undo are the only message.
+> - **Dashboard,** in [DashboardTab.kt](../../app/src/main/java/com/mordin/samathascope/DashboardTab.kt):
+>   - The line over the clock is empty; it no longer reads "Paused".
+>   - The clock stays, dimmed.
+>   - The reading slot is empty too, so no pause reason shows.
+>   - Every slot keeps its height, so Undo still comes up where Stop was.
+> - **Its twin during calibration,** found while planning (shot 36): the instruction "…close your eyes in 8…" still showed over "Sit ending". The instruction line is now empty and the countdown dims as the clock does.
+> - **Practice:** no top pill and no Reset scene until Undo or the end of the sit. The notification already said "Sit ending" first.
+> - **Tests:**
+>   - `SitCardLayoutTest` checks every pending stop, both mid-sit and in calibration: no "Paused", no reading and no instruction.
+>   - `PracticeControlsFadeTest` checks that the pill and Reset scene go.
+>
+> | Calibrating | Practising | Flame |
+> |---|---|---|
+> | ![Dimmed countdown, Sit ending](shots/70-fixed-calibrating-sit-ending.png) | ![Dimmed clock, Sit ending](shots/71-fixed-sit-ending.png) | ![Only the band speaks](shots/72-fixed-flame-sit-ending.png) |
 
 #### 12. Settings labels that repeat or don't scale
 
@@ -534,7 +560,7 @@ While a stop can be undone, the Dashboard's label reads "Paused" and the row und
 > - **The storage hint** says "kept with debug builds".
 > - **The Sound ⓘ texts are whole sentences,** as the house style asks of the ⓘ dialogs.
 > - **Tests:** `SettingsFormatTest` checks that the slider's left end is Early, and the true minus. `UserSettingsStoreTest` round-trips the hint flag from finding 7.
-> - **Noticed on the phone:** the Movement choice "Steady" sits in the same view as the response "Steadily". They are different settings, but they sound alike.
+> - **Noticed on the phone:** the Movement choice "Steady" sits in the same view as the response "Steadily". They are different settings, but they sound alike. *Fixed with P3: Movement reads Waves · Wind · **Still**. The stored value is unchanged. Shot 77.*
 >
 > | General | How the sound follows you |
 > |---|---|
@@ -551,9 +577,18 @@ While a stop can be undone, the Dashboard's label reads "Paused" and the row und
 - **The Tower has three different mists in the Guide:** at the start (calibration), "rolling in" (restlessness) and a "veil" (disturbed signal). Name them so they can be told apart (Appendix A). *Fixed with P2: "Mist at the start", "Low cloud rolling in" and "A veil over everything". Shot 68.*
 - **The Sources card's first two links** (AN 11.2, AN 4.41) are cited nowhere in the cards, and "(canonical reference)" doesn't say what they are. Your decision: keep them and say what each is (Appendix A). *Fixed with P2, each line checked against its source (finding 4).*
 
-The plot windows are still open.
-
 ![The Guide's Tower, light](shots/68-fixed-light-guide-tower.png)
+
+> **The plot windows, fixed with P3:** five in one row on the 360 dp phone, each about 56 dp wide, with "10 min" at full size.
+> - **Lowering `ChoiceRow`'s minimum to 52 dp** wasn't enough. On the phone the buttons then wrapped four and one: in a `FlowRow`, each Material button keeps its own 58 dp minimum width.
+> - **The fix:** `ChoiceRow` now lays out one row as a plain `Row`, so the buttons take exact shares of the width. Two rows still use the `FlowRow`.
+> - **Large text** still wraps three and two.
+> - **Tests:** `AdaptiveLayoutTest` checks the one row at 360 dp. Its 320 dp, 2× text test still checks the wrap.
+> - **Also with P3:** every determinate bar has lost its end dot, as the Signal-details bars did in P2. That covers the calibration and capture bars on both tabs and the "Sit ending" bar; a new `PlainProgressBar` draws them all.
+>
+> | Plot windows | Capture bar |
+> |---|---|
+> | ![Five in one row](shots/69-fixed-plot-windows-one-row.png) | ![No end dot](shots/78-fixed-capture-bar.png) |
 
 ## The session as an emotional journey
 
@@ -601,12 +636,12 @@ The plan, with your answers folded in:
 3. ~~**`/impeccable clarify`: the clock** (3) starts at 0:00 when practice begins.~~ Done.
 4. ~~**`/impeccable onboard`: controls on arrival** at a running scene, and the one-time hint (7).~~ Done.
 5. ~~**`/impeccable distill`: the explainer and Signal details** (8).~~ Done.
-6. **`/impeccable polish`: the remaining polish.**
-   - the light-theme pills (9)
+6. ~~**`/impeccable polish`: the remaining polish.**~~ Done.
+   - ~~the light-theme pills (9)~~
    - ~~the squashed link mark (10)~~ done with the Sources rewrite
-   - "Paused" with "Sit ending" (11)
-   - the plot windows (13); ~~Reset~~ done with P2
-7. **Docs, as before:** README, `docs/samatha_score_methodology.md` and a "Fixed" note per finding here. *Done for P1 (shots 34–45) and P2 (shots 46–68).*
+   - ~~"Paused" with "Sit ending" (11)~~
+   - ~~the plot windows (13); Reset~~ (Reset done with P2)
+7. ~~**Docs, as before:** README, `docs/samatha_score_methodology.md` and a "Fixed" note per finding here.~~ Done for P1 (shots 34–45), P2 (shots 46–68) and P3 (shots 69–78).
 
 Tests to add with the fixes:
 - ~~a unit test that every metric's "rises with" line starts with a lower-case clause, so the doubled frame can't come back~~ Done: `MetricGlossaryTest`.
@@ -637,11 +672,17 @@ Tests to add with the fixes:
   - **Settings:** its lines and the finding-12 labels came with P2, including Quickly / Steadily / Slowly and Early → Late.
   - **The fade hint:** "Tap to show the controls", once per install. A change of scene restarts the fade.
   - **Appendix B:** used as written, with every change listed under [Lines changed from Appendix B](#lines-changed-from-appendix-b).
+- **P3, decided before the fixes:**
+  - **While a stop is pending:** nothing over the dimmed clock. On Practice, no top pill and no Reset scene until Undo or the end.
+  - **Light-theme pills:** the band's paper, dark text and a hairline. The Flame keeps its dark pills.
+  - **Movement:** Waves · Wind · Still, so it no longer sounds like Response's "Steadily".
 - **Made while fixing, open to change:**
   - The Dashboard's capture box lost its "Artefact capture" heading, since the line over the clock now says it.
   - The Headset card's helper reads "Ready to start" and "In use by the sit" rather than a second "Live signal", which its state line already shows.
+  - A pending stop during calibration dims the countdown, as the clock is dimmed, and empties the instruction line.
+  - Every determinate bar lost its end dot, not only the Practice calibration bar that was noticed.
 - **Off-limits, as before:** the artwork of the three scenes.
-- **Scope:** the report was review and plan only; the P1 and P2 fixes followed the same day.
+- **Scope:** the report was review and plan only; the P1, P2 and P3 fixes followed the same day.
 
 ## What testing changed on the phone
 
@@ -673,6 +714,21 @@ Tests to add with the fixes:
   - The USB mode is file transfer, as the shade showed before.
 - The shade shots are cropped to the app's own notification.
 - The headset's pairing and the app's permissions were not touched.
+
+**Checking the P3 fixes:**
+- **The settings** were copied off the phone first and written back at the end. The file matched the copy byte for byte, and again after the app was reopened.
+  - That undid the Light theme and the ticked artefact capture.
+  - It also cleared the hint flag again, which the first fade had set, so "Tap to show the controls" will show you once.
+- **Four debug-loop sits were run, and recording is on, so they may be on the phone:**
+  - **The first** ended in calibration: as in the P1 check, my Undo tap came after the 5 s. That tap landed on Start and began the second sit.
+  - **The second** ended on the Flame after about 35 s of practice. The controls had faded, so my first tap only brought them back and my second pressed Stop. Undo came too late. My last tap probably closed the closing card, since none was showing.
+  - **The third** ran about two minutes of practice across the Flame, Tower and Fern, and was stopped on the Flame. It ended with "You practised for 2 minutes".
+  - **The fourth** had the artefact capture and was stopped during it, with no closing card.
+- **The phone** was found unlocked, with Android's USB settings screen in front. I didn't touch that screen, and the app was opened by an intent. Before each batch of taps I checked that it was the app in front.
+- **Untouched:** the headset's pairing and the app's permissions.
+- **Noticed, not fixed:**
+  - The short-calibration note under the buttons, "Short calibration · scores stay neutral for about 20 s of clean signal", is two lines long.
+  - It breaks between "20" and "s"; a no-break space there would keep them together.
 
 ---
 

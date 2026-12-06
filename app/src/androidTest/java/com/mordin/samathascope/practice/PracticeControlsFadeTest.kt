@@ -1,5 +1,6 @@
 package com.mordin.samathascope.practice
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,7 +21,8 @@ import org.junit.Test
 
 /**
  * The controls over a running scene fade after five seconds without a touch. Arriving on a scene
- * mid-sit must find them there, and the first fade ever says once how to bring them back.
+ * mid-sit must find them there, and the first fade ever says once how to bring them back. While a
+ * stop can be undone, the band's "Sit ending" speaks alone: no pill and no Reset scene above it.
  *
  * The clock is driven by hand: an animating scene is never idle, so the test advances time itself.
  */
@@ -122,6 +124,19 @@ class PracticeControlsFadeTest {
     assertEquals(false, controlsShown())
     assertEquals("no hint on the second fade", false, hintShown())
     assertEquals(1, hintsMarked)
+  }
+
+  @Test
+  fun stopPending_theBandSpeaksAlone() {
+    show(practising)
+    assertEquals("the clock pill while practising", 1, composeRule.onAllNodesWithTagCount("practice_status"))
+    assertEquals("Reset scene while practising", 1, composeRule.onAllNodesWithTagCount("practice_reset_scene"))
+
+    ui = ui.copy(sessionPaused = true, stopUndoUntilMs = SystemClock.elapsedRealtime() + 5_000L)
+    advance(FADE_IN_MS)
+    assertEquals("no pill while the sit is ending", 0, composeRule.onAllNodesWithTagCount("practice_status"))
+    assertEquals("no Reset scene while the sit is ending", 0, composeRule.onAllNodesWithTagCount("practice_reset_scene"))
+    assertEquals("Undo in the band", 1, composeRule.onAllNodesWithTagCount("stop_undo"))
   }
 
   private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String): Int =

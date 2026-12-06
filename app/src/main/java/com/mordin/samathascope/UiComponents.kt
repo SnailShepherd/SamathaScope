@@ -158,16 +158,25 @@ internal fun <T> ChoiceRow(
     val fit = ((maxWidth + spacing) / (minWidth + spacing)).toInt().coerceIn(1, options.size.coerceAtLeast(1))
     val rows = (options.size + fit - 1) / fit
     val perRow = (options.size + rows - 1) / rows.coerceAtLeast(1)
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(spacing),
-      verticalArrangement = Arrangement.spacedBy(spacing),
-      maxItemsInEachRow = perRow.coerceAtLeast(1),
-      // One group of choices for accessibility services.
-      modifier = Modifier
-        .fillMaxWidth()
-        .selectableGroup(),
-    ) {
-      options.forEach { option -> item(option, Modifier.weight(1f)) }
+    // One group of choices for accessibility services.
+    val group = Modifier
+      .fillMaxWidth()
+      .selectableGroup()
+    if (rows == 1) {
+      // One row: exact shares of the width. A FlowRow would wrap on each button's own 58 dp
+      // minimum before it ever shared the width out.
+      Row(horizontalArrangement = Arrangement.spacedBy(spacing), modifier = group) {
+        options.forEach { option -> item(option, Modifier.weight(1f)) }
+      }
+    } else {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        maxItemsInEachRow = perRow.coerceAtLeast(1),
+        modifier = group,
+      ) {
+        options.forEach { option -> item(option, Modifier.weight(1f)) }
+      }
     }
   }
 }
@@ -394,13 +403,20 @@ internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false, 
       )
       ValueText(if (measured) "${(value * 100).roundToInt()}%" else "—")
     }
-    LinearProgressIndicator(
+    PlainProgressBar(
       progress = { if (measured) value.coerceIn(0f, 1f) else 0f },
       modifier = Modifier.fillMaxWidth(),
-      // No end dot: on an empty bar it reads as a marker at 100.
-      drawStopIndicator = {},
     )
   }
+}
+
+/**
+ * A determinate bar with no end dot: on a bar that is filling or emptying, the dot reads as a marker
+ * at the far end rather than as the bar's edge.
+ */
+@Composable
+internal fun PlainProgressBar(progress: () -> Float, modifier: Modifier = Modifier) {
+  LinearProgressIndicator(progress = progress, modifier = modifier, drawStopIndicator = {})
 }
 
 /**

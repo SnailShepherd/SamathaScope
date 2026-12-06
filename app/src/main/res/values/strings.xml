@@ -448,7 +448,7 @@
   <string name="soundscape_bed_movement">Movement</string>
   <string name="texture_waves">Waves</string>
   <string name="texture_wind">Wind</string>
-  <string name="texture_steady">Steady</string>
+  <string name="texture_steady">Still</string>
   <string name="soundscape_drops_title">Drops</string>
   <string name="soundscape_drops_helper">Many and clearer when restless, a few soft ones when settled.</string>
   <string name="soundscape_drone_title">Drone</string>
