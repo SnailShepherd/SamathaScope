@@ -18,9 +18,13 @@ internal data class SessionNotice(
   val running: Boolean = false,
   val paused: Boolean = false,
   val calibrating: Boolean = false,
+  /** The artefact capture runs, after the baseline. */
+  val capturing: Boolean = false,
   val stopPending: Boolean = false,
-  /** The sit's clock, pauses left out, at [atWallMs]. */
-  val elapsedMs: Long = 0L,
+  /** The practice clock (from the first scored window, pauses left out) at [atWallMs]; null before practice. */
+  val practiceElapsedMs: Long? = null,
+  /** While calibrating or capturing: when that phase ends if not paused (wall clock). */
+  val phaseEndsAtWallMs: Long? = null,
   val atWallMs: Long = 0L,
   /** While a dropped headset link is waited for: when the sit ends if it hasn't come back (wall clock). */
   val linkHoldEndsAtWallMs: Long? = null,

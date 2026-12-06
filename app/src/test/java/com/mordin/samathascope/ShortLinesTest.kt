@@ -1,0 +1,72 @@
+package com.mordin.samathascope
+
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Test
+
+/**
+ * A status line is read at a glance, often mid-sit: one line, fragments, " · " between two facts, no
+ * closing full stop (critique of 6 December 2026, finding 5 and Appendix B). 45 characters is what
+ * fits on one line of a 360 dp phone at the usual text size. Whole sentences of advice, errors and
+ * the ⓘ texts are not short lines and are not listed here.
+ */
+class ShortLinesTest {
+
+  private val shortLines = listOf(
+    // The ready line and the headset card.
+    "session_start_ready", "session_start_ready_debug_replay", "session_start_blocked_debug_replay_waiting",
+    "session_start_blocked_connecting", "session_start_blocked_waiting_for_stream", "connecting",
+    "headset_status_helper_disconnected", "headset_status_helper_waiting_for_raw", "headset_status_helper_confirming",
+    "headset_status_helper_live", "headset_status_helper_live_in_session", "headset_status_helper_stalled",
+    "headset_status_helper_debug_replay", "headset_status_helper_debug_replay_waiting",
+    "headset_compact_replay", "headset_compact_live", "eeg_stream_live", "eeg_stream_waiting_for_raw", "eeg_stream_stalled",
+    // The sit card.
+    "start_session", "stop_pending", "calibrating_countdown", "eyes_line_auto", "eyes_line_auto_now_open",
+    "eyes_line_auto_now_closed", "eyes_line_calibrating", "artefact_capture_switch", "artefact_capture_switch_line",
+    "artifact_calibration_complete", "state_contaminated_hint", "session_paused_audio_focus",
+    "link_hold_status", "link_hold_countdown",
+    // The plot, the explainer and Signal details.
+    "plot_idle", "metric_source_eligible", "metric_source_plot_only", "reliability_waiting_message",
+    "reliability_message_contaminated", "reliability_message_low", "reliability_message_medium",
+    "reliability_message_high", "reliability_message_none",
+    // Practice.
+    "practice_status_ready", "practice_calibrating_label", "practice_reset_scene", "practice_fade_hint",
+    // Settings.
+    "feedback_source_line", "record_local", "notch_50_enabled", "audio_enabled", "share_last_session",
+    "share_unavailable_recording", "share_none", "share_chooser_title", "preview_during_session",
+    "drop_kind_title", "soundscape_response_title", "response_steady", "debug_raw_replay_use_saved",
+    "debug_raw_replay_capture", "debug_raw_replay_capture_blocked", "debug_raw_replay_status_active",
+    "debug_raw_replay_status_ready", "debug_raw_replay_status_missing", "debug_raw_replay_status_capturing",
+    "debug_raw_replay_headset_missing",
+    // The notification.
+    "session_notification_channel",
+  )
+
+  @Test
+  fun shortLines_fitOneLine() {
+    shortLines.forEach { name ->
+      val line = StringsXml.shown(name)
+      assertWithMessage("$name is ${line.length} characters: \"$line\"").that(line.length).isAtMost(MAX_CHARS)
+      assertWithMessage("$name wraps: \"$line\"").that(line).doesNotContain("\n")
+    }
+  }
+
+  @Test
+  fun shortLines_haveNoClosingFullStop() {
+    shortLines.forEach { name ->
+      val line = StringsXml.shown(name)
+      assertWithMessage("$name ends with a full stop: \"$line\"").that(line.endsWith(".") && !line.endsWith("…")).isFalse()
+    }
+  }
+
+  @Test
+  fun twoFacts_areJoinedWithAMiddleDot_notAFullStop() {
+    shortLines.forEach { name ->
+      val line = StringsXml.shown(name)
+      assertWithMessage("$name reads as two sentences: \"$line\"").that(line).doesNotMatch(""".*[a-z]\. [A-Z].*""")
+    }
+  }
+
+  private companion object {
+    const val MAX_CHARS = 45
+  }
+}

@@ -49,7 +49,7 @@ class AppUiTest {
   fun learnTab_showsCalibrationAndGlossaryContent() {
     composeRule.onNodeWithText("Learn").performClick()
     composeRule.onNodeWithText("How metrics work").performClick()
-    composeRule.onNodeWithText("Deep dive: choose a metric").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("Choose a metric").performScrollTo().assertIsDisplayed()
     composeRule.onAllNodesWithText("Meditation Proxy (MP)")[0].performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithText("Foundations").performClick()
     composeRule.onNodeWithText("How the calibration works").performScrollTo().assertIsDisplayed()
@@ -70,7 +70,7 @@ class AppUiTest {
       composeRule.onNodeWithTag("settings_view_sound").performClick()
     }
     composeRule.onNodeWithText("Audio").assertIsDisplayed()
-    composeRule.onNodeWithText("Enable audio feedback").assertIsDisplayed()
+    composeRule.onNodeWithText("Sound during sits").assertIsDisplayed()
   }
 
   @Test

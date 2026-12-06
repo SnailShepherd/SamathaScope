@@ -1,7 +1,6 @@
 package com.mordin.samathascope
 
 import com.google.common.truth.Truth.assertWithMessage
-import java.io.File
 import org.junit.Test
 
 /**
@@ -11,10 +10,10 @@ import org.junit.Test
  */
 class HelpTextTest {
 
-  private val strings: String = listOf("src/main/res/values/strings.xml", "app/src/main/res/values/strings.xml")
-    .map(::File)
-    .first { it.exists() }
-    .readText()
+  private val strings: String = StringsXml.raw
+
+  /** Only what a person reads: the values, not the names. */
+  private val shown: Map<String, String> = StringsXml.values.keys.associateWith { StringsXml.shown(it) }
 
   @Test
   fun helpText_makesNoClaimsTheAppHasOutgrown() {
@@ -28,6 +27,42 @@ class HelpTextTest {
     )
     outgrown.forEach { (phrase, why) ->
       assertWithMessage("strings.xml says \"$phrase\", but $why").that(strings.contains(phrase, ignoreCase = true)).isFalse()
+    }
+  }
+
+  /** One name per thing (finding 6): a person sits; "session" is for exported files and data. */
+  @Test
+  fun everythingShown_saysSit_notSession() {
+    shown.forEach { (name, text) ->
+      assertWithMessage("$name says \"session\": \"$text\"").that(text.contains("session", ignoreCase = true)).isFalse()
+    }
+  }
+
+  /** Filler that tells the reader nothing (finding 4), and words from older versions of the app. */
+  @Test
+  fun helpText_hasNoFiller() {
+    val filler = mapOf(
+      "simply" to "it is never simple to the person stuck",
+      "perfectly normal" to "reassurance a reader didn't ask for",
+      "for educational transparency" to "say what the number is for, not that it is educational",
+      "deep dive" to "the card says what it is: \"Choose a metric\"",
+      "pinna" to "the Guide says \"leaflets\", as a reader would",
+      "replay" to "the one name is \"debug loop\"",
+      "saved EEG" to "the one name is \"debug loop\"",
+      "this repo" to "a reader has a phone, not the repository",
+    )
+    shown.forEach { (name, text) ->
+      filler.forEach { (phrase, why) ->
+        assertWithMessage("$name says \"$phrase\", but $why").that(text.contains(phrase, ignoreCase = true)).isFalse()
+      }
+    }
+  }
+
+  /** Learn and the Guide use commas, colons and full stops; no spaced em dashes. */
+  @Test
+  fun prose_hasNoEmDashes() {
+    shown.forEach { (name, text) ->
+      assertWithMessage("$name has an em dash: \"$text\"").that(text).doesNotContain("—")
     }
   }
 }

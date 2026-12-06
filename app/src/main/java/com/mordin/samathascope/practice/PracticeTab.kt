@@ -12,6 +12,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -100,6 +101,8 @@ internal fun PracticeTab(
   onCancelArtefactCapture: () -> Unit,
   onOpenDashboard: () -> Unit,
   onSceneEvents: (PracticeSceneKind, List<SceneEvent>) -> Unit,
+  /** The one-time "Tap to show the controls" has just shown. */
+  onFadeHintSeen: () -> Unit = {},
 ) {
   val generationValue by generation.collectAsStateWithLifecycle()
   // Bumped by Reset: the current scene starts afresh while the session runs on.
@@ -162,11 +165,25 @@ internal fun PracticeTab(
   }
   var touches by remember { mutableIntStateOf(0) }
   var controlsShown by remember { mutableStateOf(true) }
-  LaunchedEffect(mayFade, touches, fadeAfterMs) {
+  // The first fade ever shows how to bring the controls back, once per install.
+  var fadeHintShown by remember { mutableStateOf(false) }
+  val fadeHintSeen by rememberUpdatedState(ui.practiceFadeHintSeen)
+  val markFadeHintSeen by rememberUpdatedState(onFadeHintSeen)
+  // A change of scene counts as a touch: arriving on a scene mid-sit, the controls are there and the
+  // fade starts afresh. (A change of tab composes this tab anew, which does the same.)
+  LaunchedEffect(mayFade, touches, fadeAfterMs, kind) {
     controlsShown = true
+    fadeHintShown = false
     if (mayFade && fadeAfterMs != Long.MAX_VALUE) {
       delay(fadeAfterMs)
       controlsShown = false
+      if (!fadeHintSeen && kind.isScene) {
+        fadeHintShown = true
+        // Marked at once, so leaving mid-hint doesn't bring it back.
+        markFadeHintSeen()
+        delay(FADE_HINT_MS)
+        fadeHintShown = false
+      }
     }
   }
   // Sees every touch on its way down, consuming none: the scene and the controls behave as before.
@@ -230,6 +247,25 @@ internal fun PracticeTab(
             onReset = resetScene,
             onUndoReset = undoReset,
             onOpenDashboard = onOpenDashboard,
+          )
+        }
+        // Where the band was, the first time it fades; it takes no touches itself.
+        androidx.compose.animation.AnimatedVisibility(
+          visible = fadeHintShown && !controlsShown,
+          enter = fadeIn(tween(FADE_HINT_IN_MS, delayMillis = CONTROLS_FADE_OUT_MS)),
+          exit = fadeOut(tween(CONTROLS_FADE_OUT_MS)),
+          modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = 24.dp),
+        ) {
+          Text(
+            text = stringResource(R.string.practice_fade_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.92f),
+            modifier = Modifier
+              .background(Color.Black.copy(alpha = 0.45f), PillShape)
+              .padding(horizontal = 16.dp, vertical = 8.dp)
+              .testTag("practice_fade_hint"),
           )
         }
       }
@@ -392,6 +428,10 @@ private const val CONTROLS_FADE_MS = 5_000L
 private const val CONTROLS_FADE_IN_MS = 200
 private const val CONTROLS_FADE_OUT_MS = 600
 
+/** How long the one-time "Tap to show the controls" stays, and how it comes in after the fade. */
+private const val FADE_HINT_MS = 4_000L
+private const val FADE_HINT_IN_MS = 400
+
 /**
  * Whether a scene's ground is dark: every scene in the dark theme (by the same test the scenes use
  * to pick their palette), and the Flame in both, whose wall stays a muted teal in the light theme.
@@ -436,25 +476,31 @@ private fun SceneTopRow(
       }
       else -> {
         Box(modifier = Modifier.weight(1f)) {
-          Text(
-            text = practiceStatus(ui),
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.92f),
-            modifier = Modifier
-              .background(Color.Black.copy(alpha = 0.45f), PillShape)
-              .padding(horizontal = 12.dp, vertical = 6.dp),
-          )
+          practiceStatus(ui)?.let { status ->
+            Text(
+              text = status,
+              style = MaterialTheme.typography.bodySmall,
+              color = Color.White.copy(alpha = 0.92f),
+              modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.45f), PillShape)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .testTag("practice_status"),
+            )
+          }
         }
       }
     }
-    ScenePill(
-      text = stringResource(if (undoOffered) R.string.undo else R.string.practice_reset_scene),
-      onClick = if (undoOffered) onUndoReset else onReset,
-      announce = true,
-      modifier = Modifier
-        .padding(start = 8.dp)
-        .testTag(if (undoOffered) "practice_undo_reset" else "practice_reset_scene"),
-    )
+    // Only while a sit runs past calibration is there a grown scene to reset (or a reset to undo).
+    if (undoOffered || (ui.sessionRunning && !ui.calibrating)) {
+      ScenePill(
+        text = stringResource(if (undoOffered) R.string.undo else R.string.practice_reset_scene),
+        onClick = if (undoOffered) onUndoReset else onReset,
+        announce = true,
+        modifier = Modifier
+          .padding(start = 8.dp)
+          .testTag(if (undoOffered) "practice_undo_reset" else "practice_reset_scene"),
+      )
+    }
   }
 }
 
@@ -730,13 +776,21 @@ private fun GuideTitle(text: Int) {
   )
 }
 
+/**
+ * The status pill's text, or null for none: nothing during a sit until practice begins (the band
+ * carries the lead-in), apart from a pause or a lost headset. Then the practice clock, from 0:00.
+ */
 @Composable
-private fun practiceStatus(ui: UiState): String = when {
-  !ui.sessionRunning && !ui.eegStreamReady -> stringResource(R.string.practice_status_no_stream)
-  !ui.sessionRunning -> stringResource(R.string.practice_status_ready)
-  ui.linkHoldUntilMs != null -> stringResource(R.string.link_hold_countdown, secondsUntil(ui.linkHoldUntilMs))
-  ui.sessionPaused -> stringResource(R.string.practice_status_paused)
-  else -> stringResource(R.string.practice_status_running, ui.sessionElapsedSec / 60, ui.sessionElapsedSec % 60)
+private fun practiceStatus(ui: UiState): String? {
+  val practised = ui.practiceElapsedSec
+  return when {
+    !ui.sessionRunning && !ui.eegStreamReady -> stringResource(R.string.practice_status_no_stream)
+    !ui.sessionRunning -> stringResource(R.string.practice_status_ready)
+    ui.linkHoldUntilMs != null -> stringResource(R.string.link_hold_countdown, secondsUntil(ui.linkHoldUntilMs))
+    ui.sessionPaused -> stringResource(R.string.practice_status_paused)
+    practised == null -> null
+    else -> stringResource(R.string.practice_status_running, practised / 60, practised % 60)
+  }
 }
 
 private fun sceneLabel(kind: PracticeSceneKind): Int = when (kind) {

@@ -104,6 +104,7 @@ internal fun SettingsTab(
         options = MetricGlossary.feedbackSourceMetrics(),
         onSelect = onSetFeedbackMetric,
       )
+      Helper(R.string.feedback_source_line)
     }
 
     Panel {
@@ -280,6 +281,8 @@ private fun DebugReplayCapture(
         ) {
           Text(stringResource(R.string.debug_raw_replay_capture))
         }
+        // A disabled button says why: the loop is playing in the headset's place.
+        if (ui.debugRawLoopEnabled) Helper(R.string.debug_raw_replay_capture_blocked)
       }
   }
 }
@@ -408,7 +411,14 @@ private const val SLIDER_OFF_BELOW = 0.02f
 
 @Composable
 private fun levelText(level: Float): String =
-  if (level <= 0f) stringResource(R.string.level_off) else stringResource(R.string.db_value, (20f * kotlin.math.log10(level)).roundToInt())
+  if (level <= 0f) stringResource(R.string.level_off) else dbText((20f * kotlin.math.log10(level)).roundToInt())
+
+/** A whole number of decibels, "−35 dB", with a true minus sign as in the formulas, not a hyphen. */
+@Composable
+private fun dbText(db: Int): String = stringResource(R.string.db_value, signedNumber(db))
+
+/** [value] with a true minus sign (U+2212) when negative. */
+internal fun signedNumber(value: Int): String = if (value < 0) "−${-value}" else "$value"
 
 /** How loud each sound is, in dB, each on its own line; 0 dB is the designed default. */
 @Composable
@@ -418,7 +428,7 @@ private fun SoundLevels(settings: SoundscapeSettings, volumeDb: Int, onVolumeCha
     SettingLabel(stringResource(name), levelText(value))
     Slider(value = levelToSlider(value), onValueChange = { onChange(update(sliderToLevel(it))) })
   }
-  SettingLabel(stringResource(R.string.overall_volume), stringResource(R.string.db_value, volumeDb))
+  SettingLabel(stringResource(R.string.overall_volume), dbText(volumeDb))
   Slider(value = volumeDb.toFloat(), onValueChange = { onVolumeChange(it.roundToInt()) }, valueRange = -30f..0f)
   level(R.string.soundscape_bed_title, settings.noiseLevel) { settings.copy(noiseLevel = it) }
   level(R.string.soundscape_drops_title, settings.dropsLevel) { settings.copy(dropsLevel = it) }
@@ -482,7 +492,7 @@ private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSe
   )
   SettingLabel(
     stringResource(R.string.bed_drop_title),
-    stringResource(R.string.db_value, -settings.bedSettledDropDb.roundToInt()),
+    dbText(-settings.bedSettledDropDb.roundToInt()),
   )
   Slider(
     value = settings.bedSettledDropDb,
@@ -490,27 +500,38 @@ private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSe
     valueRange = SoundscapeSettings.BED_DROP_RANGE,
   )
   SettingLabel(stringResource(R.string.bed_curve_title))
+  // Early on the left, late on the right, as time runs. A larger curve exponent fades earlier, so
+  // the slider shows it mirrored; the stored value keeps its meaning.
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(stringResource(R.string.bed_curve_late), style = MaterialTheme.typography.labelMedium)
-    Slider(
-      value = settings.bedCurve,
-      onValueChange = { onChange(settings.copy(bedCurve = (it * 10).roundToInt() / 10f)) },
-      valueRange = SoundscapeSettings.CURVE_RANGE,
-      modifier = Modifier.weight(1f),
-    )
     Text(stringResource(R.string.bed_curve_early), style = MaterialTheme.typography.labelMedium)
+    Slider(
+      value = mirrorCurve(settings.bedCurve),
+      onValueChange = { onChange(settings.copy(bedCurve = (mirrorCurve(it) * 10).roundToInt() / 10f)) },
+      valueRange = SoundscapeSettings.CURVE_RANGE,
+      modifier = Modifier
+        .weight(1f)
+        .testTag("settings_bed_curve"),
+    )
+    Text(stringResource(R.string.bed_curve_late), style = MaterialTheme.typography.labelMedium)
   }
 
   GroupTitle(R.string.soundscape_response_title, info = infoOf(null to R.string.soundscape_response_helper))
   Choices(
     listOf(
       SoundscapeSettings.RESPONSE_QUICK to stringResource(R.string.response_quick),
-      SoundscapeSettings.RESPONSE_GENTLE to stringResource(R.string.response_gentle),
+      SoundscapeSettings.RESPONSE_STEADY to stringResource(R.string.response_steady),
       SoundscapeSettings.RESPONSE_SLOW to stringResource(R.string.response_slow),
     ),
-    nearest(settings.responseSec, SoundscapeSettings.RESPONSE_QUICK, SoundscapeSettings.RESPONSE_GENTLE, SoundscapeSettings.RESPONSE_SLOW),
+    nearest(settings.responseSec, SoundscapeSettings.RESPONSE_QUICK, SoundscapeSettings.RESPONSE_STEADY, SoundscapeSettings.RESPONSE_SLOW),
   ) { onChange(settings.copy(responseSec = it)) }
 }
+
+/**
+ * The fade curve's slider position for a stored exponent, and back (the mirror is its own inverse):
+ * the range's ends swap, so the far left is the earliest fade.
+ */
+internal fun mirrorCurve(value: Float): Float =
+  SoundscapeSettings.CURVE_RANGE.start + SoundscapeSettings.CURVE_RANGE.endInclusive - value
 
 /** The option closest to [value], so values saved from the old sliders still select a button. */
 private fun nearest(value: Float, vararg options: Float): Float = options.minBy { kotlin.math.abs(it - value) }

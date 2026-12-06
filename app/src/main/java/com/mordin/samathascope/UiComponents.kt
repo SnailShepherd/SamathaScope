@@ -36,7 +36,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -306,38 +309,80 @@ internal fun SignedValueRow(label: String, value: Float, measured: Boolean = tru
   HudRow(label = label, value = if (measured) String.format(Locale.US, "%+.2f", value) else "—")
 }
 
+/**
+ * A metric's card, on the Dashboard under the plot and in Learn: its name with a small tag saying
+ * whether it can be the feedback source, what it means, what moves it ("Rises with: …"), and its
+ * formula. [full] (Learn) adds the longer meaning before the formula and its limits after.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MetricExplainer(
   entry: MetricGlossaryEntry,
   modifier: Modifier = Modifier,
+  full: Boolean = false,
 ) {
-  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-      Canvas(modifier = Modifier.width(12.dp).height(12.dp)) {
-        drawCircle(metricColorFor(entry.type))
+  val body = MaterialTheme.typography.bodyMedium
+  Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+      itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(modifier = Modifier.width(12.dp).height(12.dp)) {
+          drawCircle(metricColorFor(entry.type))
+        }
+        Text(
+          "${stringResource(entry.plainName)} (${entry.abbreviation})",
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.SemiBold,
+        )
       }
-      Text("${stringResource(entry.plainName)} (${entry.abbreviation})", fontWeight = FontWeight.SemiBold)
+      MetricTag(stringResource(if (entry.canBeFeedbackSource) R.string.metric_source_eligible else R.string.metric_source_plot_only))
     }
-    Text(stringResource(entry.shortMeaning), style = MaterialTheme.typography.bodyMedium)
-    Text(stringResource(R.string.metric_drivers_line, stringResource(entry.drivers)), style = MaterialTheme.typography.bodyMedium)
-    Text(
-      text = if (entry.canBeFeedbackSource) {
-        stringResource(R.string.metric_source_eligible)
-      } else {
-        stringResource(R.string.metric_source_plot_only)
-      },
-      style = MaterialTheme.typography.bodySmall,
-    )
-    Text(stringResource(entry.displayFormula), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+    Text(stringResource(entry.shortMeaning), style = body)
+    LeadInText(stringResource(entry.driversFrame.lead), stringResource(entry.drivers), body)
+    if (full) Text(stringResource(entry.longMeaning), style = body)
+    entry.displayFormula?.let { formula ->
+      Text(stringResource(formula), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+    }
     entry.terms.forEach { term ->
-      Text("${term.label}: ${stringResource(term.meaning)}", style = MaterialTheme.typography.bodyMedium)
+      LeadInText(term.label, stringResource(term.meaning), MaterialTheme.typography.bodySmall)
     }
+    if (full) entry.limits?.let { LeadInText(stringResource(R.string.metric_limits), stringResource(it), body) }
   }
+}
+
+/** "Feedback source" or "Plot only": a quiet outlined label beside a metric's name. */
+@Composable
+private fun MetricTag(text: String) {
+  Text(
+    text,
+    style = MaterialTheme.typography.labelSmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier
+      .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+      .padding(horizontal = 8.dp, vertical = 2.dp),
+  )
+}
+
+/** "Lead: text", the lead in SemiBold: a metric's "Rises with" and "Limits", a term, a list item's name. */
+@Composable
+internal fun LeadInText(lead: String, text: String, style: TextStyle, modifier: Modifier = Modifier) {
+  Text(
+    buildAnnotatedString {
+      withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(lead) }
+      append(": ")
+      append(text)
+    },
+    style = style,
+    modifier = modifier,
+  )
 }
 
 @Composable
 internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false, measured: Boolean = true) {
-  Column {
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
       Text(
         label,
@@ -351,7 +396,9 @@ internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false, 
     }
     LinearProgressIndicator(
       progress = { if (measured) value.coerceIn(0f, 1f) else 0f },
-      modifier = Modifier.fillMaxWidth()
+      modifier = Modifier.fillMaxWidth(),
+      // No end dot: on an empty bar it reads as a marker at 100.
+      drawStopIndicator = {},
     )
   }
 }

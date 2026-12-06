@@ -182,6 +182,7 @@ private fun MainScreen(vm: MainViewModel) {
             onCancelArtefactCapture = vm::cancelArtefactCapture,
             onOpenDashboard = { vm.selectTab(AppTab.DASHBOARD) },
             onSceneEvents = vm::recordPracticeEvents,
+            onFadeHintSeen = vm::markPracticeFadeHintSeen,
           )
 
           AppTab.SETTINGS -> SettingsTab(

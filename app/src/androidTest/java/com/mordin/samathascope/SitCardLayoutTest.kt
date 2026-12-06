@@ -11,9 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
@@ -101,6 +103,7 @@ class SitCardLayoutTest {
     sessionMode = SessionMode.EYES_OPEN,
     eyesChoice = EyesChoice.AUTO,
     sessionElapsedSec = 125,
+    practiceStartSec = 65,
     hasScore = true,
     displayedStateLabel = StateLabel.SETTLED,
   )
@@ -123,6 +126,78 @@ class SitCardLayoutTest {
     "Eyes fixed open" to { s -> s.copy(eyesChoice = EyesChoice.OPEN, sessionMode = SessionMode.EYES_OPEN) },
     "past an hour" to { s -> s.copy(sessionElapsedSec = 3_725) },
   )
+
+  /** Straight after the baseline, with the artefact capture chosen before the sit. */
+  private fun capturing(): UiState = UiState(
+    eegStreamReady = true,
+    sessionRunning = true,
+    sessionMode = SessionMode.EYES_OPEN,
+    eyesChoice = EyesChoice.AUTO,
+    sessionElapsedSec = 62,
+    artefactCaptureOn = true,
+    artefactCalibrationState = ArtefactCalibrationUiState(
+      running = true,
+      prompt = ArtefactPrompt.LOOK_LEFT_RIGHT,
+      promptLabel = context.getString(R.string.artifact_prompt_look_left_right),
+      remainingSec = ARTEFACT_PROMPT_SECONDS,
+    ),
+  )
+
+  private fun captureChanges(): List<Pair<String, (UiState) -> UiState>> = listOf(
+    "next task" to { s ->
+      s.copy(
+        artefactCalibrationState = s.artefactCalibrationState.copy(
+          prompt = ArtefactPrompt.BLINK,
+          promptLabel = context.getString(R.string.artifact_prompt_blink),
+          completedPrompts = 2,
+          remainingSec = 3,
+        ),
+      )
+    },
+    "paused" to { s -> s.copy(sessionPaused = true) },
+    "resumed" to { s -> s.copy(sessionPaused = false) },
+    "capture saved, practice not yet scored" to { s ->
+      s.copy(
+        sessionElapsedSec = 104,
+        artefactCalibrationState = ArtefactCalibrationUiState(
+          completed = true,
+          completedPrompts = ArtefactPrompt.entries.size,
+          savedNoticeUntilMs = SystemClock.elapsedRealtime() + 5_000L,
+        ),
+      )
+    },
+    "practice begins" to { s -> s.copy(hasScore = true, practiceStartSec = 105, sessionElapsedSec = 105) },
+  )
+
+  @Test
+  fun sitting_clockCountsPractice_notTheLeadIn() {
+    show(sitting, fontScale = 1f)
+    composeRule.onNodeWithTag("sit_clock").assertTextEquals("1:00")
+  }
+
+  @Test
+  fun capture_countsDown_thenPracticeFromZero() {
+    show(capturing(), fontScale = 1f)
+    // Seven tasks of six seconds, the first just begun.
+    composeRule.onNodeWithTag("sit_clock").assertTextEquals(clock(ArtefactPrompt.entries.size * ARTEFACT_PROMPT_SECONDS))
+    composeRule.onNodeWithText(context.getString(R.string.artifact_calibration_title)).assertExists()
+    ui = ui.copy(artefactCalibrationState = ArtefactCalibrationUiState(), hasScore = true, practiceStartSec = 104, sessionElapsedSec = 104)
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("sit_clock").assertTextEquals("0:00")
+    composeRule.onNodeWithText(context.getString(R.string.sit_sitting)).assertExists()
+  }
+
+  @Test
+  fun capture_buttonsHoldStill() {
+    show(capturing(), fontScale = 1f)
+    assertButtonsHoldStill(captureChanges())
+  }
+
+  @Test
+  fun capture_largeText_buttonsHoldStill() {
+    show(capturing(), fontScale = 1.5f)
+    assertButtonsHoldStill(captureChanges())
+  }
 
   private fun calibrating() = UiState(
     eegStreamReady = true,

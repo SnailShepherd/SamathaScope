@@ -1,14 +1,18 @@
 package com.mordin.samathascope
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
@@ -21,13 +25,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -42,8 +52,8 @@ private enum class LearnViewMode {
   FOUNDATIONS,
 }
 
-/** An external link shown under a Learn card. */
-private data class LearnLink(val label: Int, val url: String)
+/** An external link shown under a Learn card, with [about], a line under it on what it is. */
+private data class LearnLink(val label: Int, val url: String, val about: Int? = null)
 
 @Composable
 internal fun LearnTab() {
@@ -105,17 +115,9 @@ private fun MetricsView() {
     }
   }
 
+  // The same card as under the Dashboard's plot, with the longer meaning and the limits added.
   LearnBox {
-    MetricExplainer(entry)
-    Text(stringResource(entry.longMeaning), style = MaterialTheme.typography.bodyMedium)
-    entry.interpretiveNote?.let { note ->
-      Text(
-        stringResource(R.string.learn_interpretive_note_title),
-        fontWeight = FontWeight.SemiBold,
-        style = MaterialTheme.typography.bodyMedium,
-      )
-      Text(stringResource(note), style = MaterialTheme.typography.bodyMedium)
-    }
+    MetricExplainer(entry, full = true)
   }
 
   LearnCard(R.string.learn_eyes_state_title, R.string.learn_eyes_state_body)
@@ -182,13 +184,22 @@ private fun FoundationsView() {
         LearnLink(R.string.learn_link_brewer, "https://doi.org/10.1073/pnas.1112029108"),
       ),
     )
+    // No intro: each link says what it is.
     LearnCard(
       R.string.learn_sources_title,
-      R.string.learn_sources_intro,
+      body = null,
       links = listOf(
-        LearnLink(R.string.learn_source_1, "https://www.accesstoinsight.org/tipitaka/an/an11/an11.002.than.html"),
-        LearnLink(R.string.learn_source_2, "https://suttacentral.net/an4.41/en/sujato"),
-        LearnLink(R.string.learn_source_3, "https://www.dhammatalks.org/books/WithEachAndEveryBreath/Section0005.html"),
+        LearnLink(
+          R.string.learn_source_1,
+          "https://www.accesstoinsight.org/tipitaka/an/an11/an11.002.than.html",
+          about = R.string.learn_source_1_about,
+        ),
+        LearnLink(R.string.learn_source_2, "https://suttacentral.net/an4.41/en/sujato", about = R.string.learn_source_2_about),
+        LearnLink(
+          R.string.learn_source_3,
+          "https://www.dhammatalks.org/books/WithEachAndEveryBreath/Section0005.html",
+          about = R.string.learn_source_3_about,
+        ),
       ),
     )
   }
@@ -226,7 +237,7 @@ private fun LearnGroup(title: Int, content: @Composable () -> Unit) {
 @Composable
 private fun LearnCard(
   title: Int,
-  body: Int,
+  body: Int?,
   highlighted: Boolean = false,
   links: List<LearnLink> = emptyList(),
   /** Short one-tap links (e.g. to Wikipedia), wrapped as small chips under the text. */
@@ -237,16 +248,28 @@ private fun LearnCard(
   val leaves = stringResource(R.string.link_opens_in_browser)
   LearnBox(highlighted) {
     CardTitle(title)
-    Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
+    body?.let { LearnBody(stringResource(it)) }
     links.forEach { link ->
-      TextButton(onClick = { uriHandler.openUri(link.url) }) {
-        Text(stringResource(link.label), style = MaterialTheme.typography.bodySmall)
-        ExternalLinkMark(
-          color = LocalContentColor.current,
-          modifier = Modifier
-            .padding(start = 6.dp)
-            .semantics { contentDescription = leaves },
-        )
+      Column {
+        TextButton(onClick = { uriHandler.openUri(link.url) }) {
+          // The label may wrap; the mark keeps its size beside it rather than being squeezed.
+          Text(stringResource(link.label), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
+          ExternalLinkMark(
+            color = LocalContentColor.current,
+            modifier = Modifier
+              .padding(start = 6.dp)
+              .semantics { contentDescription = leaves },
+          )
+        }
+        link.about?.let { about ->
+          Text(
+            stringResource(about),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Under the button's label, past its inner padding.
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
+          )
+        }
       }
     }
     if (chips.isNotEmpty()) {
@@ -267,6 +290,84 @@ private fun LearnCard(
     }
   }
 }
+
+/**
+ * A Learn card's text: paragraphs split at blank lines, and each run of paragraphs that start with
+ * "• " gathered into one real list.
+ */
+@Composable
+private fun LearnBody(text: String) {
+  val blocks = remember(text) { learnBlocks(text) }
+  blocks.forEach { block ->
+    when (block) {
+      is LearnBlock.Paragraph -> Text(block.text, style = MaterialTheme.typography.bodyMedium)
+      is LearnBlock.Items -> LearnList(block.items)
+    }
+  }
+}
+
+internal sealed interface LearnBlock {
+  data class Paragraph(val text: String) : LearnBlock
+  data class Items(val items: List<String>) : LearnBlock
+}
+
+/** Splits a Learn body into paragraphs and lists; a list item loses its "• ". */
+internal fun learnBlocks(text: String): List<LearnBlock> {
+  val blocks = ArrayList<LearnBlock>()
+  var items: MutableList<String>? = null
+  text.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }.forEach { paragraph ->
+    if (paragraph.startsWith(BULLET)) {
+      val run = items ?: ArrayList<String>().also { items = it; blocks += LearnBlock.Items(it) }
+      run += paragraph.removePrefix(BULLET).trim()
+    } else {
+      items = null
+      blocks += LearnBlock.Paragraph(paragraph)
+    }
+  }
+  return blocks
+}
+
+private const val BULLET = "• "
+
+/**
+ * A list TalkBack hears as one ("list, 5 items"), each item behind a drawn dot. When every item
+ * opens with a name and ": ", the name is set in SemiBold, so the list can be scanned by it.
+ */
+@Composable
+private fun LearnList(items: List<String>) {
+  val style = MaterialTheme.typography.bodyMedium
+  val named = items.all { it.contains(": ") }
+  val dot = MaterialTheme.colorScheme.primary
+  // The dot sits on the first line's middle, at any text size.
+  val dotTop = with(LocalDensity.current) { (style.lineHeight.toDp() - LIST_DOT) / 2 }
+  Column(
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+    modifier = Modifier.semantics { collectionInfo = CollectionInfo(rowCount = items.size, columnCount = 1) },
+  ) {
+    items.forEachIndexed { index, item ->
+      Row(
+        modifier = Modifier.semantics(mergeDescendants = true) {
+          collectionItemInfo = CollectionItemInfo(rowIndex = index, rowSpan = 1, columnIndex = 0, columnSpan = 1)
+        },
+      ) {
+        Box(
+          modifier = Modifier
+            .padding(top = dotTop, start = 2.dp, end = 10.dp)
+            .size(LIST_DOT)
+            .background(dot, CircleShape),
+        )
+        if (named) {
+          val (name, rest) = item.split(": ", limit = 2)
+          LeadInText(name, rest, style)
+        } else {
+          Text(item, style = style)
+        }
+      }
+    }
+  }
+}
+
+private val LIST_DOT = 5.dp
 
 /** A Wikipedia article in English; opens in the browser when online. */
 private fun wiki(article: String) = "https://en.wikipedia.org/wiki/$article"

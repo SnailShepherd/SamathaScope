@@ -273,24 +273,30 @@ private fun HeadsetSection(
       label = stringResource(R.string.headset_stream_label),
       value = stringResource(eegStreamStatusLabel(ui.eegStreamStatus)),
     )
-    Text(
-      text = stringResource(
-        if (ui.debugRawLoopEnabled && !ui.eegStreamReady) {
-          R.string.headset_status_helper_debug_replay_waiting
-        } else if (ui.headsetConnecting) {
-          R.string.headset_status_helper_connecting
-        } else if (ui.sessionRunning && ui.eegStreamStatus == EegStreamStatus.LIVE) {
-          R.string.headset_status_helper_live_in_session
-        } else {
-          headsetStatusHelperText(ui.eegStreamStatus)
+    // Fixed room, as tall as the longest line it may show: the text changes with the stream state,
+    // and a changing height would move the plots below while you read them.
+    ReservedSlot(
+      reserve = {
+        HEADSET_HELPER_LINES.forEach { line ->
+          Text(stringResource(line), style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
         }
-      ),
-      style = MaterialTheme.typography.bodySmall,
-      // Fixed room: the text changes with the stream state, and a changing height would move the
-      // plots below while you read them.
-      minLines = 3,
-      maxLines = 3,
-    )
+      },
+    ) {
+      Text(
+        text = stringResource(
+          if (ui.debugRawLoopEnabled && !ui.eegStreamReady) {
+            R.string.headset_status_helper_debug_replay_waiting
+          } else if (ui.headsetConnecting) {
+            R.string.headset_status_helper_connecting
+          } else if (ui.sessionRunning && ui.eegStreamStatus == EegStreamStatus.LIVE) {
+            R.string.headset_status_helper_live_in_session
+          } else {
+            headsetStatusHelperText(ui.eegStreamStatus)
+          }
+        ),
+        style = MaterialTheme.typography.bodySmall,
+      )
+    }
 
     ui.connectionError?.let { message ->
       Text(
@@ -451,17 +457,28 @@ internal fun SitCard(
         CalibrationStatusSlot(ui = ui, paused = pausedHeadline != null)
       }
       ui.sessionRunning -> {
+        // The artefact capture counts down in the clock's place; practice then counts up from 0:00,
+        // the same time the closing card reports.
+        val capturing = ui.artefactCalibrationState.running
         SitHeadline(
-          quiet = stringResource(if (ui.sessionPaused) R.string.sit_paused else R.string.sit_sitting),
+          quiet = stringResource(
+            when {
+              ui.sessionPaused -> R.string.sit_paused
+              capturing -> R.string.artifact_calibration_title
+              else -> R.string.sit_sitting
+            }
+          ),
           quietStyle = MaterialTheme.typography.labelLarge,
           quietColor = MaterialTheme.colorScheme.onSurfaceVariant,
           headline = pausedHeadline,
         )
         Text(
-          clock(ui.sessionElapsedSec),
+          clock(if (capturing) ui.artefactCalibrationState.totalRemainingSec else ui.practiceElapsedSec ?: 0),
           style = MaterialTheme.typography.displaySmall,
           // The stopped clock, dimmed under "Paused": large enough that half strength still clears 3:1.
-          modifier = if (ui.sessionPaused) Modifier.alpha(0.55f) else Modifier,
+          modifier = Modifier
+            .testTag("sit_clock")
+            .then(if (ui.sessionPaused) Modifier.alpha(0.55f) else Modifier),
         )
         ReadingSlot(ui)
       }
@@ -530,20 +547,22 @@ internal fun SitCard(
           }
         },
       ) {
-        Text(
-          stringResource(
-            when {
-              ui.calibrating -> R.string.eyes_line_calibrating
-              ui.eyesChoice != EyesChoice.AUTO -> R.string.eyes_line_fixed
-              !ui.sessionRunning -> R.string.eyes_line_auto
-              ui.sessionMode == SessionMode.EYES_OPEN -> R.string.eyes_line_auto_now_open
-              else -> R.string.eyes_line_auto_now_closed
-            }
-          ),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag("dashboard_eyes_line"),
-        )
+        // A fixed choice needs no line: the buttons themselves show it, and stay live during the sit.
+        val line = when {
+          ui.calibrating -> R.string.eyes_line_calibrating
+          ui.eyesChoice != EyesChoice.AUTO -> null
+          !ui.sessionRunning -> R.string.eyes_line_auto
+          ui.sessionMode == SessionMode.EYES_OPEN -> R.string.eyes_line_auto_now_open
+          else -> R.string.eyes_line_auto_now_closed
+        }
+        line?.let {
+          Text(
+            stringResource(it),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("dashboard_eyes_line"),
+          )
+        }
       }
     }
 
@@ -644,7 +663,6 @@ private fun PauseStopRow(ui: UiState, onTogglePause: () -> Unit, onStopSession: 
 /** Every line the Eyes block may show; its slot keeps the height of the longest. */
 private val EYES_LINES = listOf(
   R.string.eyes_line_calibrating,
-  R.string.eyes_line_fixed,
   R.string.eyes_line_auto,
   R.string.eyes_line_auto_now_open,
   R.string.eyes_line_auto_now_closed,
@@ -1114,13 +1132,15 @@ private fun DiagnosticsSection(ui: UiState) {
       },
     )
 
+    // The vendor's own scores: idle defaults until a sit scores, so dashes until then.
     Spacer(Modifier.height(8.dp))
-    ValueText(
-      stringResource(
-        R.string.esense_line,
-        ui.attention,
-        ui.meditation,
-      )
+    HudRow(
+      label = stringResource(MetricGlossary.entryFor(PlotType.ESENSE_ATTENTION).plainName),
+      value = if (measured) "${ui.attention}" else "—",
+    )
+    HudRow(
+      label = stringResource(MetricGlossary.entryFor(PlotType.ESENSE_MEDITATION).plainName),
+      value = if (measured) "${ui.meditation}" else "—",
     )
   }
 }
@@ -1136,11 +1156,11 @@ private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
       ),
       shape = RoundedCornerShape(14.dp),
     ) {
-      Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(stringResource(R.string.reliability_waiting_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(2.dp))
-        Text(stringResource(R.string.reliability_waiting_message), style = MaterialTheme.typography.bodySmall)
-      }
+      Text(
+        stringResource(R.string.reliability_waiting_message),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+      )
     }
     return
   }
@@ -1213,8 +1233,8 @@ private fun ArtefactCalibrationCallout(ui: UiState, onCancel: () -> Unit) {
   if (ui.calibrating) return
 
   if (artefact.running) {
+    // No heading: the line over the clock already says "Artefact capture".
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-      Text(stringResource(R.string.artifact_calibration_title), style = MaterialTheme.typography.labelLarge)
       Text(artefact.promptLabel, style = MaterialTheme.typography.titleMedium)
       LinearProgressIndicator(progress = { artefact.progress }, modifier = Modifier.fillMaxWidth())
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -1445,6 +1465,20 @@ private fun eegStreamStatusLabel(status: EegStreamStatus): Int {
     EegStreamStatus.WRONG_RATE -> R.string.eeg_stream_wrong_rate
   }
 }
+
+/** Every line under the Headset card's two rows; its slot keeps the height of the longest. */
+private val HEADSET_HELPER_LINES = listOf(
+  R.string.headset_status_helper_disconnected,
+  R.string.headset_status_helper_connecting,
+  R.string.headset_status_helper_waiting_for_raw,
+  R.string.headset_status_helper_confirming,
+  R.string.headset_status_helper_live,
+  R.string.headset_status_helper_live_in_session,
+  R.string.headset_status_helper_debug_replay_waiting,
+  R.string.headset_status_helper_debug_replay,
+  R.string.headset_status_helper_wrong_rate,
+  R.string.headset_status_helper_stalled,
+)
 
 private fun headsetStatusHelperText(status: EegStreamStatus): Int {
   return when (status) {

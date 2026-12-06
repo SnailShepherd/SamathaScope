@@ -167,6 +167,8 @@ data class UserSettings(
   val artefactCaptureAfterBaseline: Boolean = false,
   /** The saved debug loop was the EEG source; it starts again once its file has loaded. */
   val debugRawLoopOn: Boolean = false,
+  /** "Tap to show the controls" has been shown once over a scene; it never shows again. */
+  val practiceFadeHintSeen: Boolean = false,
 )
 
 /** Persists [UserSettings]. Values that are out of range or unknown on load fall back to defaults. */
@@ -221,6 +223,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
       autoEyesMode = store.getBoolean(KEY_AUTO_EYES, defaults.autoEyesMode),
       artefactCaptureAfterBaseline = store.getBoolean(KEY_ARTEFACT_CAPTURE, defaults.artefactCaptureAfterBaseline),
       debugRawLoopOn = store.getBoolean(KEY_DEBUG_RAW_LOOP, defaults.debugRawLoopOn),
+      practiceFadeHintSeen = store.getBoolean(KEY_FADE_HINT_SEEN, defaults.practiceFadeHintSeen),
     )
   }
 
@@ -249,6 +252,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putBoolean(KEY_AUTO_EYES, settings.autoEyesMode)
     store.putBoolean(KEY_ARTEFACT_CAPTURE, settings.artefactCaptureAfterBaseline)
     store.putBoolean(KEY_DEBUG_RAW_LOOP, settings.debugRawLoopOn)
+    store.putBoolean(KEY_FADE_HINT_SEEN, settings.practiceFadeHintSeen)
     store.apply()
   }
 
@@ -288,6 +292,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_AUTO_EYES = "session_auto_eyes_mode"
     const val KEY_ARTEFACT_CAPTURE = "session_artefact_capture"
     const val KEY_DEBUG_RAW_LOOP = "debug_raw_loop_on"
+    const val KEY_FADE_HINT_SEEN = "practice_fade_hint_seen"
   }
 }
 

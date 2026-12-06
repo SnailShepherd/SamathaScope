@@ -141,6 +141,10 @@ data class ArtefactCalibrationUiState(
   val progress: Float
     get() = ((completedPrompts * ARTEFACT_PROMPT_SECONDS) + (ARTEFACT_PROMPT_SECONDS - remainingSec)) /
       (totalPrompts * ARTEFACT_PROMPT_SECONDS).toFloat()
+
+  /** Seconds left in the whole capture while it runs: the sit card's countdown in the clock's place. */
+  val totalRemainingSec: Int
+    get() = if (!running) 0 else (totalPrompts - completedPrompts - 1).coerceAtLeast(0) * ARTEFACT_PROMPT_SECONDS + remainingSec
 }
 data class UiState(
   val selectedTab: AppTab = AppTab.DASHBOARD,
@@ -206,7 +210,13 @@ data class UiState(
    * on a new calibration and when the session ends.
    */
   val baselineDrowsy: Boolean = false,
+  /** The sit's clock from Start, pauses left out, calibration and the capture included. */
   val sessionElapsedSec: Int = 0,
+  /**
+   * [sessionElapsedSec] at the sit's first scored window, where practice begins (after the baseline
+   * and any artefact capture). Null until then.
+   */
+  val practiceStartSec: Int? = null,
   /** True once the running session has scored a window; until then measured values show as dashes. */
   val hasScore: Boolean = false,
   /** The closing card after a session ends, until dismissed or a new session starts. */
@@ -273,14 +283,24 @@ data class UiState(
 
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
+  /** The one-time "Tap to show the controls" over a scene has been shown (remembered per install). */
+  val practiceFadeHintSeen: Boolean = false,
   /** Share of the last few windows (see RECENT_WINDOWS) that were contaminated, during a session. */
   val recentContaminatedShare: Float = 0f,
   /** Settings preview of the feedback sound: playing, and the value it plays at (0 restless, 1 settled). */
   val soundPreviewPlaying: Boolean = false,
   val soundPreviewValue: Float = 0.3f,
-  /** Shows the debug raw replay controls. */
+  /** Shows the debug loop controls. */
   val developerOptionsEnabled: Boolean = false,
-)
+) {
+  /**
+   * The practice clock: seconds since the first scored window, pauses left out. Null before it, while
+   * the baseline and any artefact capture run. The sit card, Practice, the notification and the
+   * closing card all count from here, so they agree.
+   */
+  val practiceElapsedSec: Int?
+    get() = practiceStartSec?.let { (sessionElapsedSec - it).coerceAtLeast(0) }
+}
 
 fun defaultVisibleMetrics(): Set<PlotType> = linkedSetOf(
   PlotType.MEDITATION_PROXY,

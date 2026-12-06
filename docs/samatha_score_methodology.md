@@ -16,11 +16,11 @@ Design goals:
 ## Abbreviations
 
 - `Dr`: Drift, how far attention has left the object, whatever the cause
-- `W`: Mind Wandering, the part of drift with faster-than-baseline alpha
+- `W`: Mind wandering, the part of drift with faster-than-baseline alpha
 - `Sk`: Sinking, the part of drift with slower-than-baseline alpha
 - `S`: Settledness, awake and resting on the object
 - `MP`: Meditation Proxy
-- `QC`: Quality Confidence
+- `QC`: Quality confidence
 - `zT`, `zA`, `zBl`, `zFa`: robust z-scores of log theta power, log alpha power, log low-beta power and alpha centroid
 - `s`: eyes-state sign, `-1` eyes closed, `+1` eyes open
 - `TBR`, `TAR`, `ABR`: theta/beta, theta/alpha and alpha/beta log ratios (recorded diagnostics)
@@ -29,13 +29,14 @@ Design goals:
 
 ## App workflow
 
-- `Dashboard`: headset connection, session control (eyes mode, the artefact-capture switch, pause and stop), raw EEG, metric explorer, diagnostics. In the sit card every line above Pause and Stop sits in a slot as tall as the tallest line it may hold (`ReservedSlot` in `UiComponents.kt`), so a state change, a pause or a note never moves the buttons; the baseline notes sit below them.
+- `Dashboard`: headset connection, sit control (eyes mode, the artefact-capture switch, pause and stop), raw EEG, metric explorer, diagnostics. The sit card counts down the calibration (`Calibrating · 56 s`) and the artefact capture (all seven tasks' remaining time, `ArtefactCalibrationUiState.totalRemainingSec`), then shows `Practising` over the practice clock, which starts at `0:00` with the first scored window (see the closing card below). In the sit card every line above Pause and Stop sits in a slot as tall as the tallest line it may hold (`ReservedSlot` in `UiComponents.kt`), so a state change, a pause or a note never moves the buttons; the baseline notes sit below them.
 - `Settings`, on a phone in two views (a tablet shows both side by side):
-  - `General`: the feedback source, appearance, recording and sharing, mains notch, developer options (debug replay; the choice to use the loop is remembered)
+  - `General`: `Feedback` (the feedback source), appearance, recording and sharing, mains notch, developer options (the debug loop; the choice to use it is remembered)
   - `Sound`: audio and its preview, sound levels, sound character, how the sound follows you, reset
-- `Learn`: glossary, formulas, caveats; `Foundations` in three groups (practice, brain and signal, texts and sources)
+- `Practice`: the Guide and the three scenes. Over a running scene the controls fade `5 s` after the last touch or change of scene; the first fade on an install shows "Tap to show the controls" for `4 s` (`practice_fade_hint_seen`). The top pill stays empty until practice begins, except for Paused and Headset lost.
+- `Learn`: each metric's meaning, what it rises (or falls) with, its formula and limits, in the order the Dashboard uses (`MetricGlossary.order`); `Foundations` in three groups (practice, brain and signal, texts and sources)
 
-The plot window sits under the metric plot on the Dashboard. The feedback source, which drives both the sound and the Practice scenes, is chosen in Settings (General, `Session`) from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
+The plot window sits under the metric plot on the Dashboard. The feedback source, which drives both the sound and the Practice scenes, is chosen in Settings (General, `Feedback`) from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
 
 ## Signal intake (`ThinkGearParser.kt`, `EegStream.kt`)
 
@@ -180,7 +181,7 @@ Scores:
 
 ```text
 Dr = sigmoid( zT + s*zA - 0.5*zBl )    Drift: attention has left the object, towards thought or towards sleep
-W  = Dr * sigmoid( zFa )                Mind Wandering: the part of drift with faster alpha
+W  = Dr * sigmoid( zFa )                Mind wandering: the part of drift with faster alpha
 Sk = Dr * sigmoid( -zFa )               Sinking: the part of drift with slower alpha
 S  = sigmoid( -s*zA - 0.5*zT )          Settledness: awake and resting on the object
 ```
@@ -244,7 +245,7 @@ Displayed state:
 
 ## Plots, audio, recording
 
-Closing card (`SessionStats` in `WindowScore.kt`): after a sit with at least `30 s` of practice, the Dashboard shows the practice time, the time in the displayed `SETTLED` state (the interval since the previous scored window, summed over settled windows) and the number of returns: settled windows that follow a `MIND_WANDERING`, `SINKING` or `OFF_OBJECT` window with no settled window between. Lines that would read zero are omitted. Practice time runs from the first scored window, so the baseline and the artefact capture don't count, and pauses are left out. It is said in seconds under a minute, then in minutes rounded to the nearest one, and from an hour as hours and minutes. Until the running session scores its first window, the Dashboard shows dashes rather than values.
+Closing card (`SessionStats` in `WindowScore.kt`): after a sit with at least `30 s` of practice, the Dashboard shows the practice time, the time in the displayed `SETTLED` state (the interval since the previous scored window, summed over settled windows) and the number of returns: settled windows that follow a `MIND_WANDERING`, `SINKING` or `OFF_OBJECT` window with no settled window between. Lines that would read zero are omitted. Practice time runs from the first scored window, so the baseline and the artefact capture don't count, and pauses are left out. The sit card's clock, the Practice pill and the notification show the same count (`UiState.practiceElapsedSec`), so they always agree with the closing card; the notification counts down the calibration and the artefact capture before it. It is said in seconds under a minute, then in minutes rounded to the nearest one, and from an hour as hours and minutes. Until the running sit scores its first window, the Dashboard shows dashes rather than values.
 
 Dropped headset link (`LinkHold.kt`): a Bluetooth socket that closes during a sit holds the sit rather than ending it.
 - The sit pauses, unless it already was. The paused time is left out of the clock, and `SessionStats` marks a gap on resume, as for any pause.
@@ -264,16 +265,16 @@ Audio (`FeedbackAudio.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `Soundscap
 
 - the feedback sound is the soundscape, on a streaming engine (`PcmStreamEngine`) that owns mute, fade-in and fade-out; it runs at urgent-audio priority with a `200 ms` buffer
 - the engine is created for the session and muted during calibration, artefact capture and pauses
-- it holds audio focus; if another app takes it (a call, a video), the session pauses
+- it holds audio focus; if another app takes it (a call, a video), the sit pauses
 - stop, disconnect, audio-off and app shutdown fade the noise out over `0.6 s`
 
 - soundscape: the feedback value, eased over `3 s`, sets
-  - noise-bed level `-D * (1 - (1 - v)^c)` dB, with `D` the chosen fade (default `22 dB`) and `c` the curve (default `1.3`; above `1` fades early): brown, pink or white noise (each normalised to about the same loudness) through two cascaded `2.4 kHz` low-passes, then a texture: *Steady* (`900 Hz` low-pass), *Wind* (two band-pass resonances at `200-1100 Hz` and `650-1950 Hz` drifting at random, plus gusts; restlessness speeds them up and deepens the gusts) or *Waves* (swells every `6.5-12.5 s`, slower when settled, with the low-pass opening from `350 Hz` to `1.5 kHz` at each crest). A slow level control (`1.2 s`) holds the bed at a fixed perceived loudness (the geometric mean of the A-weighted and the plain power, i.e. halfway in dB), after a per-colour correction for the expected change (wind resonances weighted by `f^(0.5 - 2*tilt)`, wave openings by `(750 / cutoff)^tilt`), and the texture adds only a `0.84-1` swell: half-second levels stay within about `4 dB`, so waves and wind are heard as movement in colour. Filters are topology-preserving state-variable filters.
+  - noise-bed level `-D * (1 - (1 - v)^c)` dB, with `D` the chosen fade (default `22 dB`) and `c` the curve (default `1.3`; above `1` fades early; Settings shows it as *When it fades*, Early to Late, with the slider mirrored so its left end is the largest `c`): brown, pink or white noise (each normalised to about the same loudness) through two cascaded `2.4 kHz` low-passes, then a texture: *Steady* (`900 Hz` low-pass), *Wind* (two band-pass resonances at `200-1100 Hz` and `650-1950 Hz` drifting at random, plus gusts; restlessness speeds them up and deepens the gusts) or *Waves* (swells every `6.5-12.5 s`, slower when settled, with the low-pass opening from `350 Hz` to `1.5 kHz` at each crest). A slow level control (`1.2 s`) holds the bed at a fixed perceived loudness (the geometric mean of the A-weighted and the plain power, i.e. halfway in dB), after a per-colour correction for the expected change (wind resonances weighted by `f^(0.5 - 2*tilt)`, wave openings by `(750 / cutoff)^tilt`), and the texture adds only a `0.84-1` swell: half-second levels stay within about `4 dB`, so waves and wind are heard as movement in colour. Filters are topology-preserving state-variable filters.
   - drops `1.5 + 22 * (1 - v)` per second, each a short noise burst exciting fixed-pitch resonances, with no pitch glide, through a `2.8 kHz` low-pass: *Bamboo* (a struck hollow tube: `420-800 Hz`, Q `30-40`, plus a mode at about `3x`, as in a tube closed at one end, and a short `2.4 kHz` click), *Tent* (`300-900 Hz`, Q `2.5-5`, a dry tap), *Tuned* (`3, 4, 6 or 8` times the drone root, Q `70-110`, with a kalimba-like overtone at `5.4x`); per-kind gains match their loudness
   - drops also soften by half the bed's fade in dB
   - drone: root, fifth and octave, plus the twelfth, double octave and the fifth above it, which open as `smoothstep(0.35, 0.9, v)` eased over `4 s`; detuning `0.012 * (1 - v)` per partial (beating when restless, pure intervals when settled); each partial breathes on its own slow cycle (`0.03-0.11 Hz`)
   - *Steady*'s low-pass moves from `1.5 kHz` when restless to `450 Hz` when settled
-  - the easing time is `1.5`, `3` or `6 s` (follows quickly, gently or slowly)
+  - the easing time is `1.5`, `3` or `6 s` (*Response*: Quickly, Steadily or Slowly; Steadily is the default)
   - overall volume is `gMaxDb`; part levels are multipliers set in whole dB (`-40` to `+6`, or off)
 
 ## Practice scenes (`practice/`)
@@ -306,7 +307,7 @@ Recording (`SessionRecorder.kt`, `SessionExport.kt`):
 - `features.csv`: per window, the eyes state (`eyes_mode`), wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, `zT`, `zA`, `zBl`, `zFa`, the alpha centroid, `Dr`, `W`, `Sk`, `S`, raw and smoothed probabilities, raw and displayed labels, feedback source and value
 - `practice_events.csv`: Practice scene events (`timestamp_ms,scene,event,value`), only when a scene ran
 - `meta.txt`: app version, start time, window length, eyes mode (and an `eyes_mode_switch` line for each switch), notch, feedback source; the baseline (median and MAD per feature, or `none_provisional`) when calibration ends; end time and duration
-- *Share last session* zips the newest session folder for Android's share sheet
+- *Share last sit* zips the newest session folder for Android's share sheet
 
 ## Rationale
 

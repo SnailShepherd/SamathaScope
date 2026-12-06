@@ -72,7 +72,7 @@ data class SoundscapeSettings(
   val droneLevel: Float = 1f,
   val chimeLevel: Float = 1f,
   val droneRoot: DroneRoot = DroneRoot.A2,
-  val responseSec: Float = RESPONSE_GENTLE,
+  val responseSec: Float = RESPONSE_STEADY,
   val bedSettledDropDb: Float = 22f,
   val bedCurve: Float = 1.3f,
 ) {
@@ -88,7 +88,7 @@ data class SoundscapeSettings(
 
     /** Named choices the Settings screen offers for [responseSec]. */
     const val RESPONSE_QUICK = 1.5f
-    const val RESPONSE_GENTLE = 3f
+    const val RESPONSE_STEADY = 3f
     const val RESPONSE_SLOW = 6f
 
     /** Noise colours offered for the bed; blue is too hissy for a long sit. */

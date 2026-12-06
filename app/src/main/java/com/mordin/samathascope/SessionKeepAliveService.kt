@@ -167,20 +167,37 @@ class SessionKeepAliveService : Service() {
         .setWhen(holdEnds)
         .addAction(action(SessionCommand.STOP, R.string.stop_session))
       notice.paused -> builder
-        .setContentTitle(getString(R.string.session_notification_paused, clock((notice.elapsedMs / 1000L).toInt())))
+        .setContentTitle(
+          notice.practiceElapsedMs?.let { getString(R.string.session_notification_paused, clock((it / 1000L).toInt())) }
+            ?: getString(R.string.sit_paused)
+        )
         .setShowWhen(false)
         .addAction(action(SessionCommand.RESUME, R.string.resume_session))
         .addAction(action(SessionCommand.STOP, R.string.stop_session))
-      else -> builder
-        .setContentTitle(getString(if (notice.calibrating) R.string.session_notification_calibrating else R.string.sit_sitting))
-        // The sit's own clock, counting on in the shade without an update every second.
-        .setShowWhen(true)
-        .setUsesChronometer(true)
-        .setWhen(if (notice.running) notice.atWallMs - notice.elapsedMs else System.currentTimeMillis())
-        .addAction(action(SessionCommand.PAUSE, R.string.pause_session))
-        .addAction(action(SessionCommand.STOP, R.string.stop_session))
+      else -> {
+        builder
+          .setContentTitle(getString(runningTitle(notice)))
+          .addAction(action(SessionCommand.PAUSE, R.string.pause_session))
+          .addAction(action(SessionCommand.STOP, R.string.stop_session))
+        // The app's own clock, running on in the shade without an update every second: a countdown
+        // through calibration and the capture, then practice time from 0:00.
+        val phaseEnds = notice.phaseEndsAtWallMs
+        val practiceMs = notice.practiceElapsedMs
+        when {
+          phaseEnds != null -> builder.setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setWhen(phaseEnds)
+          practiceMs != null -> builder.setShowWhen(true).setUsesChronometer(true).setWhen(notice.atWallMs - practiceMs)
+          // Between the end of the lead-in and the first scored window: no clock yet.
+          else -> builder.setShowWhen(false)
+        }
+      }
     }
     return builder.build()
+  }
+
+  private fun runningTitle(notice: SessionNotice): Int = when {
+    notice.calibrating -> R.string.session_notification_calibrating
+    notice.capturing -> R.string.artifact_calibration_title
+    else -> R.string.sit_sitting
   }
 
   private fun action(command: SessionCommand, label: Int): Notification.Action {

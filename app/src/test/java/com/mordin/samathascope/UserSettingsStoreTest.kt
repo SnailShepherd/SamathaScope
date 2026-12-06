@@ -22,6 +22,7 @@ class UserSettingsStoreTest {
       autoEyesMode = false,
       artefactCaptureAfterBaseline = true,
       debugRawLoopOn = true,
+      practiceFadeHintSeen = true,
     )
 
     UserSettingsStore(memory).save(settings)

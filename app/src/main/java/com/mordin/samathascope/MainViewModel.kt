@@ -77,6 +77,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       themeMode = initialSettings.themeMode,
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
       practiceScene = initialSettings.practiceScene,
+      practiceFadeHintSeen = initialSettings.practiceFadeHintSeen,
       eyesChoice = rememberedEyesChoice,
       artefactCaptureOn = initialSettings.artefactCaptureAfterBaseline,
       soundscape = initialSettings.soundscape,
@@ -143,6 +144,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         artefactCaptureAfterBaseline = state.artefactCaptureOn,
         soundscape = state.soundscape,
         debugRawLoopOn = state.debugRawLoopEnabled,
+        practiceFadeHintSeen = state.practiceFadeHintSeen,
       )
     )
   }
@@ -180,9 +182,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val sessionStats = SessionStats()
 
   private var sessionStartMs: Long = 0L
-  // The sit's clock (seconds, pauses left out) at its first scored window: practice begins there,
-  // after the baseline and any artefact capture. The closing card counts from it.
-  private var practiceStartElapsedSec: Int? = null
   private var pausedAtMs: Long = 0L
   private var pausedAccumMs: Long = 0L
   private var sessionJob: Job? = null
@@ -240,7 +239,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     viewModelScope.launch {
       _ui
-        .map { listOf(it.sessionRunning, it.sessionPaused, it.calibrating, it.stopUndoUntilMs != null, it.linkHoldUntilMs) }
+        .map {
+          listOf(
+            it.sessionRunning,
+            it.sessionPaused,
+            it.calibrating,
+            it.artefactCalibrationState.running,
+            it.practiceStartSec != null,
+            it.stopUndoUntilMs != null,
+            it.linkHoldUntilMs,
+          )
+        }
         .distinctUntilChanged()
         .collect { SessionControl.publish(synchronized(lock) { sessionNoticeLocked() }) }
     }
@@ -252,12 +261,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val now = nowMs()
     val wallNow = System.currentTimeMillis()
     val pausedFor = if (ui.sessionPaused && pausedAtMs > 0L) now - pausedAtMs else 0L
+    val elapsedMs = (now - sessionStartMs - pausedAccumMs - pausedFor).coerceAtLeast(0L)
+    val capturing = !ui.calibrating && ui.artefactCalibrationState.running
+    // Both lead-in phases count down to their end; a pause republishes on resume, so the end moves on.
+    val phaseRemainingMs = when {
+      ui.calibrating -> calibration.remainingMs()
+      capturing -> {
+        val promptsLeft = (artefactPromptOrder.size - artefactPromptIndex).coerceAtLeast(0)
+        val intoPrompt = if (ui.sessionPaused && pausedAtMs > 0L) pausedAtMs - artefactPromptStartMs else now - artefactPromptStartMs
+        (promptsLeft * ARTEFACT_PROMPT_SECONDS * 1000L - intoPrompt).coerceAtLeast(0L)
+      }
+      else -> null
+    }
     return SessionNotice(
       running = true,
       paused = ui.sessionPaused,
       calibrating = ui.calibrating,
+      capturing = capturing,
       stopPending = ui.stopUndoUntilMs != null,
-      elapsedMs = (now - sessionStartMs - pausedAccumMs - pausedFor).coerceAtLeast(0L),
+      practiceElapsedMs = ui.practiceStartSec?.let { (elapsedMs - it * 1000L).coerceAtLeast(0L) },
+      phaseEndsAtWallMs = phaseRemainingMs?.let { wallNow + it },
       atWallMs = wallNow,
       linkHoldEndsAtWallMs = ui.linkHoldUntilMs?.let { wallNow + (it - now) },
     )
@@ -641,7 +664,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       artefactPromptStartMs = 0L
 
       sessionStartMs = nowMs()
-      practiceStartElapsedSec = null
       pausedAtMs = 0L
       pausedAccumMs = 0L
 
@@ -682,6 +704,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           baselineProvisional = false,
           baselineDrowsy = false,
           sessionElapsedSec = 0,
+          practiceStartSec = null,
           meditationProxy = 0f,
           settledness = 0f,
           control = 0f,
@@ -821,8 +844,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // The closing card, for a sit long enough to have one.
     val ran = _ui.value.sessionRunning
     // Practice time: from the first scored window, so the baseline and the artefact capture don't
-    // count as practice. Pauses are already left out of the clock.
-    val practiced = practiceStartElapsedSec?.let { (_ui.value.sessionElapsedSec - it).coerceAtLeast(0) } ?: 0
+    // count as practice. Pauses are already left out. The same count the sit card's clock shows.
+    val practiced = _ui.value.practiceElapsedSec ?: 0
     // Only for a sit with enough practice after calibration to say something about.
     val summary = if (ran && practiced >= SUMMARY_MIN_SECONDS && _ui.value.hasScore) {
       SessionSummary(
@@ -854,7 +877,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update { it.copy(recordedSessionAvailable = true) }
     }
     recorder = null
-    practiceStartElapsedSec = null
     _neuroInput.value = null
     autoEyesJob?.cancel()
     autoEyesJob = null
@@ -882,6 +904,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         baselineProvisional = false,
         baselineDrowsy = false,
         sessionElapsedSec = 0,
+        practiceStartSec = null,
         hasScore = false,
         sessionSummary = summary ?: it.sessionSummary,
         audioRunning = false,
@@ -1252,6 +1275,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     persistUserSettings()
   }
 
+  /** The one-time hint over a scene ("Tap to show the controls") has shown; it won't again. */
+  fun markPracticeFadeHintSeen() = synchronized(lock) {
+    if (_ui.value.practiceFadeHintSeen) return@synchronized
+    _ui.update { it.copy(practiceFadeHintSeen = true) }
+    persistUserSettings()
+  }
+
   /** Starts the guided artefact capture. Called with [lock] held, when the baseline ends. */
   private fun startArtefactCaptureLocked() {
     calibration.resetArtefactCapture()
@@ -1534,8 +1564,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     _ui.update { it.copy(recentContaminatedShare = contaminatedShare) }
     sessionStats.add(smoothed.meditationProxy, atMs = now, state = smoothed.displayedState)
     if (!_ui.value.hasScore) {
-      practiceStartElapsedSec = _ui.value.sessionElapsedSec
-      _ui.update { it.copy(hasScore = true) }
+      // Practice begins here: the clock everywhere restarts from 0:00.
+      _ui.update { it.copy(hasScore = true, practiceStartSec = it.sessionElapsedSec) }
     }
     metricHistory.add(smoothed.metricHistorySample(_ui.value.meditation, _ui.value.attention))
     // Scrolled back: keep the view on the same stretch of the session while new points arrive.

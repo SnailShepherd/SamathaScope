@@ -6,7 +6,7 @@ The whole app again, after the eighteen fixes of the 5 December critique ([repor
 
 **Score: 30/40 (Good).** Previous runs: 24/40 on 21 November, 27/40 on 5 December.
 
-**Update, same day:** the two P1 findings are fixed. Each has a "Fixed" note below, with after-fix screenshots 34–45. The score above is from before the fixes.
+**Update, same day:** the two P1 findings are fixed, and then the six P2 findings (3–8) with finding 12 and most of 13; finding 10 was fixed in passing. Each has a "Fixed" note below, with after-fix screenshots 34–45 for P1 and 46–68 for P2. The score above is from before the fixes. Still open: 9, 11 and the plot windows in 13.
 
 ## Summary
 
@@ -186,6 +186,30 @@ Help that is wrong teaches the user not to trust the app, and this app asks to b
 |---|---|
 | ![Clock at 3:07](shots/12-stop-pending-dashboard.png) | ![Closing card](shots/13-closing-dashboard.png) |
 
+> **Fixed.** The clock counts practice: it starts at 0:00 with the first scored window. The closing line reads the same count (`practiceElapsedSec` in [UiState.kt](../../app/src/main/java/com/mordin/samathascope/UiState.kt)), so the two can't disagree.
+> - **Calibration** keeps its own countdown, "Calibrating · 56 s", now written the same way on both tabs.
+> - **The artefact capture** reads "Artefact capture" over its own countdown: the time left in all seven tasks. Its task box under the buttons no longer repeats the heading.
+> - **Then "Practising", from 0:00.**
+> - **The notification** shows "Calibrating" or "Artefact capture" over a countdown, then "Practising" counting up from 0:00. Paused reads "Paused · 1:59" from the practice clock, or just "Paused" before practice.
+> - **Practice's top pill** shows nothing until practice begins, except Paused or Headset lost; then the practice clock.
+> - **On the phone, one sit with the capture ticked:**
+>   - "Calibrating · 56 s", then "Artefact capture" counting down: 0:29 at task 3 of 7 with 5 s left.
+>   - "Practising 0:02" at the first read after the capture. Pause and Stop kept their bounds through the switch.
+>   - Stopped at 2:06: "You practised for 2 minutes".
+>   - The notification read "Calibrating 00:41", "Artefact capture 00:09", "Practising 00:58" (the card said 0:58 at the same moment), and "Paused · 1:59".
+>   - A second sit, stopped during the capture, had no practice time and showed no closing card, as before.
+> - **Tests:**
+>   - `PracticeClockTest` covers the practice count (null until scored, never negative) and the capture's time left.
+>   - `SitCardLayoutTest` gains the capture: the countdown, then 0:00 when practice starts, with Pause and Stop holding still throughout, at 100 % and 150 % text.
+>
+> | Calibrating, notification | Practice while calibrating: no pill | The capture (light) | Capture, notification |
+> |---|---|---|---|
+> | ![Calibrating 00:40](shots/49-fixed-notice-calibrating.png) | ![No pill, no Reset](shots/50-fixed-practice-calibrating.png) | ![Artefact capture over its countdown](shots/51-fixed-light-capture.png) | ![Artefact capture 00:08](shots/52-fixed-notice-capture.png) |
+>
+> | Practising | Practising, notification | Paused, notification | The end |
+> |---|---|---|---|
+> | ![Practising 0:38](shots/53-fixed-practising.png) | ![Practising 00:58](shots/54-fixed-notice-practising.png) | ![Paused · 1:59](shots/55-fixed-notice-paused.png) | ![You practised for 2 minutes](shots/56-fixed-closing-2-minutes.png) |
+
 #### 4. Learn reads like generated documentation
 
 This is the largest finding. The same patterns recur across the twelve Foundations cards, the four Metrics cards and the thirteen metric entries:
@@ -249,6 +273,53 @@ This is the largest finding. The same patterns recur across the twelve Foundatio
 |---|---|---|
 | ![290-word card](shots/23-learn-reward.png) | ![Key terms](shots/24-learn-key-terms.png) | ![Calibration and capture cards](shots/27-learn-calibration-artefact.png) |
 
+> **Fixed.** Learn, the metric glossary and the Guide carry the Appendix A text, with the changes listed here.
+> - **Real lists.** A Learn body splits on blank lines, and paragraphs that start with "•" become one list ([`LearnList`](../../app/src/main/java/com/mordin/samathascope/LearnTab.kt)):
+>   - a drawn dot, and list semantics, so TalkBack hears "list, 5 items"
+>   - the lead-in before the colon in semibold, but only when every item has one, so "What the readings assume" stays plain
+> - **The metric card** is one component on the Dashboard and in Learn ([`MetricExplainer`](../../app/src/main/java/com/mordin/samathascope/UiComponents.kt)). In order:
+>   1. name, abbreviation and a small outlined tag
+>   2. the meaning
+>   3. "Rises with: …"; for Alertness "Falls with: …"; for the eSense scores and Live signal "Source: …"
+>   4. in Learn, the longer meaning
+>   5. the formula and its terms
+>   6. in Learn, "Limits: …"
+> - **The tag** reads "Feedback source" or "Plot only" (your decision). Appendix A's "Drives the sound and scenes" became the line under the dropdown in Settings.
+> - **Formulas** use the names as shown: "QC = 1 − Artefact score", "… × Quality confidence".
+> - **The two sutta lines were checked against their pages** before they shipped, and both changed:
+>   - **AN 11.2 (Ṭhānissaro's "An Act of Will"):** "No act of will is needed: virtue leads to freedom from remorse, then joy, rapture, calm, ease and concentration, and on to release." Appendix A started the chain at gladness and ended it at stillness; the sutta runs from virtue to release.
+>   - **AN 4.41:** "Four ways to develop concentration; one is knowing feelings, perceptions and thoughts as they arise, stay and pass." Appendix A named thoughts only.
+> - **The link labels are shorter,** such as "With Each and Every Breath, Ṭhānissaro Bhikkhu (dhammatalks.org)".
+> - **The score card** says "Settings → Feedback", after the rename in finding 12.
+> - **The Guide:**
+>   - "leaflets" throughout the fern, as in "Leaflets stirring in the wind", whose line reads "Restlessness: the leaflets go still as you settle."
+>   - the Tower's three mists named apart
+>   - the new "Return is the practice" line
+>   - the Flame's unlit line says "No sit running"
+> - **Typography:** no string has an em dash, and dB values use a true minus ("−35 dB").
+> - **On the phone:** both Learn views, every card, read through. Checked closely:
+>   - the Meditation Proxy card (tag, "Rises with", formula, "Limits")
+>   - eSense Meditation's "Source" line
+>   - Key terms and the texts as lists
+>   - Sources, each link with its line
+>   - the Guide in the light theme
+> - **Tests:**
+>   - `HelpTextTest` now also fails if anything a person reads says any of these: "session", "simply", "perfectly normal", "for educational transparency", "deep dive", "pinna", "replay", "saved EEG", "this repo", or has an em dash.
+>   - `MetricGlossaryTest` fails if:
+>     - a "Rises with" clause starts upper case or ends with a full stop
+>     - "What usually raises it" comes back
+>     - a name isn't in sentence case
+>     - a formula uses an old name
+>   - `LearnBlocksTest` checks the list splitting, and that no Learn body leaves a bullet inside a paragraph.
+>
+> | A metric card | eSense: "Source" | Key terms |
+> |---|---|---|
+> | ![Meditation Proxy card](shots/59-fixed-learn-mp-card.png) | ![eSense Meditation card](shots/60-fixed-learn-esense.png) | ![Key terms as a list](shots/61-fixed-learn-key-terms.png) |
+>
+> | From the early texts | Sources | Metrics, light |
+> |---|---|---|
+> | ![The texts as a list](shots/62-fixed-learn-texts.png) | ![Each source says what it is](shots/63-fixed-learn-sources.png) | ![Choose a metric](shots/67-fixed-light-learn-metrics.png) |
+
 #### 5. Short status and helper lines are written as prose
 
 You asked for this: short information should be one line in the interface, with grammar cut where it adds nothing. Most helper lines are two sentences where one fragment would do, and many wrap to a second line on a phone:
@@ -273,6 +344,28 @@ You asked for this: short information should be one line in the interface, with 
 |---|---|
 | ![Two-sentence ready line](shots/01-ready-debug.png) | ![Three-line pill over the art](shots/14-flame-idle.png) |
 
+> **Fixed.** Every row of Appendix B is in, written to the house style.
+> - **Some lines differ from Appendix B,** for one of three reasons:
+>   - the line still ran past 45 characters
+>   - it met a name from finding 6
+>   - it lives in an ⓘ dialog, which keeps whole sentences
+>
+>   They are listed under [Lines changed from Appendix B](#lines-changed-from-appendix-b).
+> - **Every short line fits one line.** The longest is 45 characters: "Soften face and jaw · check the headset's fit".
+> - **Kept longer on purpose:**
+>   - the plot hint, at 49 characters; it fits one line on the phone at its small size
+>   - the short-calibration and drowsy notes below the buttons, which are advice
+>   - the wrong-rate error
+> - **On the phone:** the ready line, the Eyes lines, the artefact switch, the Headset card and the plot hint each sat on one line, in both themes.
+> - **Tests:** `ShortLinesTest` checks 67 short lines, with their placeholders filled. Each must:
+>   - fit in 45 characters, on one line
+>   - have no closing full stop
+>   - not join two sentences with a full stop
+>
+> | Ready, with the debug loop |
+> |---|
+> | ![Debug loop · no headset needed](shots/46-fixed-dashboard-idle.png) |
+
 #### 6. One thing, many names
 
 A short glossary, applied everywhere a person reads:
@@ -289,6 +382,25 @@ A short glossary, applied everywhere a person reads:
 - **Why it matters:** Each extra name is a small doubt: is "the session" the same thing as "the sit"?
 - **Command:** `/impeccable clarify`
 
+> **Fixed.** One name per thing, everywhere a person reads.
+> - **Sit.** No string a person reads says "session"; it stays in exported files and in the code. On screen:
+>   - "Start" on both tabs
+>   - "Sit ending" while a stop is pending
+>   - "Share last sit", and the share sheet's "Share a SamathaScope sit"
+>   - the notification channel "Sits in progress", with the same channel id, so Android keeps your notification settings
+> - **Debug loop.** It names the Headset card's line, the Settings section and its checkbox ("Use the debug loop"). Its states read "Debug loop playing", "Loop saved · 60 s" and "Debug loop on · untick it to use the headset".
+> - **Live signal** for the stream; "Linked" for the Bluetooth link ("Linked · waiting for signal").
+> - **Feedback source** in Settings (Feedback › Feedback source) and on the explainer's tag; "the feedback" in prose.
+> - **Metric names in sentence case:** "Frontal tension", "Quality confidence", "Artefact score", "Mind wandering". This holds on the chips, in Signal details, in Learn and in the formulas. Meditation Proxy and the eSense names keep their capitals (your decision).
+> - **"Calibrating · 56 s"** on both tabs.
+> - **Tests:**
+>   - `HelpTextTest` fails on "session", "replay" or "saved EEG" in anything a person reads.
+>   - `MetricGlossaryTest` fails on a Title Case name.
+>
+> | Settings: Feedback | Settings: the debug loop |
+> |---|---|
+> | ![Feedback › Feedback source](shots/64-fixed-settings-feedback.png) | ![Debug loop, with the reason under Capture](shots/65-fixed-settings-debug-loop.png) |
+
 #### 7. Arriving on a running scene, the controls are already gone
 
 - **What I saw:** After calibration ended on the Guide, I tapped Tower. The scene showed no clock, no Pause or Stop, and no hint that a tap brings them back. The 5 s fade had started when calibration ended, and the tap on the scene chip didn't count as a touch.
@@ -300,6 +412,23 @@ A short glossary, applied everywhere a person reads:
 | Arriving on the Tower mid-sit | After a tap |
 |---|---|
 | ![No controls](shots/07-tower-arrival-no-controls.png) | ![Controls back](shots/08-tower-controls.png) |
+
+> **Fixed.**
+> - **A change of scene counts as a touch.** Arriving on a scene mid-sit, the clock, Reset scene, Pause and Stop are there, and the 5 s fade starts afresh. A change of tab already did this, because the tab is composed anew.
+> - **The first fade ever** shows "Tap to show the controls" where the band was, for 4 s, then never again on this install.
+>   - The flag is `practice_fade_hint_seen`. It is set as the hint shows, so leaving mid-hint doesn't bring it back.
+>   - The hint doesn't show on the Guide. Nor does it show with TalkBack, where the controls never fade.
+> - **On the phone:** past calibration on the Guide, I tapped Tower.
+>   - The controls and the practice clock (1:15) were there.
+>   - About 6 s later they had faded and the hint was showing, and the flag was saved.
+>   - After a tap and a second fade, there was no hint.
+> - **Tests:** `PracticeControlsFadeTest` drives the clock by hand. It is instrumented, so it is compiled but not run.
+>   - The controls fade, come back on a change of scene, and the fade restarts.
+>   - The hint shows on the first fade and not on the second.
+>
+> | Arriving on the Tower mid-sit | The first fade |
+> |---|---|
+> | ![Controls and the practice clock](shots/57-fixed-tower-arrival.png) | ![Tap to show the controls](shots/58-fixed-tower-hint.png) |
 
 #### 8. The metric explainer and Signal details read as a dump
 
@@ -319,6 +448,31 @@ A short glossary, applied everywhere a person reads:
 |---|---|
 | ![Doubled frame](shots/03-explainer-doubled.png) | ![Dashes and a 50/50](shots/04-signal-details-idle.png) |
 
+> **Fixed.**
+> - **The explainer** is a row, then two or three lines:
+>   - the row: the colour dot, "Alertness (A)" and the outlined tag
+>   - the meaning
+>   - "Falls with: sinking, and nothing else"
+>   - the formula
+>
+>   The Dashboard shows this short card. Learn adds the longer meaning and the limits (finding 4).
+> - **One metric order everywhere,** the model's:
+>   1. Meditation Proxy, then its parts: Settledness, Control, Alertness
+>   2. the drift split: Drift, Mind wandering, Sinking
+>   3. the signal's quality: Frontal tension, Artefact score, Quality confidence
+>   4. the vendor's scores: eSense Meditation, eSense Attention
+>   5. Live signal
+>
+>   The Dashboard's chips are the same list without Quality confidence and Live signal (`MetricGlossary.order`, checked by `MetricGlossaryTest`).
+> - **Signal details:**
+>   - eSense Attention and eSense Meditation are two rows that read "—" until a sit scores.
+>   - The bars have no end dot and sit 4 dp under their labels.
+>   - The waiting badge is one line: "Readings appear once a sit is scored".
+>
+> | The explainer | Signal details, idle |
+> |---|---|
+> | ![Alertness (A), Feedback source, Falls with](shots/47-fixed-explainer-alertness.png) | ![Dashes, no end dots](shots/48-fixed-signal-details.png) |
+
 ### P3
 
 #### 9. Light theme: the top pills over the scenes are a grey smudge
@@ -333,6 +487,8 @@ The bottom band got paper in the light theme last time, but the clock pill, the 
 
 ![Squashed mark](shots/29-link-mark-squashed.png)
 
+> **Fixed in passing,** with the Sources rewrite in finding 4. A long label now wraps beside the mark, which keeps its 12 dp ([`LearnCard`](../../app/src/main/java/com/mordin/samathascope/LearnTab.kt)). The label is shorter too, and under it a line says what the source is. See shot 63 under finding 4.
+
 #### 11. "Paused" and "Session ending" at the same time
 
 While a stop can be undone, the Dashboard's label reads "Paused" and the row under it "Session ending"; Practice shows a "Paused" pill over the "Session ending" band. **Fix:** while a stop is pending, the label reads "Ending" (or nothing), so the card says one thing.
@@ -340,6 +496,8 @@ While a stop can be undone, the Dashboard's label reads "Paused" and the row und
 | Dashboard | Practice |
 |---|---|
 | ![Paused and Session ending](shots/12-stop-pending-dashboard.png) | ![Paused pill over the band](shots/15-flame-stop-pending.png) |
+
+*Still open.* The row now reads "Sit ending" (finding 6), but the label above it still reads "Paused" while a stop is pending.
 
 #### 12. Settings labels that repeat or don't scale
 
@@ -364,16 +522,38 @@ While a stop can be undone, the Dashboard's label reads "Paused" and the row und
 |---|---|---|
 | ![General](shots/17-settings-general.png) | ![Drops: Sound](shots/18-settings-sound-character.png) | ![Two near-identical titles](shots/19-settings-sound-follows.png) |
 
+> **Fixed,** with P2's words, as you decided.
+> - **Feedback › Feedback source,** with "Drives the sound and scenes" under the dropdown.
+> - **How the sound follows you › Response:** Quickly / Steadily / Slowly, with Steadily the default. The ⓘ explains all three.
+> - **The drop kind's label** is "Kind".
+> - **"When it fades" runs Early → Late.**
+>   - The slider shows the stored curve mirrored. The stored value keeps its meaning, so saved settings are unchanged.
+>   - On the phone, dragging towards Early raised the stored `soundscape_bed_curve` from 1.3 to 2.3. A larger value fades earlier (`bedLevelDb` in [SoundscapeEngine.kt](../../app/src/main/java/com/mordin/samathascope/SoundscapeEngine.kt)).
+> - **The checkboxes:** "Record each sit on this phone", "Mains hum filter (50/60 Hz)", "Sound during sits".
+> - **The disabled capture button** has the line "Turn off the loop to capture" under it.
+> - **The storage hint** says "kept with debug builds".
+> - **The Sound ⓘ texts are whole sentences,** as the house style asks of the ⓘ dialogs.
+> - **Tests:** `SettingsFormatTest` checks that the slider's left end is Early, and the true minus. `UserSettingsStoreTest` round-trips the hint flag from finding 7.
+> - **Noticed on the phone:** the Movement choice "Steady" sits in the same view as the response "Steadily". They are different settings, but they sound alike.
+>
+> | General | How the sound follows you |
+> |---|---|
+> | ![Feedback › Feedback source](shots/64-fixed-settings-feedback.png) | ![Early → Late, Steadily](shots/66-fixed-settings-follows.png) |
+
 #### 13. Smaller things
 
 - **The one reading during a sit is the smallest text on the card.** "Now" sits at the far left and "Settled" at the far right, both 12–14 sp, like a settings row. "Now · Settled" as one phrase under the clock would read as the card's second line. This goes with finding 1. *Fixed with finding 1.*
 - **While paused, the reading and its hint stay.** "Now: Signal contaminated · Soften the face and jaw…" shows under a paused clock, where no feedback is being given. Hide the reading while paused. *Fixed with finding 1.*
 - **The audio-focus pause note is in the error colour.** Another app playing audio is not an error; use the normal helper colour. *Fixed with finding 1: it now reads "Another app played sound", under the clock, in the helper colour.*
 - **The plot windows wrap three and two,** with the last row's buttons wider than the first's. Five compact buttons fit one row at 360 dp.
-- **Practice's Reset shows when idle and while calibrating,** and doesn't say what it resets. Your decision: show it only while a sit runs, labelled "Reset scene", with Undo in the pill as now.
-- **"Pinnae" in the Guide** is a botanist's word. Say "leaflets" (or "leaflets (pinnae)" once).
-- **The Tower has three different mists in the Guide:** at the start (calibration), "rolling in" (restlessness) and a "veil" (disturbed signal). Name them so they can be told apart (Appendix A).
-- **The Sources card's first two links** (AN 11.2, AN 4.41) are cited nowhere in the cards, and "(canonical reference)" doesn't say what they are. Your decision: keep them and say what each is (Appendix A).
+- **Practice's Reset shows when idle and while calibrating,** and doesn't say what it resets. Your decision: show it only while a sit runs, labelled "Reset scene", with Undo in the pill as now. *Fixed with P2: "Reset scene" shows once calibration is over, and Undo is unchanged. Shots 50 and 57.*
+- **"Pinnae" in the Guide** is a botanist's word. Say "leaflets" (or "leaflets (pinnae)" once). *Fixed with P2: "leaflets" throughout.*
+- **The Tower has three different mists in the Guide:** at the start (calibration), "rolling in" (restlessness) and a "veil" (disturbed signal). Name them so they can be told apart (Appendix A). *Fixed with P2: "Mist at the start", "Low cloud rolling in" and "A veil over everything". Shot 68.*
+- **The Sources card's first two links** (AN 11.2, AN 4.41) are cited nowhere in the cards, and "(canonical reference)" doesn't say what they are. Your decision: keep them and say what each is (Appendix A). *Fixed with P2, each line checked against its source (finding 4).*
+
+The plot windows are still open.
+
+![The Guide's Tower, light](shots/68-fixed-light-guide-tower.png)
 
 ## The session as an emotional journey
 
@@ -414,24 +594,24 @@ While a stop can be undone, the Dashboard's label reads "Paused" and the row und
 The plan, with your answers folded in:
 
 1. ~~**`/impeccable layout`: the sit card's fixed reading slot.** The buttons stop moving (1). Fold in "Now · Settled" as one phrase, and hide the reading while paused (13).~~ Done.
-2. **`/impeccable clarify`: the words, in three passes.**
-   1. Learn, the metric glossary and the Guide, rewritten from Appendix A, with the stale claims corrected (2, 4). *Partly done: the stale claims (2) are corrected, and the cards that held them carry their Appendix A text. The rest of Learn, the glossary and the Guide's per-scene lines remain (4).*
-   2. Every short line rewritten to the house style, from Appendix B (5).
-   3. One name per thing (6), and the Settings labels (12).
-3. **`/impeccable clarify`: the clock** (3) starts at 0:00 when practice begins.
-4. **`/impeccable onboard`: controls on arrival** at a running scene, and the one-time hint (7).
-5. **`/impeccable distill`: the explainer and Signal details** (8).
+2. ~~**`/impeccable clarify`: the words, in three passes.**~~ Done.
+   1. ~~Learn, the metric glossary and the Guide, rewritten from Appendix A, with the stale claims corrected (2, 4).~~
+   2. ~~Every short line rewritten to the house style, from Appendix B (5).~~
+   3. ~~One name per thing (6), and the Settings labels (12).~~
+3. ~~**`/impeccable clarify`: the clock** (3) starts at 0:00 when practice begins.~~ Done.
+4. ~~**`/impeccable onboard`: controls on arrival** at a running scene, and the one-time hint (7).~~ Done.
+5. ~~**`/impeccable distill`: the explainer and Signal details** (8).~~ Done.
 6. **`/impeccable polish`: the remaining polish.**
    - the light-theme pills (9)
-   - the squashed link mark (10)
-   - "Paused" with "Session ending" (11)
-   - the plot windows and Reset (13; the audio-focus colour went with finding 1)
-7. **Docs, as before:** README, `docs/samatha_score_methodology.md` (anything Learn's rewrite changes in wording that the doc shares), and a "Fixed" note per finding here with after-fix shots from 34.
+   - ~~the squashed link mark (10)~~ done with the Sources rewrite
+   - "Paused" with "Sit ending" (11)
+   - the plot windows (13); ~~Reset~~ done with P2
+7. **Docs, as before:** README, `docs/samatha_score_methodology.md` and a "Fixed" note per finding here. *Done for P1 (shots 34–45) and P2 (shots 46–68).*
 
 Tests to add with the fixes:
-- a unit test that every metric's "rises with" line starts with a lower-case clause, so the doubled frame can't come back
+- ~~a unit test that every metric's "rises with" line starts with a lower-case clause, so the doubled frame can't come back~~ Done: `MetricGlossaryTest`.
 - ~~an instrumented check that Pause keeps its bounds when the state flips to contaminated~~ Done: `SitCardLayoutTest`, which covers every in-sit change at two text sizes.
-- a string-length check that the short lines in Appendix B fit 45 characters
+- ~~a string-length check that the short lines in Appendix B fit 45 characters~~ Done: `ShortLinesTest`.
 
 ## Decisions recorded
 
@@ -448,14 +628,20 @@ Tests to add with the fixes:
   - **The reading goes under the clock,** and is hidden while paused.
   - **The cards with wrong claims took their Appendix A text now,** rather than a minimal correction to be rewritten again in finding 4.
   - **While the link is lost the headline reads "Headset lost".** The line under it carries "Reconnecting" and the countdown. The notification and the Practice pill keep "Headset lost · reconnecting".
-- **Still open, made in this report and open to change:**
-  - restarting the fade on a change of scene, and the one-time "Tap to show the controls"
-  - Quickly / Steadily / Slowly
-  - Early → Late
-  - sentence case for metric names (the vendor's eSense names keep their capitals)
-  - the per-line wording in Appendix B
+- **P2, decided before the fixes:**
+  - **The capture:** the sit card reads "Artefact capture" over the capture's own countdown, then "Practising" from 0:00. Practice starts at the first scored window.
+  - **The notification:** a countdown during calibration and the capture, then the clock from 0:00.
+  - **Practice's top pill:** nothing until practice begins, except Paused or Headset lost.
+  - **The explainer's tag:** "Feedback source" or "Plot only".
+  - **Metric names:** sentence case. Meditation Proxy and the eSense names keep their capitals.
+  - **Settings:** its lines and the finding-12 labels came with P2, including Quickly / Steadily / Slowly and Early → Late.
+  - **The fade hint:** "Tap to show the controls", once per install. A change of scene restarts the fade.
+  - **Appendix B:** used as written, with every change listed under [Lines changed from Appendix B](#lines-changed-from-appendix-b).
+- **Made while fixing, open to change:**
+  - The Dashboard's capture box lost its "Artefact capture" heading, since the line over the clock now says it.
+  - The Headset card's helper reads "Ready to start" and "In use by the sit" rather than a second "Live signal", which its state line already shows.
 - **Off-limits, as before:** the artwork of the three scenes.
-- **Scope:** the report was review and plan only; the P1 fixes followed the same day.
+- **Scope:** the report was review and plan only; the P1 and P2 fixes followed the same day.
 
 ## What testing changed on the phone
 
@@ -472,6 +658,21 @@ Tests to add with the fixes:
 - Practice is back on the Guide.
 - Every other setting matches the copy taken before, apart from the raw plot's auto-scaled range.
 - The phone was found locked. It was unlocked by you, not by me. The app was opened by an intent, not a tap. Before each batch of taps I checked that it was the app in front.
+
+**Checking the P2 fixes:**
+- The settings were copied off the phone first and written back at the end. Afterwards the file matched the copy byte for byte.
+  - That undid the test changes: the Light theme, the fade slider moved to 2.3, the artefact switch ticked and the Meditation Proxy line shown on the plot.
+  - It also cleared the hint flag, so "Tap to show the controls" will show you once.
+- Two debug-loop sits were run, both with the artefact capture.
+  - The first ran 2:06 of practice and was stopped. Settings showed it as "Last recording: 6 Dec, 19:02".
+  - The second was stopped during the capture.
+  - Recording is on, so the second may be on the phone too.
+- The phone was found locked and was unlocked by you. The app was opened by an intent. Before each batch of taps I checked that it was the app in front.
+- After your interruption, Android's USB settings screen was in front and no sit was running.
+  - I didn't touch that screen and brought the app back by an intent.
+  - The USB mode is file transfer, as the shade showed before.
+- The shade shots are cropped to the app's own notification.
+- The headset's pairing and the app's permissions were not touched.
 
 ---
 
@@ -689,3 +890,37 @@ To the house style in finding 5: one line, fragments, " · " between two facts, 
 | Share sheet title | Share SamathaScope session | Share a SamathaScope sit |
 | Learn, eyes card | Sessions started from the Practice tab always count as eyes open. | Practice sits always count as eyes open. *(Appendix A)* |
 | Practice reset | Reset *(idle, calibrating and running)* | Reset scene *(running only)* |
+
+### Lines changed from Appendix B
+
+Every other row shipped as written. These differ, each for the reason given.
+
+| Where | Appendix B | Shipped | Why |
+|---|---|---|---|
+| Eyes, calibrating | Calibration records both · your choice applies after | Calibration records both · then your choice | 51 characters; wrapped |
+| Artefact switch line | Learns your blinks and face tension · baseline unaffected | Learns your blinks and face tension | 57 characters; Learn says the baseline is untouched |
+| Artefact saved | Artefact capture saved · thresholds fitted to you | Capture saved · thresholds fitted to you | 49 characters |
+| Audio-focus pause | Paused: another app played sound | Another app played sound | P1: it sits under the large "Paused" |
+| Link hold | Switch it back on · the sit ends in 45 s without it | Reconnecting · the sit ends in 45 s, over "Switch the headset back on if it went off." | P1: the countdown and the advice are two lines |
+| Plot hint | Tap a name to show it · hold to explain · drag to look back | Tap to show · hold to explain · drag to look back | 59 characters; the shipped line is 49 and fits one line at its small size |
+| Reliability, contaminated | Contaminated: blinks, tension or poor contact · feedback paused | Contaminated · feedback paused | 63 characters; the hint under the reading names the causes |
+| Metric source, eligible | *(tag)* Drives the sound and scenes | *(tag)* Feedback source | Your decision; the Settings line keeps "Drives the sound and scenes" |
+| Headset, live | Live signal | Ready to start | The card's state line already says "Live signal" |
+| Headset, live in a sit | Live signal | In use by the sit | The same |
+| Headset, disconnected | Connect the headset, then wait for live signal | Connect the headset · wait for live signal | 46 characters |
+| Headset, debug loop | Debug loop in place of the headset · untick it to reconnect | Debug loop on · untick it to use the headset | 59 characters |
+| Settings, nothing to share | Nothing recorded yet · turn on recording first | No recordings yet · turn on recording first | 46 characters |
+| Settings, share helper | Zips the last recording and opens Share | Zips the last recording and opens Share. | An ⓘ text, so a sentence |
+| Settings, notch helper | For when line noise in Signal details stays high | Removes mains hum before the signal is analysed. Turn it on if line noise in Signal details stays high. | An ⓘ text; it also says what the filter does |
+| Settings, soundscape | Tune each part under Sound levels | Tune each part under Sound levels. | An ⓘ text |
+| Settings, preview | Hear these settings · slide from restless to settled | Plays these settings. Slide from restless to settled to hear the change. | An ⓘ text |
+| Settings, levels | 0 dB is the designed balance · far left is off | 0 dB is the designed balance. Far left switches a part off. | An ⓘ text |
+| Settings, sea and wind | Background noise · fades as you settle | Background noise that fades as you settle. | An ⓘ text |
+| Settings, drone | A low chord · wavers when restless, a still fifth when settled | A low chord that wavers when you are restless and becomes a still fifth as you settle. | An ⓘ text |
+| Settings, response choices | Quickly / Steadily / Slowly, each with its line in the ⓘ | As proposed, and the ⓘ marks Steadily as the default | |
+
+Not in Appendix B, changed with it:
+
+- **The notification's titles:** "Calibrating", "Artefact capture", "Practising" and "Paused · 1:59" (finding 3).
+- **The Dashboard's capture box** lost its "Artefact capture" heading (finding 3).
+- **The one-time hint:** "Tap to show the controls" (finding 7).
