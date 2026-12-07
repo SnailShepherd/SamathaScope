@@ -1055,7 +1055,11 @@ private fun MetricExplorerSection(
   val hasLines = ui.metricPlotSeries.values.any { it.isNotEmpty() }
 
   Panel {
-    Text(stringResource(R.string.section_live_plot), style = MaterialTheme.typography.titleLarge, modifier = Modifier.appHeading())
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp)) {
+      Text(stringResource(R.string.section_live_plot), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).appHeading())
+      // The gestures are easy to miss, so the ⓘ says them out loud (critique of 8 December 2026, F1).
+      InfoButton(stringResource(R.string.section_live_plot), stringResource(R.string.metric_explorer_info), Modifier.overhang(8.dp))
+    }
     // The gestures do nothing until there is a line, so the hint waits for one; its line is kept so
     // the chips below don't move when it comes.
     val hintStyle = MaterialTheme.typography.bodySmall

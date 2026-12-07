@@ -70,6 +70,7 @@
   <string name="section_live_plot">Metric explorer</string>
   <string name="metric_explain_action">Explain this metric</string>
   <string name="metric_explorer_hint">Tap to show · hold to explain · drag to look back</string>
+  <string name="metric_explorer_info">Tap a name below to show its line, hold it to read what the metric means, and drag the plot sideways to look back in the sit.\n\nLearn explains every metric, the six you read first under Metrics.</string>
   <string name="metric_source_eligible">Feedback source</string>
   <string name="metric_source_plot_only">Plot only</string>
   <!-- Lead-ins on the metric card: "Rises with: …", "Limits: …". -->

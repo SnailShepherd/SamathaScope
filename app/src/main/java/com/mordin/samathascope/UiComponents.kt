@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -90,6 +91,16 @@ import com.mordin.samathascope.ui.theme.LocalAppFonts
 
 /** Marks a text as a heading, so accessibility services can navigate a screen by its headings. */
 internal fun Modifier.appHeading() = semantics { heading() }
+
+/**
+ * Lays a child out [by] shorter at the top and bottom than it draws, so a 48 dp touch target can
+ * overhang a 32 dp heading row instead of padding it out. Touches still reach the whole target.
+ */
+internal fun Modifier.overhang(by: Dp) = layout { measurable, constraints ->
+  val placeable = measurable.measure(constraints.copy(minHeight = 0))
+  val cut = by.roundToPx()
+  layout(placeable.width, (placeable.height - 2 * cut).coerceAtLeast(0)) { placeable.place(0, -cut) }
+}
 
 
 /** A panel's fill: the top tonal surface in the dark theme, white in the light one. */

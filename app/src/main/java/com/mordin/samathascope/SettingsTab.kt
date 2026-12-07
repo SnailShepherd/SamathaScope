@@ -344,16 +344,6 @@ private fun PanelTitle(text: Int, info: String? = null) {
 }
 
 /**
- * Lays a child out [by] shorter at the top and bottom than it draws, so a 48 dp touch target can
- * overhang a 32 dp heading row instead of padding it out. Touches still reach the whole target.
- */
-private fun Modifier.overhang(by: Dp) = layout { measurable, constraints ->
-  val placeable = measurable.measure(constraints.copy(minHeight = 0))
-  val cut = by.roundToPx()
-  layout(placeable.width, (placeable.height - 2 * cut).coerceAtLeast(0)) { placeable.place(0, -cut) }
-}
-
-/**
  * The text of a box's ⓘ: each part's explanation under its setting's name (no name for the box's
  * own introduction), separated by blank lines.
  */

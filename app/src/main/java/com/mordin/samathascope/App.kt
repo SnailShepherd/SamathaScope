@@ -329,7 +329,8 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
       PrimaryScrollableTabRow(
         selectedTabIndex = ui.selectedTab.ordinal,
         containerColor = Color.Transparent,
-        edgePadding = 0.dp,
+        // Keep a label from hugging the screen edge when the row is scrolled (8 December 2026).
+        edgePadding = 12.dp,
         // No indicator line under the selected tab and no built-in divider (decided 7 December
         // 2026): the filled label already says which tab is selected, and the hairline below the
         // whole row is the only rule.
