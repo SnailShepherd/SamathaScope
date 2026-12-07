@@ -176,7 +176,7 @@
   <string name="learn_calibration_title">How the calibration works</string>
   <string name="learn_calibration_body">One minute: half with eyes open, half with a relaxed face and eyes closed. It starts with the eyes the sit will use (open, under Auto), so you can skip the second half.\n\nEach half sets its own baseline, and the sit is scored against the one that matches its eyes. During the sit the baseline follows the electrode\'s slow drift over 30 minutes, too slowly to erase a good stretch.</string>
   <string name="learn_practice_title">How the scenes respond</string>
-  <string name="learn_practice_body">Each scene follows the feedback source chosen in Settings, scaled against your last three minutes.\n\n• Disturbed signal (blinks, a clenched jaw, a frown): the scene holds its last clean state under a veil of mist, or the flame smokes. After 10 seconds it rests until the signal clears.\n\n• Sinking: colours fade towards grey once sinking passes 55, and are grey at 85. It reads about 25 at your baseline, so grey means real drowsiness, not ordinary quiet.\n\nWhat each scene shows is in the Guide on the Practice tab.</string>
+  <string name="learn_practice_body">Each scene follows the feedback source, scaled against your last three minutes.\n\n• Disturbed signal (blinks, a clenched jaw, a frown): the scene holds its last clean state under a veil of mist, or the flame smokes. After 10 seconds it rests until the signal clears.\n\n• Sinking: colours fade towards grey once sinking passes 55, and are grey at 85. It reads about 25 at your baseline, so grey means real drowsiness, not ordinary quiet.\n\nWhat each scene shows is in the Guide on the Practice tab.</string>
   <string name="learn_artifact_calibration_title">Optional artefact capture</string>
   <string name="learn_artifact_calibration_body">Tick Artefact capture before a sit and seven short tasks follow the baseline, each started by a chime: look left and right, look up and down, blink, squeeze your eyes shut, clench your jaw, frown, relax. Ticks mark each look or blink; a held tone marks how long to hold.\n\nThe blinks teach the app the size of yours. The squeeze, clench and frown set how much muscle noise counts as contamination for you. Your baseline is untouched, the thresholds last for that sit, and Cancel keeps the defaults.</string>
   <string name="learn_score_title">How the feedback is scored</string>
@@ -185,12 +185,11 @@
   <string name="learn_metric_difference_body">The app asks two things: has attention left the object (drift, from theta, alpha and low-beta power), and, tentatively, where did it go (wandering or sinking, from the alpha frequency)?\n\nSinking is never rewarded: the settled scores need you awake and on the object.</string>
   <string name="learn_caveat_title">What it can\'t tell you</string>
   <string name="learn_caveat_body">A training aid, not a medical device. One dry electrode at Fp1 can\'t see the whole brain, how its regions connect, where a signal comes from, or how deep a meditation goes.</string>
-  <string name="learn_mode_metrics">How metrics work</string>
-  <string name="learn_mode_foundations">Foundations</string>
-  <!-- Headings over the Foundations cards. -->
-  <string name="learn_group_practice">Practice</string>
-  <string name="learn_group_signal">Brain and signal</string>
-  <string name="learn_group_texts">Texts and sources</string>
+  <!-- Learn's pages, in reading order. -->
+  <string name="learn_page_practice">Practice</string>
+  <string name="learn_page_signal">Signal</string>
+  <string name="learn_page_metrics">Metrics</string>
+  <string name="learn_page_texts">Texts</string>
   <!-- Read by TalkBack after a link's name: the drawn mark beside it says the same. -->
   <string name="link_opens_in_browser">opens in browser</string>
   <string name="learn_how_metrics_body">What each line measures and what moves it.</string>

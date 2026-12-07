@@ -38,8 +38,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,6 +141,12 @@ private fun MainScreen(vm: MainViewModel) {
   var reselect by remember { mutableIntStateOf(0) }
   val selectTab: (AppTab) -> Unit = { tab -> if (tab == ui.selectedTab) reselect++ else vm.selectTab(tab) }
 
+  // Learn's page and chosen metric, and the Settings view, outlast a visit to another tab: coming
+  // back finds the page you left, at its top. A fresh start opens on the first.
+  var learnPage by rememberSaveable { mutableStateOf(LearnPage.PRACTICE) }
+  var learnMetric by rememberSaveable { mutableStateOf(PlotType.MEDITATION_PROXY) }
+  var settingsView by rememberSaveable { mutableStateOf(SettingsView.GENERAL) }
+
   // The selected tab, laid out for the area it gets (beside the rail, or under the tab row).
   val tabContent: @Composable (Modifier) -> Unit = { modifier ->
     BoxWithConstraints(modifier = modifier) {
@@ -206,9 +214,16 @@ private fun MainScreen(vm: MainViewModel) {
             onNotch50Change = vm::setNotch50Enabled,
             onStartDebugRawLoopCapture = vm::startDebugRawLoopCapture,
             onCancelDebugRawLoopCapture = vm::cancelDebugRawLoopCapture,
+            view = settingsView,
+            onViewChange = { settingsView = it },
           )
 
-          AppTab.LEARN -> LearnTab()
+          AppTab.LEARN -> LearnTab(
+            page = learnPage,
+            onPageChange = { learnPage = it },
+            metric = learnMetric,
+            onMetricChange = { learnMetric = it },
+          )
         }
       }
     }

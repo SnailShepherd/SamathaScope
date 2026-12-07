@@ -48,11 +48,35 @@ class AppUiTest {
   @Test
   fun learnTab_showsCalibrationAndGlossaryContent() {
     composeRule.onNodeWithText("Learn").performClick()
-    composeRule.onNodeWithText("How metrics work").performClick()
+    composeRule.onNodeWithTag("learn_page_metrics").performClick()
     composeRule.onNodeWithText("Choose a metric").performScrollTo().assertIsDisplayed()
     composeRule.onAllNodesWithText("Meditation Proxy (MP)")[0].performScrollTo().assertIsDisplayed()
-    composeRule.onNodeWithText("Foundations").performClick()
+    composeRule.onNodeWithTag("learn_page_signal").performClick()
     composeRule.onNodeWithText("How the calibration works").performScrollTo().assertIsDisplayed()
+  }
+
+  /** The seven other measures wait behind a fold; choosing one keeps it open until Hide. */
+  @Test
+  fun learnTab_otherMeasures_foldAwayUnderTheSix() {
+    composeRule.onNodeWithText("Learn").performClick()
+    composeRule.onNodeWithTag("learn_page_metrics").performClick()
+    composeRule.onNodeWithText("Control").assertDoesNotExist()
+    composeRule.onNodeWithTag("learn_other_measures").performScrollTo().performClick()
+    composeRule.onNodeWithText("Control").performScrollTo().performClick()
+    composeRule.onNodeWithText("The balance of theta and low beta.").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("learn_other_measures").performScrollTo().performClick()
+    composeRule.onNodeWithText("Control").assertDoesNotExist()
+    composeRule.onAllNodesWithText("Meditation Proxy (MP)")[0].performScrollTo().assertIsDisplayed()
+  }
+
+  /** Learn keeps its page across a visit to another tab. */
+  @Test
+  fun learnTab_keepsItsPage() {
+    composeRule.onNodeWithText("Learn").performClick()
+    composeRule.onNodeWithTag("learn_page_texts").performClick()
+    composeRule.onNodeWithText("Dashboard").performClick()
+    composeRule.onNodeWithText("Learn").performClick()
+    composeRule.onNodeWithText("From the early texts").performScrollTo().assertIsDisplayed()
   }
 
   @Test

@@ -59,7 +59,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,7 +67,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1075,8 +1073,6 @@ private fun MetricExplorerSection(
     MetricChipRow(
       options = chips,
       visibleMetrics = ui.shownMetrics,
-      // The value at the plot's right edge: the latest while live, what the plot shows when panned.
-      latest = ui.metricPlotSeries.mapValues { it.value.lastOrNull() },
       explained = explained,
       onTap = onToggleMetric,
       onLongPress = {
@@ -1291,32 +1287,23 @@ private fun ArtefactCalibrationCallout(ui: UiState, onCancel: () -> Unit) {
 }
 
 /**
- * One chip per metric. A shown metric has a filled dot, a tinted fill and its latest value (or, when
- * the plot is dragged back, the value at its right edge); a hidden one has a hollow ring, so the
- * state never rests on colour alone. A tap shows or hides the line; a long press explains it, and
- * the explained chip's name is underlined. Each chip is a checkbox to accessibility services.
+ * One chip per metric: a shown metric has a filled dot and a tinted fill, a hidden one a hollow ring,
+ * so the state never rests on colour alone. A tap shows or hides the line; a long press explains it,
+ * and the explained chip's name is underlined. Each chip is a checkbox to accessibility services.
  *
- * A shown chip's value sits in a slot as wide as "100", right-aligned, from before the first score:
- * a value going from 9 to 10 or 99 to 100 never widens the chip, so the row only re-wraps when the
- * user shows or hides a line (critique of 7 December 2026, finding 1).
+ * The chips carry no numbers: changing values beside the plot drew the eye from it (decided
+ * 7 December 2026). With nothing changing inside them, the row never re-wraps during a sit.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MetricChipRow(
   options: List<PlotType>,
   visibleMetrics: Set<PlotType>,
-  latest: Map<PlotType, Float?>,
   explained: PlotType,
   onTap: (PlotType) -> Unit,
   onLongPress: (PlotType) -> Unit,
 ) {
   val explainLabel = stringResource(R.string.metric_explain_action)
-  val valueStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
-  val measurer = rememberTextMeasurer()
-  val density = LocalDensity.current
-  val valueWidth = remember(valueStyle, density) {
-    with(density) { measurer.measure("100", valueStyle).size.width.toDp() }
-  }
   FlowRow(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1326,7 +1313,6 @@ internal fun MetricChipRow(
       val entry = MetricGlossary.entryFor(option)
       val isVisible = visibleMetrics.contains(option)
       val color = metricColorFor(option)
-      val value = latest[option]?.takeIf { isVisible }
       Box(
         modifier = Modifier
           .heightIn(min = MIN_TOUCH)
@@ -1366,11 +1352,6 @@ internal fun MetricChipRow(
             fontWeight = if (option == explained) FontWeight.SemiBold else null,
             textDecoration = if (option == explained) TextDecoration.Underline else null,
           )
-          if (isVisible) {
-            Box(modifier = Modifier.width(valueWidth), contentAlignment = Alignment.CenterEnd) {
-              if (value != null) Text(value.roundToInt().toString(), style = valueStyle, maxLines = 1, softWrap = false)
-            }
-          }
         }
       }
     }

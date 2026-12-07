@@ -22,18 +22,17 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * A shown chip's value sits in a slot as wide as "100", so values crossing 9 → 10 or 99 → 100 never
- * re-wrap the row under the thumb (critique of 7 December 2026, finding 1). Every chip keeps its
- * bounds as the values change, from no value to the first and on to 100.
+ * The chips carry no numbers (decided 7 December 2026), so nothing inside them changes during a sit,
+ * and a chip is the same size shown or hidden: showing or hiding a line never re-wraps the row under
+ * the thumb (critique of 7 December 2026, finding 1).
  */
 class MetricChipLayoutTest {
 
   @get:Rule
   val composeRule = createComposeRule()
 
-  private var latest by mutableStateOf<Map<PlotType, Float?>>(emptyMap())
   private val options = MetricGlossary.dashboardMetrics(developer = true)
-  private val shown = setOf(PlotType.MEDITATION_PROXY, PlotType.SETTLEDNESS, PlotType.ALERTNESS, PlotType.SINKING_SCORE, PlotType.DRIFT_SCORE)
+  private var shown by mutableStateOf(options.toSet())
 
   private fun show(fontScale: Float) {
     composeRule.setContent {
@@ -46,7 +45,6 @@ class MetricChipLayoutTest {
             MetricChipRow(
               options = options,
               visibleMetrics = shown,
-              latest = latest,
               explained = PlotType.MEDITATION_PROXY,
               onTap = {},
               onLongPress = {},
@@ -64,16 +62,21 @@ class MetricChipLayoutTest {
   private fun assertChipsHoldStill(fontScale: Float) {
     show(fontScale)
     val before = chips()
-    listOf(7f, 44f, 9f, 10f, 99f, 100f).forEach { value ->
-      latest = shown.associateWith { value }
+    listOf(
+      setOf(PlotType.MEDITATION_PROXY),
+      options.take(3).toSet(),
+      emptySet(),
+      options.toSet(),
+    ).forEach { lines ->
+      shown = lines
       composeRule.waitForIdle()
-      assertEquals("a chip moved or grew at $value", before, chips())
+      assertEquals("a chip moved or changed size with ${lines.size} lines shown", before, chips())
     }
   }
 
   @Test
-  fun chips_holdStillAsValuesChange() = assertChipsHoldStill(fontScale = 1f)
+  fun chips_holdStillAsLinesAreShownAndHidden() = assertChipsHoldStill(fontScale = 1f)
 
   @Test
-  fun chips_holdStillAsValuesChange_largeText() = assertChipsHoldStill(fontScale = 2f)
+  fun chips_holdStillAsLinesAreShownAndHidden_largeText() = assertChipsHoldStill(fontScale = 2f)
 }

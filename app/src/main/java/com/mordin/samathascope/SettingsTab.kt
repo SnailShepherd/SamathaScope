@@ -20,12 +20,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import kotlinx.coroutines.launch
@@ -57,6 +53,8 @@ internal fun SettingsTab(
   onNotch50Change: (Boolean) -> Unit,
   onStartDebugRawLoopCapture: () -> Unit,
   onCancelDebugRawLoopCapture: () -> Unit,
+  view: SettingsView,
+  onViewChange: (SettingsView) -> Unit,
 ) {
   val layout = LocalLayoutClass.current
   // How the sit sounds. Sound is most of the settings, so it has a view of its own. One panel per
@@ -193,8 +191,7 @@ internal fun SettingsTab(
     }
   } else {
     // One column, at a readable width on a tablet held upright or a phone on its side, with the
-    // two views behind a switch like Learn's. Each view opens at its top.
-    var view by rememberSaveable { mutableStateOf(SettingsView.GENERAL) }
+    // two views behind a switch like Learn's. The caller keeps the view; each opens at its top.
     key(view) {
       Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(16.dp)) {
         Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
@@ -203,7 +200,7 @@ internal fun SettingsTab(
               ChoiceButton(
                 label = stringResource(option.label),
                 selected = view == option,
-                onClick = { view = option },
+                onClick = { onViewChange(option) },
                 modifier = Modifier
                   .weight(1f)
                   .testTag("settings_view_${option.name.lowercase()}"),
@@ -221,7 +218,7 @@ internal fun SettingsTab(
 }
 
 /** Settings on a phone: what the app does, and how it sounds. */
-private enum class SettingsView(val label: Int) {
+internal enum class SettingsView(val label: Int) {
   GENERAL(R.string.settings_view_general),
   SOUND(R.string.settings_view_sound),
 }
