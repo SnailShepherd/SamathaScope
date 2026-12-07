@@ -160,7 +160,7 @@
   <string name="learn_bands_title">Brain rhythms</string>
   <string name="learn_bands_body">The app splits the signal into frequency bands (a Fourier transform) and measures how strong each band is against your baseline.\n\n• Delta, 0.5–4 Hz: deep sleep; at the forehead, eye movements too\n\n• Theta, 4–8 Hz: drowsiness, but also inward attention, memory and absorption\n\n• Alpha, 8–13 Hz: relaxed wakefulness, strongest with eyes closed\n\n• Beta, 13–30 Hz: thinking and effort; at the forehead, muscle tension too\n\n• Gamma, above 30 Hz: at the forehead mostly muscle noise, so left out</string>
   <string name="learn_terms_title">Key terms</string>
-  <string name="learn_terms_body">• Samatha: tranquillity, a mind both calm and clear. Here: relaxed and alert at once, the blend the sound and scenes reward.\n\n• Mind wandering: attention slipping into thought. It happens many times a sit, to everyone, and goes with the default mode network, the brain areas busiest when we aren\'t on a task.\n\n• Sinking: losing the object towards sleep, heavy and foggy. The early texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: anything in the signal that isn\'t brain: blinks, glances, a clenched jaw, a frown. At the forehead, muscle (EMG) easily drowns the fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your brain signal, here as sound and pictures.</string>
+  <string name="learn_terms_body">• Samatha: tranquillity, a mind both calm and clear. Here: relaxed and alert at once, the blend the sound and scenes reward.\n\n• Kasina: a fixed object for attention to rest on, here the candle\'s flame.\n\n• Mind wandering: attention slipping into thought. It happens many times a sit, to everyone, and goes with the default mode network, the brain areas busiest when we aren\'t on a task.\n\n• Sinking: losing the object towards sleep, heavy and foggy. The early texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: anything in the signal that isn\'t brain: blinks, glances, a clenched jaw, a frown. At the forehead, muscle (EMG) easily drowns the fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your brain signal, here as sound and pictures.</string>
   <string name="link_eeg">EEG</string>
   <string name="link_delta">Delta</string>
   <string name="link_theta">Theta</string>
@@ -168,7 +168,7 @@
   <string name="link_beta">Beta</string>
   <string name="link_gamma">Gamma</string>
   <string name="link_mind_wandering">Mind wandering</string>
-  <string name="link_default_mode_network">Default mode network</string>
+  <string name="link_kasina">Kasina</string>
   <string name="link_five_hindrances">Five hindrances</string>
   <string name="link_emg">Electromyography</string>
   <string name="link_neurofeedback">Neurofeedback</string>
@@ -179,11 +179,11 @@
   <string name="learn_practice_title">How the scenes respond</string>
   <string name="learn_practice_body">Each scene follows the feedback source, scaled against your last three minutes.\n\n• Disturbed signal (blinks, a clenched jaw, a frown): the scene holds its last clean state under a veil of mist, or the flame smokes. After 10 seconds it rests until the signal clears.\n\n• Sinking: colours fade towards grey once sinking passes 55, and are grey at 85. It reads about 25 at your baseline, so grey means real drowsiness, not ordinary quiet.\n\nWhat each scene shows is in the Guide on the Practice tab.</string>
   <string name="learn_artifact_calibration_title">Optional artefact capture</string>
-  <string name="learn_artifact_calibration_body">Tick Artefact capture before a sit and seven short tasks follow the baseline, each started by a chime: look left and right, look up and down, blink, squeeze your eyes shut, clench your jaw, frown, relax. Ticks mark each look or blink; a held tone marks how long to hold.\n\nThe blinks teach the app the size of yours. The squeeze, clench and frown set how much muscle noise counts as contamination for you. Your baseline is untouched, the thresholds last for that sit, and Cancel keeps the defaults.</string>
+  <string name="learn_artifact_calibration_body">Tick Artefact capture before a sit and seven short tasks follow the baseline, each started by a chime.\n\n• Look left and right\n\n• Look up and down\n\n• Blink\n\n• Squeeze your eyes shut\n\n• Clench your jaw\n\n• Frown\n\n• Relax\n\nTicks mark each look or blink; a held tone marks how long to hold.\n\nThe blinks teach the app the size of yours. The squeeze, clench and frown set how much muscle noise counts as contamination for you. Your baseline is untouched, the thresholds last for that sit, and Cancel keeps the defaults.</string>
   <string name="learn_score_title">How the feedback is scored</string>
   <string name="learn_score_body">Every second, the app scores the last 5 seconds of signal against your baseline. The feedback source, chosen in Settings, drives both the sound and the scenes.\n\nSensitivity, next to it in Settings, sets how soon they answer: 50% is the usual response, 90% waits until the source passes 40%, 30% answers earlier. One value drives the sound and the scenes alike.</string>
   <string name="learn_metric_difference_title">Settled is not sinking</string>
-  <string name="learn_metric_difference_body">The app asks two things: has attention left the object (drift, from theta, alpha and low-beta power), and, tentatively, where did it go (wandering or sinking, from the alpha frequency)?\n\nSinking is never rewarded: the settled scores need you awake and on the object.</string>
+  <string name="learn_metric_difference_body">The app asks two things: has attention left the object, and where did it go. Drift reads from theta, alpha and low-beta power. Where it went is tentative: wandering or sinking, from the alpha frequency.\n\nSinking is never rewarded: the settled scores need you awake and on the object.</string>
   <string name="learn_caveat_title">What it can\'t tell you</string>
   <string name="learn_caveat_body">A training aid, not a medical device. One dry electrode at Fp1 can\'t see the whole brain, how its regions connect, where a signal comes from, or how deep a meditation goes.</string>
   <!-- Learn's pages, in reading order. -->
@@ -355,7 +355,7 @@
   <string name="developer_options_enabled">Show developer options</string>
 
   <!-- Practice tab -->
-  <string name="practice_scene_kasina">Flame</string>
+  <string name="practice_scene_kasina">Kasina</string>
   <string name="practice_scene_fern">Fern</string>
   <string name="practice_scene_tower">Tower</string>
   <string name="practice_status_no_stream">Connect the headset</string>
@@ -364,7 +364,7 @@
   <string name="practice_status_running">%1$d:%2$02d</string>
   <!-- Practice: guide, calibration controls, tuning -->
   <string name="practice_scene_guide">Guide</string>
-  <string name="practice_scene_kasina_long">Flame (kasina)</string>
+  <string name="practice_scene_kasina_long">Kasina</string>
   <string name="practice_scene_fern_long">Fern</string>
   <string name="practice_scene_tower_long">Tower</string>
 
@@ -373,24 +373,24 @@
 
   <string name="guide_mist">A veil over everything</string>
   <string name="guide_mist_why">Disturbed signal: blinks, eye movement or face tension. Soften the face and rest the eyes.</string>
-  <string name="guide_flame_ember">An ember catching</string>
-  <string name="guide_flame_ember_why">Calibration: the wick glows while your baseline is measured and catches into flame as it completes.</string>
-  <string name="guide_flame_flicker">Flicker</string>
-  <string name="guide_flame_flicker_why">Restlessness: the flame steadies as you settle.</string>
-  <string name="guide_flame_bright">Height and brightness</string>
-  <string name="guide_flame_bright_why">Rising calm.</string>
-  <string name="guide_flame_swell">Light swelling</string>
-  <string name="guide_flame_swell_why">A return: each time attention comes back, the flame\'s light swells and settles.</string>
-  <string name="guide_flame_halo">A still halo</string>
-  <string name="guide_flame_halo_why">Sustained calm: a still disc of light gathers around the flame and fades when calm breaks.</string>
-  <string name="guide_flame_grey">Fading to grey, dimmer</string>
-  <string name="guide_flame_grey_why">Sinking: the mind dulling toward sleep.</string>
-  <string name="guide_flame_smoke">Smoke, guttering flame</string>
-  <string name="guide_flame_smoke_why">Disturbed signal: blinks, eye movement or face tension. Soften the face.</string>
-  <string name="guide_flame_resting">Small, calm flame</string>
-  <string name="guide_flame_resting_why">No usable signal for a while.</string>
-  <string name="guide_flame_unlit">Unlit candle</string>
-  <string name="guide_flame_unlit_why">No sit running; when one ends, the flame is snuffed.</string>
+  <string name="guide_kasina_ember">An ember catching</string>
+  <string name="guide_kasina_ember_why">Calibration: the wick glows while your baseline is measured and catches into flame as it completes.</string>
+  <string name="guide_kasina_flicker">Flicker</string>
+  <string name="guide_kasina_flicker_why">Restlessness: the flame steadies as you settle.</string>
+  <string name="guide_kasina_bright">Height and brightness</string>
+  <string name="guide_kasina_bright_why">Rising calm.</string>
+  <string name="guide_kasina_swell">Light swelling</string>
+  <string name="guide_kasina_swell_why">A return: each time attention comes back, the flame\'s light swells and settles.</string>
+  <string name="guide_kasina_halo">A still halo</string>
+  <string name="guide_kasina_halo_why">Sustained calm: a still disc of light gathers around the flame and fades when calm breaks.</string>
+  <string name="guide_kasina_grey">Fading to grey, dimmer</string>
+  <string name="guide_kasina_grey_why">Sinking: the mind dulling toward sleep.</string>
+  <string name="guide_kasina_smoke">Smoke, guttering flame</string>
+  <string name="guide_kasina_smoke_why">Disturbed signal: blinks, eye movement or face tension. Soften the face.</string>
+  <string name="guide_kasina_resting">Small, calm flame</string>
+  <string name="guide_kasina_resting_why">No usable signal for a while.</string>
+  <string name="guide_kasina_unlit">Unlit candle</string>
+  <string name="guide_kasina_unlit_why">No sit running; when one ends, the flame is snuffed.</string>
   <string name="guide_fern_unfurl">A frond unfolding</string>
   <string name="guide_fern_unfurl_why">Calibration: the folded frond opens from its base while your baseline is measured, then the view moves slowly into its tip.</string>
   <string name="guide_fern_sway">Leaflets stirring in the wind</string>
@@ -424,10 +424,10 @@
   <string name="learn_cycle_title">The wandering cycle</string>
   <string name="learn_cycle_body">Hasenkamp and colleagues (2012) asked experienced meditators to follow the breath and press a button whenever they noticed their mind had wandered. Brain scans showed a cycle of four phases, each with its own network activity: wandering, noticing, turning back, staying.\n\nBrewer and colleagues (2011) found lower activity in the default mode network, linked with mind wandering, in experienced meditators.</string>
   <string name="learn_suttas_title">From the early texts</string>
-  <string name="learn_suttas_body">• MN 20 (Vitakkasaṇṭhāna Sutta): five ways to handle distracting thoughts, gentlest first: turn to a wholesome theme, see the thought\'s drawbacks, stop attending to it, calm what drives it, and only last, restrain the mind firmly.\n\n• MN 19 (Dvedhāvitakka Sutta): whatever you often think about becomes the mind\'s inclination.\n\n• MN 118 (Ānāpānasati Sutta): breath meditation step by step, gladdening the mind before steadying it. Gladness is part of the way to stillness.</string>
-  <string name="learn_link_mn20">MN 20 Vitakkasaṇṭhāna Sutta (SuttaCentral)</string>
-  <string name="learn_link_mn19">MN 19 Dvedhāvitakka Sutta (SuttaCentral)</string>
-  <string name="learn_link_mn118">MN 118 Ānāpānasati Sutta (SuttaCentral)</string>
+  <string name="learn_suttas_body">• MN 20 (Vitakkasaṇṭhāna Sutta): five ways to handle distracting thoughts, gentlest first. Turn to a wholesome theme, see the thought\'s drawbacks, stop attending to it, calm what drives it, and only last, restrain the mind firmly.\n\n• MN 19 (Dvedhāvitakka Sutta): whatever you often think about becomes the mind\'s inclination.\n\n• MN 118 (Ānāpānasati Sutta): breath meditation step by step, gladdening the mind before steadying it. Gladness is part of the way to stillness.</string>
+  <string name="learn_link_mn20">MN 20 on SuttaCentral</string>
+  <string name="learn_link_mn19">MN 19 on SuttaCentral</string>
+  <string name="learn_link_mn118">MN 118 on SuttaCentral</string>
   <string name="learn_link_hasenkamp">Hasenkamp et al. (2012), NeuroImage</string>
   <string name="learn_link_brewer">Brewer et al. (2011), PNAS</string>
   <string name="learn_deep_dive_title">Choose a metric</string>

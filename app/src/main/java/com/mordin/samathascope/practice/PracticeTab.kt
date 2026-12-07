@@ -752,15 +752,15 @@ private fun PracticeGuide(
     GuideScene(
       title = R.string.practice_scene_kasina_long,
       rows = listOf(
-        R.string.guide_flame_ember to R.string.guide_flame_ember_why,
-        R.string.guide_flame_flicker to R.string.guide_flame_flicker_why,
-        R.string.guide_flame_bright to R.string.guide_flame_bright_why,
-        R.string.guide_flame_swell to R.string.guide_flame_swell_why,
-        R.string.guide_flame_halo to R.string.guide_flame_halo_why,
-        R.string.guide_flame_grey to R.string.guide_flame_grey_why,
-        R.string.guide_flame_smoke to R.string.guide_flame_smoke_why,
-        R.string.guide_flame_resting to R.string.guide_flame_resting_why,
-        R.string.guide_flame_unlit to R.string.guide_flame_unlit_why,
+        R.string.guide_kasina_ember to R.string.guide_kasina_ember_why,
+        R.string.guide_kasina_flicker to R.string.guide_kasina_flicker_why,
+        R.string.guide_kasina_bright to R.string.guide_kasina_bright_why,
+        R.string.guide_kasina_swell to R.string.guide_kasina_swell_why,
+        R.string.guide_kasina_halo to R.string.guide_kasina_halo_why,
+        R.string.guide_kasina_grey to R.string.guide_kasina_grey_why,
+        R.string.guide_kasina_smoke to R.string.guide_kasina_smoke_why,
+        R.string.guide_kasina_resting to R.string.guide_kasina_resting_why,
+        R.string.guide_kasina_unlit to R.string.guide_kasina_unlit_why,
       ),
     )
   }
@@ -797,7 +797,7 @@ private fun PracticeGuide(
     val spacing = Arrangement.spacedBy(16.dp)
     val scroll = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState())
     if (maxWidth >= GUIDE_TWO_COLUMNS) {
-      // On a tablet, two columns: the introduction and the flame, then the fern and the tower.
+      // On a tablet, two columns: the introduction and the kasina, then the fern and the tower.
       Column(modifier = scroll) {
         Row(horizontalArrangement = spacing) {
           Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) {

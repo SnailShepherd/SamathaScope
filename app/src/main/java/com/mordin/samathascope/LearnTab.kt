@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -106,10 +105,10 @@ private fun FoundationsPage() {
   LearnCard(
     R.string.learn_terms_title,
     R.string.learn_terms_body,
-    chips = listOf(
+    links = listOf(
       LearnLink(R.string.link_samatha, wiki("Samatha")),
+      LearnLink(R.string.link_kasina, wiki("Kasina")),
       LearnLink(R.string.link_mind_wandering, wiki("Mind-wandering")),
-      LearnLink(R.string.link_default_mode_network, wiki("Default_mode_network")),
       LearnLink(R.string.link_five_hindrances, wiki("Five_hindrances")),
       LearnLink(R.string.link_emg, wiki("Electromyography")),
       LearnLink(R.string.link_neurofeedback, wiki("Neurofeedback")),
@@ -126,7 +125,7 @@ private fun SignalPage() {
   LearnCard(
     R.string.learn_bands_title,
     R.string.learn_bands_body,
-    chips = listOf(
+    links = listOf(
       LearnLink(R.string.link_eeg, wiki("Electroencephalography")),
       LearnLink(R.string.link_fourier, wiki("Fourier_analysis")),
       LearnLink(R.string.link_delta, wiki("Delta_wave")),
@@ -254,8 +253,6 @@ private fun LearnCard(
   body: Int?,
   highlighted: Boolean = false,
   links: List<LearnLink> = emptyList(),
-  /** Short one-tap links (e.g. to Wikipedia), wrapped as small chips under the text. */
-  chips: List<LearnLink> = emptyList(),
 ) {
   val uriHandler = LocalUriHandler.current
   // Every link here leaves the app, so each carries the drawn mark, and TalkBack hears where it goes.
@@ -282,22 +279,6 @@ private fun LearnCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             // Under the button's label, past its inner padding.
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
-          )
-        }
-      }
-    }
-    if (chips.isNotEmpty()) {
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        chips.forEach { link ->
-          AssistChip(
-            onClick = { uriHandler.openUri(link.url) },
-            label = { Text(stringResource(link.label), style = MaterialTheme.typography.labelSmall) },
-            trailingIcon = {
-              ExternalLinkMark(
-                color = LocalContentColor.current,
-                modifier = Modifier.semantics { contentDescription = leaves },
-              )
-            },
           )
         }
       }
