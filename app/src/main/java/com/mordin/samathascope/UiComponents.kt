@@ -183,6 +183,19 @@ internal fun ChoiceButton(
  * size), otherwise in balanced rows (five become three and two, not four and one). [item] gets the
  * modifier that shares out the row's width.
  */
+/**
+ * How [optionCount] choices share [maxWidth]: as many per row as fit at [minItemWidth] each
+ * (never more than [optionCount]), balanced over the rows, so five become three and two, not
+ * four and one. Returns rows to items-per-row.
+ */
+internal fun choiceRowLayout(optionCount: Int, maxWidth: Dp, minItemWidth: Dp, spacing: Dp): Pair<Int, Int> {
+  val count = optionCount.coerceAtLeast(1)
+  val fit = ((maxWidth + spacing) / (minItemWidth + spacing)).toInt().coerceIn(1, count)
+  val rows = (count + fit - 1) / fit
+  val perRow = (count + rows - 1) / rows.coerceAtLeast(1)
+  return rows to perRow
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> ChoiceRow(
@@ -194,9 +207,7 @@ internal fun <T> ChoiceRow(
 ) {
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val minWidth = minItemWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val fit = ((maxWidth + spacing) / (minWidth + spacing)).toInt().coerceIn(1, options.size.coerceAtLeast(1))
-    val rows = (options.size + fit - 1) / fit
-    val perRow = (options.size + rows - 1) / rows.coerceAtLeast(1)
+    val (rows, perRow) = choiceRowLayout(options.size, maxWidth, minWidth, spacing)
     // One group of choices for accessibility services.
     val group = Modifier
       .fillMaxWidth()

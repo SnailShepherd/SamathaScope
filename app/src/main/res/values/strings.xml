@@ -158,22 +158,9 @@
   <string name="artifact_prompt_relax">Relax and return to neutral</string>
 
   <string name="learn_bands_title">Brain rhythms</string>
-  <string name="learn_bands_body">The app splits the signal into frequency bands (a Fourier transform) and measures how strong each band is against your baseline.\n\n• Delta, 0.5–4 Hz: deep sleep; at the forehead, eye movements too\n\n• Theta, 4–8 Hz: drowsiness, but also inward attention, memory and absorption\n\n• Alpha, 8–13 Hz: relaxed wakefulness, strongest with eyes closed\n\n• Beta, 13–30 Hz: thinking and effort; at the forehead, muscle tension too\n\n• Gamma, above 30 Hz: at the forehead mostly muscle noise, so left out</string>
+  <string name="learn_bands_body">The app splits the headset\'s [EEG](https://en.wikipedia.org/wiki/Electroencephalography) signal into frequency bands (a [Fourier transform](https://en.wikipedia.org/wiki/Fourier_analysis)) and measures how strong each band is against your baseline.\n\n• [Delta](https://en.wikipedia.org/wiki/Delta_wave), 0.5–4 Hz: deep sleep; at the forehead, eye movements too\n\n• [Theta](https://en.wikipedia.org/wiki/Theta_wave), 4–8 Hz: drowsiness, but also inward attention, memory and absorption\n\n• [Alpha](https://en.wikipedia.org/wiki/Alpha_wave), 8–13 Hz: relaxed wakefulness, strongest with eyes closed\n\n• [Beta](https://en.wikipedia.org/wiki/Beta_wave), 13–30 Hz: thinking and effort; at the forehead, muscle tension too\n\n• [Gamma](https://en.wikipedia.org/wiki/Gamma_wave), above 30 Hz: at the forehead mostly muscle noise, so left out</string>
   <string name="learn_terms_title">Key terms</string>
-  <string name="learn_terms_body">• Samatha: tranquillity, a mind both calm and clear. Here: relaxed and alert at once, the blend the sound and scenes reward.\n\n• Kasina: a fixed object for attention to rest on, here the candle\'s flame.\n\n• Mind wandering: attention slipping into thought. It happens many times a sit, to everyone, and goes with the default mode network, the brain areas busiest when we aren\'t on a task.\n\n• Sinking: losing the object towards sleep, heavy and foggy. The early texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: anything in the signal that isn\'t brain: blinks, glances, a clenched jaw, a frown. At the forehead, muscle (EMG) easily drowns the fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your brain signal, here as sound and pictures.</string>
-  <string name="link_eeg">EEG</string>
-  <string name="link_delta">Delta</string>
-  <string name="link_theta">Theta</string>
-  <string name="link_alpha">Alpha</string>
-  <string name="link_beta">Beta</string>
-  <string name="link_gamma">Gamma</string>
-  <string name="link_mind_wandering">Mind wandering</string>
-  <string name="link_kasina">Kasina</string>
-  <string name="link_five_hindrances">Five hindrances</string>
-  <string name="link_emg">Electromyography</string>
-  <string name="link_neurofeedback">Neurofeedback</string>
-  <string name="link_samatha">Samatha</string>
-  <string name="link_fourier">Fourier analysis</string>
+  <string name="learn_terms_body">• [Samatha](https://en.wikipedia.org/wiki/Samatha): tranquillity, a mind both calm and clear. Here: relaxed and alert at once, the blend the sound and scenes reward.\n\n• [Kasina](https://en.wikipedia.org/wiki/Kasina): a fixed object for attention to rest on, here the candle\'s flame.\n\n• [Mind wandering](https://en.wikipedia.org/wiki/Mind-wandering): attention slipping into thought. It happens many times a sit, to everyone, and goes with the default mode network, the brain areas busiest when we aren\'t on a task.\n\n• Sinking: losing the object towards sleep, heavy and foggy. The early texts count it among the [five hindrances](https://en.wikipedia.org/wiki/Five_hindrances), as sloth and torpor.\n\n• Artefacts: anything in the signal that isn\'t brain: blinks, glances, a clenched jaw, a frown. At the forehead, muscle ([EMG](https://en.wikipedia.org/wiki/Electromyography)) easily drowns the fainter brain waves (EEG).\n\n• [Neurofeedback](https://en.wikipedia.org/wiki/Neurofeedback): learning from a live mirror of your brain signal, here as sound and pictures.</string>
   <string name="learn_calibration_title">How the calibration works</string>
   <string name="learn_calibration_body">One minute: half with eyes open, half with a relaxed face and eyes closed. It starts with the eyes the sit will use (open, under Auto), so you can skip the second half.\n\nEach half sets its own baseline, and the sit is scored against the one that matches its eyes. During the sit the baseline follows the electrode\'s slow drift over 30 minutes, too slowly to erase a good stretch.</string>
   <string name="learn_practice_title">How the scenes respond</string>

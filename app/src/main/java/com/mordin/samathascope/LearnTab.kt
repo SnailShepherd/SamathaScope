@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,6 +41,12 @@ import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mordin.samathascope.ui.theme.AppPanelShape
@@ -73,8 +80,10 @@ internal fun LearnTab(
   // The page row stays above the scroll, like Practice's scene picker, so the four pages are
   // reachable from anywhere in the text. No wrapping panel: the cards sit straight on the page.
   Column(modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    // Four in one row on a phone, like the Practice scenes; with large text, two and two.
-    ChoiceRow(LearnPage.entries) { option, itemModifier ->
+    // Two by two on a phone: at one row of four, "Foundations" had to shrink below the row's
+    // font size to fit its bubble (measured 8 December 2026). Wider minimum, so the labels keep
+    // one size; Practice's shorter scene names still fit four in one row.
+    ChoiceRow(LearnPage.entries, minItemWidth = 96.dp) { option, itemModifier ->
       ChoiceButton(
         label = stringResource(option.label),
         selected = page == option,
@@ -102,18 +111,8 @@ internal fun LearnTab(
 @Composable
 private fun FoundationsPage() {
   LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
-  LearnCard(
-    R.string.learn_terms_title,
-    R.string.learn_terms_body,
-    links = listOf(
-      LearnLink(R.string.link_samatha, wiki("Samatha")),
-      LearnLink(R.string.link_kasina, wiki("Kasina")),
-      LearnLink(R.string.link_mind_wandering, wiki("Mind-wandering")),
-      LearnLink(R.string.link_five_hindrances, wiki("Five_hindrances")),
-      LearnLink(R.string.link_emg, wiki("Electromyography")),
-      LearnLink(R.string.link_neurofeedback, wiki("Neurofeedback")),
-    ),
-  )
+  // The term names in the body are the links, inline where they are explained.
+  LearnCard(R.string.learn_terms_title, R.string.learn_terms_body)
 }
 
 /**
@@ -122,19 +121,8 @@ private fun FoundationsPage() {
  */
 @Composable
 private fun SignalPage() {
-  LearnCard(
-    R.string.learn_bands_title,
-    R.string.learn_bands_body,
-    links = listOf(
-      LearnLink(R.string.link_eeg, wiki("Electroencephalography")),
-      LearnLink(R.string.link_fourier, wiki("Fourier_analysis")),
-      LearnLink(R.string.link_delta, wiki("Delta_wave")),
-      LearnLink(R.string.link_theta, wiki("Theta_wave")),
-      LearnLink(R.string.link_alpha, wiki("Alpha_wave")),
-      LearnLink(R.string.link_beta, wiki("Beta_wave")),
-      LearnLink(R.string.link_gamma, wiki("Gamma_wave")),
-    ),
-  )
+  // The band names in the body are the links, inline where they are explained.
+  LearnCard(R.string.learn_bands_title, R.string.learn_bands_body)
   LearnCard(R.string.learn_eyes_state_title, R.string.learn_eyes_state_body)
   LearnCard(R.string.learn_calibration_title, R.string.learn_calibration_body)
   LearnCard(R.string.learn_artifact_calibration_title, R.string.learn_artifact_calibration_body)
@@ -288,17 +276,82 @@ private fun LearnCard(
 
 /**
  * A Learn card's text: paragraphs split at blank lines, and each run of paragraphs that start with
- * "• " gathered into one real list.
+ * "• " gathered into one real list. A `[text](url)` mark in the string becomes an inline link.
  */
 @Composable
 private fun LearnBody(text: String) {
   val blocks = remember(text) { learnBlocks(text) }
   blocks.forEach { block ->
     when (block) {
-      is LearnBlock.Paragraph -> Text(block.text, style = MaterialTheme.typography.bodyMedium)
+      is LearnBlock.Paragraph -> LearnLinkedText(block.text, style = MaterialTheme.typography.bodyMedium)
       is LearnBlock.Items -> LearnList(block.items)
     }
   }
+}
+
+/** A `[text](url)` mark in a Learn body: [text] becomes a link that opens the url in the browser. */
+private val LINK_MARK = Regex("""\[([^\]]+)]\((https?://[^)\s]+)\)""")
+
+/**
+ * Appends [raw], turning each `[text](url)` mark into a link: drawn in [linkStyle] and annotated
+ * as a url, so taps open it and screen readers announce it as a link.
+ */
+internal fun AnnotatedString.Builder.appendLinked(raw: String, linkStyle: SpanStyle) {
+  var last = 0
+  for (mark in LINK_MARK.findAll(raw)) {
+    if (mark.range.first > last) append(raw.substring(last, mark.range.first))
+    val start = length
+    append(mark.groupValues[1])
+    addStyle(linkStyle, start, length)
+    addStringAnnotation("url", mark.groupValues[2], start, length)
+    addLink(LinkAnnotation.Url(mark.groupValues[2]), start, length)
+    last = mark.range.last + 1
+  }
+  if (last < raw.length) append(raw.substring(last))
+}
+
+/** The one inline link style: the theme's link colour with an underline, so a link reads as one in text. */
+@Composable
+private fun linkStyle(): SpanStyle = SpanStyle(
+  color = MaterialTheme.colorScheme.primary,
+  textDecoration = TextDecoration.Underline,
+)
+
+/**
+ * Body text that carries inline links where the string has `[text](url)` marks; plain text
+ * renders as an ordinary Text. [boldLead] sets the part before the first ": " in SemiBold, as a
+ * list item's name.
+ */
+@Composable
+private fun LearnLinkedText(raw: String, style: TextStyle, boldLead: Boolean = false) {
+  val uriHandler = LocalUriHandler.current
+  val links = linkStyle()
+  if (!raw.contains('[')) {
+    Text(raw, style = style)
+    return
+  }
+  val annotated = remember(raw, links) {
+    buildAnnotatedString {
+      if (boldLead && raw.contains(": ")) {
+        val (lead, rest) = raw.split(": ", limit = 2)
+        appendLinked(lead, links)
+        addStyle(SpanStyle(fontWeight = FontWeight.Bold), 0, length)
+        append(": ")
+        appendLinked(rest, links)
+      } else {
+        appendLinked(raw, links)
+      }
+    }
+  }
+  ClickableText(
+    text = annotated,
+    // ClickableText, unlike Text, does not take the colour from LocalContentColor; the styles
+    // leave it unspecified on purpose, so give it the card's content colour explicitly.
+    style = style.copy(color = LocalContentColor.current),
+    onClick = { offset ->
+      annotated.getStringAnnotations("url", offset, offset).firstOrNull()?.let { uriHandler.openUri(it.item) }
+    },
+  )
 }
 
 internal sealed interface LearnBlock {
@@ -351,21 +404,13 @@ private fun LearnList(items: List<String>) {
             .size(LIST_DOT)
             .background(dot, CircleShape),
         )
-        if (named) {
-          val (name, rest) = item.split(": ", limit = 2)
-          LeadInText(name, rest, style)
-        } else {
-          Text(item, style = style)
-        }
+        LearnLinkedText(item, style = style, boldLead = named)
       }
     }
   }
 }
 
 private val LIST_DOT = 5.dp
-
-/** A Wikipedia article in English; opens in the browser when online. */
-private fun wiki(article: String) = "https://en.wikipedia.org/wiki/$article"
 
 @Composable
 private fun CardTitle(text: Int) {
