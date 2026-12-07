@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.layout
-import com.mordin.samathascope.ui.theme.PanelTitleStyle
 import kotlin.math.roundToInt
 
 // Settings tab: General (session, appearance, data and sharing, developer options) and Sound.
@@ -50,6 +49,7 @@ internal fun SettingsTab(
   onRecordingChange: (Boolean) -> Unit,
   onShareLatestSession: () -> Unit,
   onThemeModeChange: (ThemeMode) -> Unit,
+  onFontChoiceChange: (FontChoice) -> Unit,
   onDeveloperOptionsChange: (Boolean) -> Unit,
   onNotch50Change: (Boolean) -> Unit,
   onStartDebugRawLoopCapture: () -> Unit,
@@ -126,6 +126,22 @@ internal fun SettingsTab(
           modifier = itemModifier,
         )
       }
+      Spacer(Modifier.height(8.dp))
+      ChoiceRow(FontChoice.entries) { choice, itemModifier ->
+        CompactActionButton(
+          label = stringResource(
+            when (choice) {
+              FontChoice.READABLE -> R.string.font_readable
+              FontChoice.SYSTEM -> R.string.font_system
+            }
+          ),
+          enabled = true,
+          filled = ui.fontChoice == choice,
+          onClick = { onFontChoiceChange(choice) },
+          modifier = itemModifier.testTag("settings_font_${choice.storageValue}"),
+        )
+      }
+      Helper(R.string.font_choice_helper)
     }
 
     Panel {
@@ -310,7 +326,7 @@ private fun DebugReplayCapture(
 @Composable
 private fun PanelTitle(text: Int, info: String? = null) {
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp)) {
-    Text(stringResource(text), style = PanelTitleStyle, modifier = Modifier.weight(1f))
+    Text(stringResource(text), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
     info?.let { InfoButton(stringResource(text), it, Modifier.overhang(8.dp)) }
   }
 }

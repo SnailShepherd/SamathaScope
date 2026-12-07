@@ -75,6 +75,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       visibleMetrics = initialSettings.visibleMetrics,
       selectedMetricInfo = initialSettings.feedbackMetric,
       themeMode = initialSettings.themeMode,
+      fontChoice = initialSettings.fontChoice,
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
       practiceScene = initialSettings.practiceScene,
       practiceFadeHintSeen = initialSettings.practiceFadeHintSeen,
@@ -89,6 +90,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   val themeMode: StateFlow<ThemeMode> = _ui
     .map { it.themeMode }
     .stateIn(viewModelScope, SharingStarted.Eagerly, _ui.value.themeMode)
+
+  /** The font choice alone, so the activity root recomposes only when it changes. */
+  val fontChoice: StateFlow<FontChoice> = _ui
+    .map { it.fontChoice }
+    .stateIn(viewModelScope, SharingStarted.Eagerly, _ui.value.fontChoice)
 
   // The raw preview changes ~16 times a second, so it has its own flow: only the raw plot recomposes.
   private val _rawPreview = MutableStateFlow(IntArray(0))
@@ -138,6 +144,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         feedbackMetric = state.feedbackMetric,
         visibleMetrics = state.visibleMetrics,
         themeMode = state.themeMode,
+        fontChoice = state.fontChoice,
         developerOptionsEnabled = state.developerOptionsEnabled,
         practiceScene = state.practiceScene,
         autoEyesMode = rememberedEyesChoice == EyesChoice.AUTO,
@@ -1126,6 +1133,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   fun setThemeMode(value: ThemeMode) {
     _ui.update { it.copy(themeMode = value) }
+    persistUserSettings()
+  }
+
+  fun setFontChoice(value: FontChoice) {
+    _ui.update { it.copy(fontChoice = value) }
     persistUserSettings()
   }
 

@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.mordin.samathascope.ui.theme.PanelTitleStyle
 
 // Learn tab: four pages, read in order: the practice, what the headset hears, what the app makes of
 // it, and the texts and studies behind it.
@@ -391,7 +390,7 @@ private fun wiki(article: String) = "https://en.wikipedia.org/wiki/$article"
 
 @Composable
 private fun CardTitle(text: Int) {
-  Text(stringResource(text), style = PanelTitleStyle)
+  Text(stringResource(text), style = MaterialTheme.typography.titleLarge)
 }
 
 /**

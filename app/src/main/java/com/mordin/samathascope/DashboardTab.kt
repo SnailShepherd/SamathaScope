@@ -79,7 +79,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.LaunchedEffect
-import com.mordin.samathascope.ui.theme.PanelTitleStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -253,7 +252,7 @@ private fun HeadsetSection(
   }
   Panel {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text(stringResource(R.string.section_headset), style = PanelTitleStyle, modifier = Modifier.weight(1f))
+      Text(stringResource(R.string.section_headset), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
       if (working) {
         TextButton(onClick = { manage = false }) { Text(stringResource(R.string.headset_hide)) }
       }
@@ -966,7 +965,7 @@ private fun SignalDetails(
         .clickable { open = !open }
         .testTag("dashboard_signal_details"),
     ) {
-      Text(stringResource(R.string.signal_details_title), style = PanelTitleStyle, modifier = Modifier.weight(1f))
+      Text(stringResource(R.string.signal_details_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
       Text(
         stringResource(if (open) R.string.details_hide else R.string.details_show),
         style = MaterialTheme.typography.labelLarge,
@@ -1035,7 +1034,7 @@ private fun MetricExplorerSection(
   val hasLines = ui.metricPlotSeries.values.any { it.isNotEmpty() }
 
   Panel {
-    Text(stringResource(R.string.section_live_plot), style = PanelTitleStyle)
+    Text(stringResource(R.string.section_live_plot), style = MaterialTheme.typography.titleLarge)
     // The gestures do nothing until there is a line, so the hint waits for one; its line is kept so
     // the chips below don't move when it comes.
     val hintStyle = MaterialTheme.typography.bodySmall

@@ -71,7 +71,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -80,20 +79,19 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.roundToInt
-import com.mordin.samathascope.ui.theme.ScreenHeadlineStyle
+import com.mordin.samathascope.ui.theme.LocalAppFonts
 
 // Small building blocks shared by the tabs.
 
 /**
- * The big screen headline at the top of a tab, in the shell's display voice (Fraunces, see
- * [ScreenHeadlineStyle]) and announced as a heading. More space above it than below, so the first
- * panel sits close under it.
+ * The big screen headline at the top of a tab, in the app's current font at headline size and
+ * announced as a heading. More space above it than below, so the first panel sits close under it.
  */
 @Composable
 internal fun ScreenHeader(title: String, modifier: Modifier = Modifier) {
   Text(
     title,
-    style = ScreenHeadlineStyle,
+    style = MaterialTheme.typography.headlineLarge,
     color = MaterialTheme.colorScheme.onBackground,
     modifier = modifier
       .fillMaxWidth()
@@ -320,7 +318,7 @@ internal fun ValueText(text: String) {
   Text(
     text = text,
     style = MaterialTheme.typography.bodySmall,
-    fontFamily = FontFamily.Monospace,
+    fontFamily = LocalAppFonts.current.mono,
     maxLines = 1,
   )
 }
@@ -434,7 +432,7 @@ internal fun MetricExplainer(
     LeadInText(stringResource(entry.driversFrame.lead), stringResource(entry.drivers), body)
     if (full) entry.longMeaning?.let { Text(stringResource(it), style = body) }
     entry.displayFormula?.let { formula ->
-      Text(stringResource(formula), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+      Text(stringResource(formula), style = MaterialTheme.typography.bodySmall, fontFamily = LocalAppFonts.current.mono)
     }
     entry.terms.forEach { term ->
       LeadInText(term.label, stringResource(term.meaning), MaterialTheme.typography.bodySmall)

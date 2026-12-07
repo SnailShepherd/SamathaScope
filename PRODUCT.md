@@ -112,6 +112,7 @@ SamathaScope gives live neurofeedback for calm, steady attention.
 
 ## Accessibility & Inclusion
 
+- **Readable for everyone, including readers with dyslexia:** the app runs in Atkinson Hyperlegible by default (SIL OFL), designed by the Braille Institute for low-vision readers, with line heights at least 1.5× the font size and a little letter spacing on small text. Settings offers a System choice (the platform's Roboto) with the same relaxed line heights. Formulas and numeric readouts use the family's Mono cut. Decided on 7 December 2026, replacing a decorative serif that was hard to read.
 - **Usable with eyes half-closed:**
   - touch targets of at least 48 dp
   - controls that hold still during a sit

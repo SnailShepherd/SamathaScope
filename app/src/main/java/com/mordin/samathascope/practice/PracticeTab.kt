@@ -86,7 +86,6 @@ import com.mordin.samathascope.ScreenHeader
 import com.mordin.samathascope.rememberTabScrollState
 import com.mordin.samathascope.UiState
 import com.mordin.samathascope.ui.theme.DarkPatch
-import com.mordin.samathascope.ui.theme.PanelTitleStyle
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -855,7 +854,7 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
 private fun GuideTitle(text: Int) {
   Text(
     stringResource(text),
-    style = PanelTitleStyle,
+    style = MaterialTheme.typography.titleLarge,
     modifier = Modifier.padding(bottom = 2.dp),
   )
 }

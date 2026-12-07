@@ -69,7 +69,6 @@ import com.mordin.samathascope.ui.theme.BackgroundLightMid
 import com.mordin.samathascope.ui.theme.BackgroundLightTop
 import com.mordin.samathascope.ui.theme.BloomDark
 import com.mordin.samathascope.ui.theme.BloomLight
-import com.mordin.samathascope.ui.theme.PanelTitleStyle
 import kotlinx.coroutines.launch
 
 // App root: tabs, permissions and app-level actions (sharing).
@@ -220,6 +219,7 @@ private fun MainScreen(vm: MainViewModel) {
             onRecordingChange = vm::setRecordingEnabled,
             onShareLatestSession = shareLatestSession,
             onThemeModeChange = vm::setThemeMode,
+            onFontChoiceChange = vm::setFontChoice,
             onDeveloperOptionsChange = vm::setDeveloperOptionsEnabled,
             onNotch50Change = vm::setNotch50Enabled,
             onStartDebugRawLoopCapture = vm::startDebugRawLoopCapture,
@@ -352,7 +352,7 @@ private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit) {
       CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
         FittedLabel(
           stringResource(R.string.app_name),
-          style = PanelTitleStyle.copy(fontSize = 13.sp, lineHeight = 15.sp, letterSpacing = 0.3.sp),
+          style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 15.sp, letterSpacing = 0.3.sp),
           modifier = Modifier.padding(bottom = 12.dp),
         )
       }

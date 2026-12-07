@@ -159,6 +159,7 @@ data class UserSettings(
   val feedbackMetric: PlotType = PlotType.MEDITATION_PROXY,
   val visibleMetrics: Set<PlotType> = defaultVisibleMetrics(),
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
+  val fontChoice: FontChoice = FontChoice.READABLE,
   val developerOptionsEnabled: Boolean = false,
   val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
   val soundscape: SoundscapeSettings = SoundscapeSettings(),
@@ -202,6 +203,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
       feedbackMetric = feedback,
       visibleMetrics = visible,
       themeMode = ThemeMode.fromStorage(store.getString(KEY_THEME, defaults.themeMode.storageValue)),
+      fontChoice = FontChoice.fromStorage(store.getString(KEY_FONT_CHOICE, defaults.fontChoice.storageValue)),
       developerOptionsEnabled = store.getBoolean(KEY_DEVELOPER_OPTIONS, defaults.developerOptionsEnabled),
       practiceScene = PracticeSceneKind.fromStorage(store.getString(KEY_PRACTICE_SCENE, defaults.practiceScene.storageValue)),
       soundscape = SoundscapeSettings(
@@ -236,6 +238,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putString(KEY_FEEDBACK_METRIC, settings.feedbackMetric.name)
     store.putString(KEY_VISIBLE_METRICS, settings.visibleMetrics.joinToString(",") { it.name })
     store.putString(KEY_THEME, settings.themeMode.storageValue)
+    store.putString(KEY_FONT_CHOICE, settings.fontChoice.storageValue)
     store.putBoolean(KEY_DEVELOPER_OPTIONS, settings.developerOptionsEnabled)
     store.putString(KEY_PRACTICE_SCENE, settings.practiceScene.storageValue)
     store.putFloat(KEY_SC_NOISE, settings.soundscape.noiseLevel)
@@ -272,6 +275,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     /** The metric stored before "Drowsiness" was renamed "Sinking" (built so a rename can't touch it). */
     val LEGACY_SINKING_NAME = "DROW" + "SY_SCORE"
     const val KEY_THEME = "theme_mode"
+    const val KEY_FONT_CHOICE = "font_choice"
     const val KEY_DEVELOPER_OPTIONS = "developer_options_enabled"
     const val KEY_PRACTICE_SCENE = "practice_scene"
     const val KEY_FEEDBACK_SOUND = "audio_feedback_sound"

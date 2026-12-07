@@ -6,8 +6,11 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.mordin.samathascope.FontChoice
 
 private val LightColors = lightColorScheme(
   primary = Teal500,
@@ -106,12 +109,19 @@ fun DarkPatch(content: @Composable () -> Unit) {
 @Composable
 fun SamathaScopeTheme(
   darkTheme: Boolean = false,
+  fontChoice: FontChoice = FontChoice.READABLE,
   content: @Composable () -> Unit
 ) {
-  MaterialTheme(
-    colorScheme = if (darkTheme) DarkColors else LightColors,
-    shapes = AppShapes,
-    typography = MaterialTheme.typography,
-    content = content
-  )
+  val fonts = when (fontChoice) {
+    FontChoice.READABLE -> AppFonts(ReadableFont, ReadableFontMono)
+    FontChoice.SYSTEM -> AppFonts(FontFamily.Default, FontFamily.Monospace)
+  }
+  CompositionLocalProvider(LocalAppFonts provides fonts) {
+    MaterialTheme(
+      colorScheme = if (darkTheme) DarkColors else LightColors,
+      shapes = AppShapes,
+      typography = appTypography(fonts.text),
+      content = content
+    )
+  }
 }

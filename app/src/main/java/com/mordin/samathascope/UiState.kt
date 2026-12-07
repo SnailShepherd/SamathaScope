@@ -61,6 +61,21 @@ enum class ThemeMode(val storageValue: String) {
   }
 }
 
+/**
+ * The app's font. [READABLE] is Atkinson Hyperlegible, chosen for readers with dyslexia and low
+ * vision; [SYSTEM] is the platform default (Roboto). Both run with the same relaxed line heights.
+ */
+enum class FontChoice(val storageValue: String) {
+
+  READABLE("readable"),
+  SYSTEM("system");
+
+  companion object {
+
+    fun fromStorage(value: String?): FontChoice = entries.firstOrNull { it.storageValue == value } ?: READABLE
+  }
+}
+
 /** Whether the eyes stay open or closed during the session; picks the matching calibration baseline. */
 enum class SessionMode(val storageValue: String) {
   EYES_CLOSED("eyes_closed"),
@@ -282,6 +297,7 @@ data class UiState(
   val recordedSessionAvailable: Boolean = false,
 
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
+  val fontChoice: FontChoice = FontChoice.READABLE,
   val practiceScene: PracticeSceneKind = PracticeSceneKind.GUIDE,
   /** The one-time "Tap to show the controls" over a scene has been shown (remembered per install). */
   val practiceFadeHintSeen: Boolean = false,
