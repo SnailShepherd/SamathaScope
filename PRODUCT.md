@@ -98,8 +98,6 @@ SamathaScope gives live neurofeedback for calm, steady attention.
 
 - **`docs/samatha_score_methodology.md`:** the pipeline, named file by file.
 - **`docs/samatha_theravada_context.md`:** the framing and its sources.
-- **`docs/screenshots/`:** the Dashboard and the three scenes.
-- **`design/critique-2026-12-05/`, `-06/` and `-07/`:** UX critiques with phone screenshots.
 - **A sample debug loop** ships with debug builds.
 - **Absent, so never claimed:** no user numbers, testimonials, studies or validation data. The metrics are training proxies, not validated measures. Never claim clinical or research validation.
 
