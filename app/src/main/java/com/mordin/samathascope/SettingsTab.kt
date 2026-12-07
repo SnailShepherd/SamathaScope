@@ -100,18 +100,15 @@ internal fun SettingsTab(
   val generalPanels: @Composable () -> Unit = {
     // What every sound and scene follows comes first.
     Panel {
-      // One title: the card is the feedback source, so it needs no second label over the menu.
-      PanelTitle(R.string.section_feedback_source, info = infoOf(null to R.string.feedback_source_helper))
+      // One title for both halves of the feedback: the source, then how soon it is answered.
+      PanelTitle(R.string.feedback_title, info = infoOf(null to R.string.feedback_source_helper, R.string.sensitivity_title to R.string.sensitivity_info))
       FeedbackSourceDropdown(
         selected = ui.feedbackMetric,
         options = MetricGlossary.feedbackSourceMetrics(),
         onSelect = onSetFeedbackMetric,
       )
       Helper(R.string.feedback_source_line)
-    }
-
-    Panel {
-      PanelTitle(R.string.sensitivity_title, info = stringResource(R.string.sensitivity_info))
+      GroupTitle(R.string.sensitivity_title)
       ChoiceRow(SensitivityLevel.entries) { level, itemModifier ->
         CompactActionButton(
           label = "${level.percent}%",

@@ -107,7 +107,7 @@
   <string name="eyes_line_calibrating">Calibration records both · then your choice</string>
   <string name="session_mode_eyes_closed">Closed</string>
   <string name="session_mode_eyes_open">Open</string>
-  <string name="section_feedback_source">Feedback source</string>
+  <string name="feedback_title">Feedback</string>
 
   <string name="audio_enabled">Sound during sits</string>
   <string name="settings_sound_title">Sound</string>
