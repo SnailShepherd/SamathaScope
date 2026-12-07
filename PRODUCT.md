@@ -78,7 +78,7 @@ SamathaScope gives live neurofeedback for calm, steady attention.
 
 - **Name:** SamathaScope. The app icon is being reworked; no new icon is decided.
 - **Voice:** plain, quiet and specific. British spelling: practise as the verb, colour, artefact.
-- **Look:** nearly square corners, not pills or bubbles — panels 6 dp with a hairline border, buttons and chips 8 dp rectangles (decided 7 December 2026, replacing the rounded Material defaults). The typeface is Atkinson Hyperlegible by default, with a System choice in Settings.
+- **Look:** nearly square corners, not pills or bubbles — panels 6 dp with a hairline border, buttons and chips 8 dp rectangles (decided 7 December 2026, replacing the rounded Material defaults). The typeface is Atkinson Hyperlegible by default, with a System choice in Settings. The tab bar draws no indicator line under the selected tab; the selected label is semibold and primary-coloured instead. Sub-navigation (scene, settings-view and Learn page pickers) sits above the scroll, always visible.
 - **Copy house style:**
   - **Short lines:** status lines, helper lines, pills, Headset-card lines and errors are one-line fragments.
     - 45 characters or fewer.

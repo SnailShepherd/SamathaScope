@@ -26,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
@@ -70,6 +71,7 @@ import com.mordin.samathascope.ui.theme.BackgroundLightTop
 import com.mordin.samathascope.ui.theme.BloomDark
 import com.mordin.samathascope.ui.theme.BloomLight
 import kotlinx.coroutines.launch
+import androidx.compose.ui.text.font.FontWeight
 
 // App root: tabs, permissions and app-level actions (sharing).
 
@@ -311,7 +313,10 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
       ) {
         FittedLabel(
           tabLabel(tab),
-          style = MaterialTheme.typography.labelLarge,
+          // The selected tab carries the weight instead of an indicator line (Tab already tints it).
+          style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = if (ui.selectedTab == tab) FontWeight.SemiBold else FontWeight.Normal,
+          ),
           modifier = Modifier.padding(horizontal = if (largeFont) 10.dp else 6.dp, vertical = 12.dp),
         )
       }
@@ -326,6 +331,9 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
         selectedTabIndex = ui.selectedTab.ordinal,
         containerColor = Color.Transparent,
         edgePadding = 0.dp,
+        // No indicator line under the selected tab (decided 7 December 2026): the filled label
+        // already says which tab is selected.
+        indicator = {},
         modifier = Modifier.weight(1f),
         tabs = tabs,
       )
@@ -333,6 +341,7 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
       PrimaryTabRow(
         selectedTabIndex = ui.selectedTab.ordinal,
         containerColor = Color.Transparent,
+        indicator = {},
         modifier = Modifier.weight(1f),
         tabs = tabs,
       )
@@ -367,6 +376,8 @@ private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit) {
         onClick = { onSelect(tab) },
         icon = { TabIcon(tab) },
         label = { FittedLabel(tabLabel(tab), style = MaterialTheme.typography.labelLarge) },
+        // No pill indicator behind the selected item, same as the top tab row.
+        colors = NavigationRailItemDefaults.colors(indicatorColor = Color.Transparent),
         modifier = Modifier.testTag("tab_${tab.name.lowercase()}"),
       )
     }
