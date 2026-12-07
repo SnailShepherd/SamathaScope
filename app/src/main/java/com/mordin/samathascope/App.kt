@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -281,7 +284,7 @@ private fun MainScreen(vm: MainViewModel) {
           // Tablets, unfolded foldables and phones on their side: a rail at the side gives the
           // content the full height, which a sideways phone cannot spare for a tab row.
           Row(modifier = Modifier.fillMaxSize()) {
-            AppRail(ui = ui, onSelect = selectTab)
+            AppRail(ui = ui, onSelect = selectTab, window = window)
             VerticalDivider(color = divider)
             tabContent(Modifier.weight(1f).fillMaxHeight())
           }
@@ -354,34 +357,51 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
 
 /** The side rail of wider and shorter windows: the signal dot, then the four tabs. */
 @Composable
-private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit) {
+private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit, window: LayoutClass) {
+  // Wide windows (tablets) get a wider rail with the wordmark under the dot — the rail is the one
+  // place the app names itself. Narrow rails (a phone on its side) keep 80 dp without it: the
+  // wordmark never fits 80 dp and clipped at the screen edge (measured 8 December 2026).
+  val wide = window.width == WidthClass.EXPANDED
+  // Below this height the header plus four labelled items no longer fit and the rail scrolled
+  // without a cue (measured: 360 dp clipped Learn, 400 dp fit all four): the rail goes icon-only,
+  // keeping the 48 dp touch targets and an accessible name on every item.
+  val compact = window.height < 390.dp
   NavigationRail(
     containerColor = Color.Transparent,
     // The scaffold has already applied the window insets.
     windowInsets = WindowInsets(0, 0, 0, 0),
     header = {
-      SignalDot(ui = ui, onClick = { onSelect(AppTab.DASHBOARD) })
-      // The wordmark under the signal dot: the rail is the one place the app names itself.
-      CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-        FittedLabel(
-          stringResource(R.string.app_name),
-          style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 15.sp, letterSpacing = 0.3.sp),
-          modifier = Modifier.padding(bottom = 12.dp),
-        )
+      SignalDot(ui = ui, onClick = { onSelect(AppTab.DASHBOARD) }, compact = compact)
+      if (wide) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+          FittedLabel(
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 15.sp, letterSpacing = 0.3.sp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 12.dp),
+          )
+        }
       }
     },
     // A sideways phone with large text may be shorter than the rail.
-    modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+    modifier = Modifier
+      .width(if (wide) 112.dp else 80.dp)
+      .fillMaxHeight()
+      .verticalScroll(rememberScrollState()),
   ) {
     AppTab.entries.forEach { tab ->
+      val label = tabLabel(tab)
+      val labelContent: (@Composable () -> Unit)? =
+        if (compact) null else { { FittedLabel(label, style = MaterialTheme.typography.labelLarge) } }
       NavigationRailItem(
         selected = ui.selectedTab == tab,
         onClick = { onSelect(tab) },
         icon = { TabIcon(tab) },
-        label = { FittedLabel(tabLabel(tab), style = MaterialTheme.typography.labelLarge) },
+        label = labelContent,
         // No pill indicator behind the selected item, same as the top tab row.
         colors = NavigationRailItemDefaults.colors(indicatorColor = Color.Transparent),
-        modifier = Modifier.testTag("tab_${tab.name.lowercase()}"),
+        modifier = Modifier
+          .testTag("tab_${tab.name.lowercase()}")
+          .semantics { contentDescription = label },
       )
     }
   }

@@ -54,6 +54,15 @@ class LayoutClassTest {
   }
 
   @Test
+  fun shortNarrowPane_stacks_notSideBySide() {
+    // Half of a split screen: short but COMPACT width — two columns would be unreadably narrow.
+    val pane = LayoutClass.of(360.dp, 400.dp, fontScale = 1f)
+    assertThat(pane.shortHeight).isTrue()
+    assertThat(pane.sideBySide).isFalse()
+    assertThat(usesNavigationRail(pane)).isTrue()
+  }
+
+  @Test
   fun largeFont_fromOneAndAHalf() {
     assertThat(LayoutClass.of(360.dp, 760.dp, fontScale = 1.3f).largeFont).isFalse()
     assertThat(LayoutClass.of(360.dp, 760.dp, fontScale = 1.5f).largeFont).isTrue()

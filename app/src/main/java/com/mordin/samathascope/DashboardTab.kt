@@ -165,9 +165,10 @@ internal fun DashboardTab(
       .verticalScroll(rememberTabScrollState())
       .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
   ) {
-    if (layout.shortHeight) {
+    if (layout.sideBySide && layout.shortHeight) {
       // A phone on its side: the sit and the headset on the left, the plot on the right, so Start,
-      // Pause and Stop stay in view beside what the session is showing.
+      // Pause and Stop stay in view beside what the session is showing. (sideBySide already
+      // excludes short-but-narrow panes, where two columns would be unreadably narrow.)
       Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
           sitCard()

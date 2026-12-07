@@ -72,7 +72,7 @@ internal const val RECENT_WINDOWS = 10
  * without colour, like a gauge: full, half, a quarter, empty. Tapping it opens the Dashboard.
  */
 @Composable
-internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
   val level = signalLevel(ui)
   // The light theme takes the darker status steps: the plain hues fell under 3:1 on the pale wash.
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -94,10 +94,10 @@ internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Mo
   Box(
     contentAlignment = Alignment.Center,
     modifier = modifier
-      // A full 48 dp touch target around the small dot.
+      // A full 48 dp touch target around the small dot (never smaller, whatever the padding).
       .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
       .clickable(onClick = onClick)
-      .padding(horizontal = 14.dp, vertical = 12.dp)
+      .padding(horizontal = 14.dp, vertical = if (compact) 0.dp else 12.dp)
       .semantics { contentDescription = description },
   ) {
     Canvas(modifier = Modifier.size(14.dp)) {
