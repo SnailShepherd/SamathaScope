@@ -388,7 +388,7 @@ private fun wiki(article: String) = "https://en.wikipedia.org/wiki/$article"
 
 @Composable
 private fun CardTitle(text: Int) {
-  Text(stringResource(text), style = MaterialTheme.typography.titleLarge)
+  Text(stringResource(text), style = MaterialTheme.typography.titleLarge, modifier = Modifier.appHeading())
 }
 
 /**

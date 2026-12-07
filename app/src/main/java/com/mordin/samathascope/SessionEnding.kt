@@ -69,7 +69,7 @@ internal fun SessionClosing(
       stringResource(R.string.summary_title, duration(summary.durationSec)),
       style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading),
       color = main,
-      modifier = Modifier.testTag("summary_title"),
+      modifier = Modifier.appHeading().testTag("summary_title"),
     )
     // Only what happened: a line saying "0" reads as a verdict on a short or restless sit. The
     // settled time is rounded to 10 s, so "about" is honest.

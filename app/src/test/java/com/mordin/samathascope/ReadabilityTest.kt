@@ -73,6 +73,23 @@ class ReadabilityTest {
   }
 
   @Test
+  fun styles_useOnlyTheWeightsTheFontShips() {
+    // Atkinson Hyperlegible ships 400 and 700 only; roles must not ask for 500/600 (8 December 2026).
+    val styles = listOf(
+      typo.displayLarge, typo.displayMedium, typo.displaySmall,
+      typo.headlineLarge, typo.headlineMedium, typo.headlineSmall,
+      typo.titleLarge, typo.titleMedium, typo.titleSmall,
+      typo.bodyLarge, typo.bodyMedium, typo.bodySmall,
+      typo.labelLarge, typo.labelMedium, typo.labelSmall,
+    )
+    val shipped = setOf(400, 700)
+    styles.forEach { style ->
+      val weight = style.fontWeight?.weight
+      assertWithMessage("style weight $weight is not shipped").that(weight in shipped).isTrue()
+    }
+  }
+
+  @Test
   fun appFonts_pairTheReadableFamilies() {
     val fonts = AppFonts(ReadableFont, ReadableFontMono)
     assertThat(fonts.text).isEqualTo(ReadableFont)

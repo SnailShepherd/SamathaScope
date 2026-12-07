@@ -20,7 +20,7 @@
   <string name="headset_status_helper_disconnected">Connect the headset · wait for live signal</string>
   <string name="headset_status_helper_connecting">Connecting to the headset…</string>
   <string name="headset_status_helper_waiting_for_raw">Linked · waiting for signal</string>
-  <string name="headset_status_helper_confirming">Signal arriving · Start unlocks in a moment</string>
+  <string name="headset_status_helper_confirming">Signal arriving · Start ready in a moment</string>
   <string name="headset_status_helper_live">Ready to start</string>
   <string name="headset_status_helper_live_in_session">In use by the sit</string>
   <string name="headset_status_helper_wrong_rate">Wrong sample rate · reconnect the headset</string>
@@ -244,7 +244,7 @@
   <string name="share_last_session_helper">Zips the last recording and opens Share.</string>
   <string name="share_unavailable_recording">Available once the sit ends</string>
   <string name="share_none">No recordings yet · turn on recording first</string>
-  <string name="share_failed">Couldn\'t prepare the recording</string>
+  <string name="share_failed">Couldn\'t prepare the recording · try again</string>
   <string name="share_chooser_title">Share a SamathaScope sit</string>
 
   <string name="session_notification_channel">Sits in progress</string>
@@ -497,7 +497,7 @@
   <string name="summary_title">You practised for %1$s</string>
   <string name="summary_settled">Settled for about %1$s</string>
   <plurals name="summary_returns">
-    <item quantity="one">You came back about %1$d times</item>
+    <item quantity="one">You came back about once</item>
     <item quantity="other">You came back about %1$d times</item>
   </plurals>
   <string name="summary_returns_once">You came back once</string>

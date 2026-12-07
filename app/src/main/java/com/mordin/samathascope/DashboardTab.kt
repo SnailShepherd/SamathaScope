@@ -251,7 +251,7 @@ private fun HeadsetSection(
   }
   Panel {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text(stringResource(R.string.section_headset), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+      Text(stringResource(R.string.section_headset), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).appHeading())
       if (working) {
         AppTextButton(onClick = { manage = false }) { Text(stringResource(R.string.headset_hide)) }
       }
@@ -453,7 +453,8 @@ internal fun SitCard(
       ui.calibrating -> {
         SitHeadline(
           quiet = stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec),
-          quietStyle = MaterialTheme.typography.headlineSmall,
+          // The same titleLarge as every other lead line of the sit card (8 December 2026).
+          quietStyle = MaterialTheme.typography.titleLarge,
           quietColor = MaterialTheme.colorScheme.onSurface,
           headline = pausedHeadline,
           dimmed = ending,
@@ -482,7 +483,8 @@ internal fun SitCard(
         )
         Text(
           clock(if (capturing) ui.artefactCalibrationState.totalRemainingSec else ui.practiceElapsedSec ?: 0),
-          style = MaterialTheme.typography.displaySmall,
+          // Tabular figures, so the counting clock never changes width (Atkinson ships tnum).
+          style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
           // The stopped clock, dimmed under "Paused": large enough that half strength still clears 3:1.
           modifier = Modifier
             .testTag("sit_clock")
@@ -498,6 +500,7 @@ internal fun SitCard(
           stringResource(if (ui.eegStreamReady) R.string.sit_ready else R.string.sit_not_ready),
           // The same titleLarge as every panel and card heading in the app (8 December 2026).
           style = MaterialTheme.typography.titleLarge,
+          modifier = Modifier.appHeading(),
         )
         Text(
           text = stringResource(step.line),
@@ -983,7 +986,7 @@ private fun SignalDetails(
         .clickable { open = !open }
         .testTag("dashboard_signal_details"),
     ) {
-      Text(stringResource(R.string.signal_details_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+      Text(stringResource(R.string.signal_details_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).appHeading())
       Text(
         stringResource(if (open) R.string.details_hide else R.string.details_show),
         style = MaterialTheme.typography.labelLarge,
@@ -1052,7 +1055,7 @@ private fun MetricExplorerSection(
   val hasLines = ui.metricPlotSeries.values.any { it.isNotEmpty() }
 
   Panel {
-    Text(stringResource(R.string.section_live_plot), style = MaterialTheme.typography.titleLarge)
+    Text(stringResource(R.string.section_live_plot), style = MaterialTheme.typography.titleLarge, modifier = Modifier.appHeading())
     // The gestures do nothing until there is a line, so the hint waits for one; its line is kept so
     // the chips below don't move when it comes.
     val hintStyle = MaterialTheme.typography.bodySmall
@@ -1163,7 +1166,7 @@ private fun DiagnosticsSection(ui: UiState) {
     if (!measured) return@Column
 
     Spacer(Modifier.height(8.dp))
-    Text(stringResource(R.string.drift_contributors_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.drift_contributors_title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
     SignedValueRow(label = stringResource(R.string.drift_term_z_theta), value = ui.driftTermZTheta, measured = true)
     SignedValueRow(label = stringResource(R.string.drift_term_z_alpha), value = ui.driftTermZAlpha, measured = true)
     SignedValueRow(label = stringResource(R.string.drift_term_z_beta_low), value = ui.driftTermZBetaLow, measured = true)
@@ -1264,7 +1267,7 @@ private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
       Text(
         text = title,
         style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         modifier = Modifier.testTag("dashboard_reliability"),
       )
       if (message != null) {
@@ -1389,7 +1392,7 @@ internal fun MetricChipRow(
           Text(
             stringResource(entry.plainName),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (option == explained) FontWeight.SemiBold else null,
+            fontWeight = if (option == explained) FontWeight.Bold else null,
             textDecoration = if (option == explained) TextDecoration.Underline else null,
           )
         }

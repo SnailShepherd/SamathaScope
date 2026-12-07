@@ -314,7 +314,7 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
           tabLabel(tab),
           // The selected tab carries the weight instead of an indicator line (Tab already tints it).
           style = MaterialTheme.typography.labelLarge.copy(
-            fontWeight = if (ui.selectedTab == tab) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (ui.selectedTab == tab) FontWeight.Bold else FontWeight.Normal,
           ),
           modifier = Modifier.padding(horizontal = if (largeFont) 10.dp else 6.dp, vertical = 12.dp),
         )

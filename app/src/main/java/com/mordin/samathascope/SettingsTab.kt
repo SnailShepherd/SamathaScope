@@ -338,7 +338,7 @@ private fun DebugReplayCapture(
 @Composable
 private fun PanelTitle(text: Int, info: String? = null) {
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp)) {
-    Text(stringResource(text), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+    Text(stringResource(text), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).appHeading())
     info?.let { InfoButton(stringResource(text), it, Modifier.overhang(8.dp)) }
   }
 }
@@ -392,7 +392,7 @@ private fun SettingLabel(name: String, value: String? = null) {
     Text(
       name,
       style = MaterialTheme.typography.labelLarge,
-      fontWeight = FontWeight.Medium,
+      fontWeight = FontWeight.Normal,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.weight(1f))
@@ -408,7 +408,7 @@ private fun GroupTitle(text: Int, info: String? = null) {
   Column(modifier = Modifier.padding(top = 20.dp)) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 32.dp)) {
-      Text(stringResource(text), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+      Text(stringResource(text), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).appHeading())
       info?.let { InfoButton(stringResource(text), it, Modifier.overhang(8.dp)) }
     }
   }

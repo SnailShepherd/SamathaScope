@@ -29,6 +29,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import com.mordin.samathascope.SessionClosing
 import com.mordin.samathascope.StopUndoRow
+import com.mordin.samathascope.appHeading
 import com.mordin.samathascope.secondsUntil
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -725,6 +726,7 @@ private fun PromptSlot(text: String, tag: String) {
       style = style,
       modifier = Modifier
         .fillMaxWidth()
+        .appHeading()
         .semantics { liveRegion = LiveRegionMode.Polite }
         .testTag(tag),
     )
@@ -838,7 +840,7 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
         Text(
           stringResource(what),
           style = MaterialTheme.typography.bodyMedium,
-          fontWeight = FontWeight.SemiBold,
+          fontWeight = FontWeight.Bold,
         )
         Text(stringResource(why), style = MaterialTheme.typography.bodyMedium)
       }
@@ -852,7 +854,7 @@ private fun GuideTitle(text: Int) {
   Text(
     stringResource(text),
     style = MaterialTheme.typography.titleLarge,
-    modifier = Modifier.padding(bottom = 2.dp),
+    modifier = Modifier.padding(bottom = 2.dp).appHeading(),
   )
 }
 

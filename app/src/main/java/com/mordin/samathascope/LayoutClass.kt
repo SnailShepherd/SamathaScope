@@ -61,8 +61,9 @@ internal val EXPANDED_WIDTH = 840.dp
 internal val SHORT_HEIGHT = 480.dp
 internal const val LARGE_FONT_SCALE = 1.5f
 
-/** A single column of panels (settings, explanations) at most this wide. */
-internal val COLUMN_MAX_WIDTH = 640.dp
+/** A single column of panels (settings, explanations) at most this wide: about 73 characters of
+ *  body text, inside the comfortable 60–75 measure (560 dp at 14 sp, 8 December 2026). */
+internal val COLUMN_MAX_WIDTH = 560.dp
 
 /** Two columns side by side at most this wide together. */
 internal val TWO_COLUMN_MAX_WIDTH = 1_100.dp

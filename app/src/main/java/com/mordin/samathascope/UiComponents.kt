@@ -88,6 +88,9 @@ import com.mordin.samathascope.ui.theme.LocalAppFonts
 
 // Small building blocks shared by the tabs.
 
+/** Marks a text as a heading, so accessibility services can navigate a screen by its headings. */
+internal fun Modifier.appHeading() = semantics { heading() }
+
 
 /** A panel's fill: the top tonal surface in the dark theme, white in the light one. */
 @Composable
@@ -326,7 +329,8 @@ internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnSco
   ) {
     Column(
       modifier = Modifier.padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
+      // The same 8 dp rhythm inside every panel as in the Learn cards (8 December 2026).
+      verticalArrangement = Arrangement.spacedBy(8.dp),
       content = content,
     )
   }
@@ -475,7 +479,7 @@ internal fun MetricExplainer(
         Text(
           "${stringResource(entry.plainName)} (${entry.abbreviation})",
           style = MaterialTheme.typography.titleSmall,
-          fontWeight = FontWeight.SemiBold,
+          fontWeight = FontWeight.Bold,
         )
       }
       MetricTag(stringResource(if (entry.canBeFeedbackSource) R.string.metric_source_eligible else R.string.metric_source_plot_only))
@@ -511,7 +515,7 @@ private fun MetricTag(text: String) {
 internal fun LeadInText(lead: String, text: String, style: TextStyle, modifier: Modifier = Modifier) {
   Text(
     buildAnnotatedString {
-      withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(lead) }
+      withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(lead) }
       append(": ")
       append(text)
     },
@@ -527,7 +531,7 @@ internal fun MetricBar(label: String, value: Float, emphasise: Boolean = false, 
       Text(
         label,
         style = if (emphasise) {
-          MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+          MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
         } else {
           MaterialTheme.typography.bodySmall
         }
@@ -573,7 +577,7 @@ internal fun InfoButton(title: String, text: String, modifier: Modifier = Modifi
     AlertDialog(
       onDismissRequest = { open = false },
       confirmButton = { AppTextButton(onClick = { open = false }) { Text(stringResource(R.string.info_close)) } },
-      title = { Text(title) },
+      title = { Text(title, modifier = Modifier.appHeading()) },
       text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
     )
   }

@@ -38,6 +38,10 @@ val LocalAppFonts = staticCompositionLocalOf { AppFonts(FontFamily.Default, Font
  * Dyslexia-friendly metrics applied to every style: line height at least 1.5× the font size for
  * body text (1.3× for large headings) so lines don't crowd, and a small positive letter spacing on
  * small text. The system choice keeps Roboto but still gets the relaxed line heights.
+ *
+ * Weights snap to the two the family ships: upstream Atkinson Hyperlegible is statics only (400 and
+ * 700; only the Mono cut is variable), so roles declare Normal/Bold instead of Medium/SemiBold,
+ * which the platform would only nearest-match anyway (8 December 2026).
  */
 fun appTypography(font: FontFamily): Typography {
   fun body(size: Float, weight: FontWeight = FontWeight.Normal, spacing: Float = 0.01f) = TextStyle(
@@ -48,7 +52,7 @@ fun appTypography(font: FontFamily): Typography {
     letterSpacing = spacing.sp,
   )
 
-  fun heading(size: Float, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
+  fun heading(size: Float, weight: FontWeight = FontWeight.Bold) = TextStyle(
     fontFamily = font,
     fontWeight = weight,
     fontSize = size.sp,
@@ -56,7 +60,7 @@ fun appTypography(font: FontFamily): Typography {
     letterSpacing = 0.005f.sp,
   )
 
-  fun label(size: Float, weight: FontWeight = FontWeight.Medium) = TextStyle(
+  fun label(size: Float, weight: FontWeight = FontWeight.Normal) = TextStyle(
     fontFamily = font,
     fontWeight = weight,
     fontSize = size.sp,
@@ -72,12 +76,12 @@ fun appTypography(font: FontFamily): Typography {
     headlineMedium = heading(28f),
     headlineSmall = heading(24f),
     titleLarge = heading(22f),
-    titleMedium = heading(16f, FontWeight.SemiBold),
-    titleSmall = heading(14f, FontWeight.SemiBold),
+    titleMedium = heading(16f, FontWeight.Bold),
+    titleSmall = heading(14f, FontWeight.Bold),
     bodyLarge = body(16f),
     bodyMedium = body(14f),
     bodySmall = body(12f),
-    labelLarge = label(14f, FontWeight.Medium),
+    labelLarge = label(14f, FontWeight.Normal),
     labelMedium = label(12f),
     labelSmall = label(11f),
   )
