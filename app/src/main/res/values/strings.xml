@@ -233,9 +233,12 @@
   <string name="theme_system">System</string>
   <string name="theme_light">Light</string>
   <string name="theme_dark">Dark</string>
+  <string name="theme_label">Theme</string>
+  <string name="appearance_info">Theme follows the phone unless you choose otherwise.\n\nText is the font the whole app uses.</string>
+  <string name="font_choice_title">Text</string>
+  <string name="font_choice_info">Readable is Atkinson Hyperlegible, drawn for easy reading, including for readers with dyslexia. System uses the phone\'s own font. Both keep generous line spacing.</string>
   <string name="font_readable">Readable</string>
   <string name="font_system">System</string>
-  <string name="font_choice_helper">Atkinson Hyperlegible reads easier</string>
 
   <string name="share_last_session">Share last sit</string>
   <string name="share_last_session_helper">Zips the last recording and opens Share.</string>

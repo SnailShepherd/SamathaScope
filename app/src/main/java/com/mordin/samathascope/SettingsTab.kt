@@ -110,7 +110,8 @@ internal fun SettingsTab(
     }
 
     Panel {
-      PanelTitle(R.string.settings_appearance_title)
+      PanelTitle(R.string.settings_appearance_title, info = stringResource(R.string.appearance_info))
+      SettingLabel(stringResource(R.string.theme_label))
       ChoiceRow(ThemeMode.entries) { mode, itemModifier ->
         CompactActionButton(
           label = stringResource(
@@ -123,10 +124,10 @@ internal fun SettingsTab(
           enabled = true,
           filled = ui.themeMode == mode,
           onClick = { onThemeModeChange(mode) },
-          modifier = itemModifier,
+          modifier = itemModifier.testTag("settings_theme_${mode.storageValue}"),
         )
       }
-      Spacer(Modifier.height(8.dp))
+      GroupTitle(R.string.font_choice_title, info = stringResource(R.string.font_choice_info))
       ChoiceRow(FontChoice.entries) { choice, itemModifier ->
         CompactActionButton(
           label = stringResource(
@@ -141,7 +142,6 @@ internal fun SettingsTab(
           modifier = itemModifier.testTag("settings_font_${choice.storageValue}"),
         )
       }
-      Helper(R.string.font_choice_helper)
     }
 
     Panel {
