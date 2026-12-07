@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.layout
+import com.mordin.samathascope.ui.theme.PanelTitleStyle
 import kotlin.math.roundToInt
 
 // Settings tab: General (session, appearance, data and sharing, developer options) and Sound.
@@ -184,9 +185,12 @@ internal fun SettingsTab(
   if (layout.width == WidthClass.EXPANDED) {
     // A tablet: both fit side by side, so there is nothing to switch.
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(16.dp)) {
-      Row(horizontalArrangement = spacing, modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
-        Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { generalPanels() }
-        Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
+      Column(modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
+        ScreenHeader(stringResource(R.string.tab_settings))
+        Row(horizontalArrangement = spacing) {
+          Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { generalPanels() }
+          Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
+        }
       }
     }
   } else {
@@ -195,6 +199,7 @@ internal fun SettingsTab(
     key(view) {
       Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(16.dp)) {
         Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
+          ScreenHeader(stringResource(R.string.tab_settings))
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             SettingsView.entries.forEach { option ->
               ChoiceButton(
@@ -305,7 +310,7 @@ private fun DebugReplayCapture(
 @Composable
 private fun PanelTitle(text: Int, info: String? = null) {
   Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp)) {
-    Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    Text(stringResource(text), style = PanelTitleStyle, modifier = Modifier.weight(1f))
     info?.let { InfoButton(stringResource(text), it, Modifier.overhang(8.dp)) }
   }
 }

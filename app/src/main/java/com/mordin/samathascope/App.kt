@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -45,6 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -53,14 +56,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mordin.samathascope.practice.PracticeTab
 import com.mordin.samathascope.ui.theme.BackgroundDarkBottom
+import com.mordin.samathascope.ui.theme.BackgroundDarkMid
 import com.mordin.samathascope.ui.theme.BackgroundDarkTop
 import com.mordin.samathascope.ui.theme.BackgroundLightBottom
+import com.mordin.samathascope.ui.theme.BackgroundLightMid
 import com.mordin.samathascope.ui.theme.BackgroundLightTop
+import com.mordin.samathascope.ui.theme.BloomDark
+import com.mordin.samathascope.ui.theme.BloomLight
+import com.mordin.samathascope.ui.theme.PanelTitleStyle
 import kotlinx.coroutines.launch
 
 // App root: tabs, permissions and app-level actions (sharing).
@@ -169,6 +178,7 @@ private fun MainScreen(vm: MainViewModel) {
             onUndoStop = vm::undoStop,
             onToggleMetric = vm::toggleVisibleMetric,
             onFocusMetricInfo = vm::focusMetricInfo,
+            onOtherMetricsOpenChange = vm::setOtherMetricsOpen,
             onPanRawPlot = vm::panRawPlotBy,
             onResetRawPlot = vm::resetRawPlotToLatest,
             onPanMetricPlot = vm::panMetricPlotBy,
@@ -241,16 +251,28 @@ private fun MainScreen(vm: MainViewModel) {
       // A slow vertical wash behind everything, so the flat palette gets a little depth.
       val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
       val wash = if (dark) {
-        listOf(BackgroundDarkTop, BackgroundDarkBottom)
+        listOf(BackgroundDarkTop, BackgroundDarkMid, BackgroundDarkBottom)
       } else {
-        listOf(BackgroundLightTop, BackgroundLightBottom)
+        listOf(BackgroundLightTop, BackgroundLightMid, BackgroundLightBottom)
       }
+      val bloom = if (dark) BloomDark else BloomLight
       val divider = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
       BoxWithConstraints(
         modifier = Modifier
           .padding(padding)
           .fillMaxSize()
           .background(Brush.verticalGradient(wash))
+          // A soft bloom of lighter teal behind the top edge, like lamplight on the wash: it
+          // gives the background a direction instead of a flat ramp.
+          .drawBehind {
+            drawRect(
+              Brush.radialGradient(
+                colors = listOf(bloom, bloom.copy(alpha = 0f)),
+                center = Offset(size.width / 2f, -size.height * 0.18f),
+                radius = size.width * 1.25f,
+              ),
+            )
+          }
       ) {
         val window = LayoutClass.of(maxWidth, maxHeight, LocalDensity.current.fontScale)
         if (usesNavigationRail(window)) {
@@ -288,6 +310,7 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
       ) {
         FittedLabel(
           tabLabel(tab),
+          style = MaterialTheme.typography.titleMedium,
           modifier = Modifier.padding(horizontal = if (largeFont) 12.dp else 2.dp, vertical = 16.dp),
         )
       }
@@ -323,7 +346,17 @@ private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit) {
     containerColor = Color.Transparent,
     // The scaffold has already applied the window insets.
     windowInsets = WindowInsets(0, 0, 0, 0),
-    header = { SignalDot(ui = ui, onClick = { onSelect(AppTab.DASHBOARD) }) },
+    header = {
+      SignalDot(ui = ui, onClick = { onSelect(AppTab.DASHBOARD) })
+      // The wordmark under the signal dot: the rail is the one place the app names itself.
+      CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+        FittedLabel(
+          stringResource(R.string.app_name),
+          style = PanelTitleStyle.copy(fontSize = 13.sp, lineHeight = 15.sp, letterSpacing = 0.3.sp),
+          modifier = Modifier.padding(bottom = 12.dp),
+        )
+      }
+    },
     // A sideways phone with large text may be shorter than the rail.
     modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
   ) {
@@ -332,7 +365,7 @@ private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit) {
         selected = ui.selectedTab == tab,
         onClick = { onSelect(tab) },
         icon = { TabIcon(tab) },
-        label = { FittedLabel(tabLabel(tab), style = MaterialTheme.typography.labelMedium) },
+        label = { FittedLabel(tabLabel(tab), style = MaterialTheme.typography.titleMedium) },
         modifier = Modifier.testTag("tab_${tab.name.lowercase()}"),
       )
     }

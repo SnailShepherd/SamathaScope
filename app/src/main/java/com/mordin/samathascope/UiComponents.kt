@@ -1,5 +1,6 @@
 package com.mordin.samathascope
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -63,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -77,8 +80,39 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.mordin.samathascope.ui.theme.ScreenHeadlineStyle
 
 // Small building blocks shared by the tabs.
+
+/**
+ * The big screen headline at the top of a tab, in the shell's display voice (Fraunces, see
+ * [ScreenHeadlineStyle]) and announced as a heading. More space above it than below, so the first
+ * panel sits close under it.
+ */
+@Composable
+internal fun ScreenHeader(title: String, modifier: Modifier = Modifier) {
+  Text(
+    title,
+    style = ScreenHeadlineStyle,
+    color = MaterialTheme.colorScheme.onBackground,
+    modifier = modifier
+      .fillMaxWidth()
+      .padding(top = 10.dp, bottom = 2.dp)
+      .semantics { heading() },
+  )
+}
+
+/** A panel's fill: the top tonal surface in the dark theme, white in the light one. */
+@Composable
+internal fun panelContainerColor(): Color {
+  val scheme = MaterialTheme.colorScheme
+  return if (scheme.background.luminance() < 0.5f) scheme.surfaceContainerHighest else scheme.surface
+}
+
+/** The hairline around a panel: a full border in the outline tint, so the card edge reads on the wash. */
+@Composable
+internal fun panelBorder(): BorderStroke =
+  BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
 
 /**
  * A single-line label that shrinks its font to fit instead of wrapping or clipping, but never below
@@ -201,6 +235,28 @@ internal fun rememberTabScrollState(): ScrollState {
   return state
 }
 
+/**
+ * The header of a small fold inside a card: its name, and Show or Hide in the accent colour, the
+ * whole row one touch target. Learn and the Dashboard fold their other measures with it.
+ */
+@Composable
+internal fun FoldRow(title: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = modifier
+      .fillMaxWidth()
+      .heightIn(min = MIN_TOUCH)
+      .clickable(onClick = onToggle),
+  ) {
+    Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+    Text(
+      stringResource(if (open) R.string.details_hide else R.string.details_show),
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.primary,
+    )
+  }
+}
+
 /** Material's minimum touch target. */
 internal val MIN_TOUCH = 48.dp
 
@@ -209,11 +265,13 @@ internal const val DIMMED_ALPHA = 0.55f
 
 @Composable
 internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-  // No hard border: a softly raised surface card on the washed background, with roomy corners.
+  // A softly raised card on the washed background, with roomy corners, a hairline edge and, in
+  // the dark theme, the top tonal surface, so the panel lifts clearly off the deepened wash.
   Card(
     modifier = modifier.fillMaxWidth(),
     shape = RoundedCornerShape(16.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    colors = CardDefaults.cardColors(containerColor = panelContainerColor()),
+    border = panelBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
   ) {
     Column(

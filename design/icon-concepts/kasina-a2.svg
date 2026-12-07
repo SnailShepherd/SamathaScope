@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><defs><radialGradient id="bg" cx="50%" cy="42%" r="62%">
+  <stop offset="0" stop-color="#1B474B"/><stop offset="1" stop-color="#0D2A2D"/>
+</radialGradient><radialGradient id="warm" cx="50%" cy="56%" r="55%">
+        <stop offset="0" stop-color="#5E6E57"/><stop offset=".45" stop-color="#2C4A47"/>
+        <stop offset="1" stop-color="#0D2A2D"/></radialGradient>
+      <linearGradient id="flame" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#FFF2C4"/><stop offset=".45" stop-color="#F7C873"/>
+        <stop offset="1" stop-color="#E69A52" stop-opacity=".85"/></linearGradient>
+      <radialGradient id="blue" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#8FB4E6" stop-opacity="0.9"/>
+        <stop offset="1" stop-color="#8FB4E6" stop-opacity="0"/></radialGradient>
+      <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#F7C873" stop-opacity="0.0"/>
+        <stop offset=".55" stop-color="#F7C873" stop-opacity="0.0"/>
+        <stop offset="1" stop-color="#F7C873" stop-opacity="0"/></radialGradient>
+      <radialGradient id="dark" cx="50%" cy="65%" r="55%">
+        <stop offset="0" stop-color="#6178A8" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#6178A8" stop-opacity="0"/></radialGradient></defs><rect width="108" height="108" fill="url(#warm)"/><ellipse cx="54" cy="76" rx="9" ry="5" fill="url(#blue)"/><path d="M54,79 C56.5,79 59.75,76.5 61.5,74 C63.25,71.5 64.32,67.58 64.5,64 C64.68,60.42 63.58,56.33 62.6,52.5 C61.62,48.67 60.03,45.75 58.6,41 C57.17,36.25 55.53,24 54,24 C52.47,24 50.83,36.25 49.4,41 C47.97,45.75 46.38,48.67 45.4,52.5 C44.42,56.33 43.32,60.42 43.5,64 C43.68,67.58 44.75,71.5 46.5,74 C48.25,76.5 51.5,79 54,79 Z" fill="url(#flame)"/><path d="M54,77 C55.6,77 57.8,74.67 58.8,72.5 C59.8,70.33 60.2,67.08 60,64 C59.8,60.92 58.6,56.92 57.6,54 C56.6,51.08 55.2,46.5 54,46.5 C52.8,46.5 51.4,51.08 50.4,54 C49.4,56.92 48.2,60.92 48,64 C47.8,67.08 48.2,70.33 49.2,72.5 C50.2,74.67 52.4,77 54,77 Z" fill="#FFFBE6" fill-opacity=".9"/><rect x="53" y="73" width="2" height="8" rx="1" fill="#3B2F27"/></svg>

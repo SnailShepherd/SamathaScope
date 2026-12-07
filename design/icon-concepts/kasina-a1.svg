@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><defs><radialGradient id="bg" cx="50%" cy="42%" r="62%">
+  <stop offset="0" stop-color="#1B474B"/><stop offset="1" stop-color="#0D2A2D"/>
+</radialGradient><radialGradient id="warm" cx="50%" cy="56%" r="55%">
+        <stop offset="0" stop-color="#5E6E57"/><stop offset=".45" stop-color="#2C4A47"/>
+        <stop offset="1" stop-color="#0D2A2D"/></radialGradient>
+      <linearGradient id="flame" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#FFF2C4"/><stop offset=".45" stop-color="#F7C873"/>
+        <stop offset="1" stop-color="#E69A52" stop-opacity=".85"/></linearGradient>
+      <radialGradient id="blue" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#8FB4E6" stop-opacity="0.9"/>
+        <stop offset="1" stop-color="#8FB4E6" stop-opacity="0"/></radialGradient>
+      <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#F7C873" stop-opacity="0.0"/>
+        <stop offset=".55" stop-color="#F7C873" stop-opacity="0.0"/>
+        <stop offset="1" stop-color="#F7C873" stop-opacity="0"/></radialGradient>
+      <radialGradient id="dark" cx="50%" cy="65%" r="55%">
+        <stop offset="0" stop-color="#6178A8" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#6178A8" stop-opacity="0"/></radialGradient></defs><rect width="108" height="108" fill="url(#warm)"/><ellipse cx="54" cy="76" rx="9" ry="5" fill="url(#blue)"/><path d="M54,79 C56.37,79 59.42,76.5 61,74 C62.58,71.5 63.58,67.33 63.5,64 C63.42,60.67 61.78,57.17 60.5,54 C59.22,50.83 56.78,48 55.8,45 C54.82,42 54.43,38.83 54.6,36 C54.77,33.17 55.48,30.83 56.8,28 C58.12,25.17 62.7,19.42 62.5,19 C62.3,18.58 57.62,23 55.6,25.5 C53.58,28 51.83,30.92 50.4,34 C48.97,37.08 47.97,40.5 47,44 C46.03,47.5 45.13,51.33 44.6,55 C44.07,58.67 43.43,62.83 43.8,66 C44.17,69.17 45.1,71.83 46.8,74 C48.5,76.17 51.63,79 54,79 Z" fill="url(#flame)"/><path d="M54,77 C55.47,77 57.5,74.67 58.4,72.5 C59.3,70.33 59.63,66.83 59.4,64 C59.17,61.17 57.9,58 57,55.5 C56.1,53 54.97,48.92 54,49 C53.03,49.08 52.1,53.5 51.2,56 C50.3,58.5 48.87,61.25 48.6,64 C48.33,66.75 48.7,70.33 49.6,72.5 C50.5,74.67 52.53,77 54,77 Z" fill="#FFFBE6" fill-opacity=".9"/><rect x="53" y="73" width="2" height="8" rx="1" fill="#3B2F27"/></svg>

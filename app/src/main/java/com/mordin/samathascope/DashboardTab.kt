@@ -79,6 +79,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.LaunchedEffect
+import com.mordin.samathascope.ui.theme.PanelTitleStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -101,6 +102,7 @@ internal fun DashboardTab(
   onUndoStop: () -> Unit,
   onToggleMetric: (PlotType) -> Unit,
   onFocusMetricInfo: (PlotType) -> Unit,
+  onOtherMetricsOpenChange: (Boolean) -> Unit,
   onPanRawPlot: (Int) -> Unit,
   onResetRawPlot: () -> Unit,
   onPanMetricPlot: (Int) -> Unit,
@@ -146,6 +148,7 @@ internal fun DashboardTab(
       ui = ui,
       onToggleMetric = onToggleMetric,
       onFocusMetricInfo = onFocusMetricInfo,
+      onOtherMetricsOpenChange = onOtherMetricsOpenChange,
       onPanPlot = onPanMetricPlot,
       onWindowChange = onMetricWindowChange,
       onResetToLatest = onResetMetricPlot,
@@ -166,6 +169,7 @@ internal fun DashboardTab(
       // Pause and Stop stay in view beside what the session is showing.
       Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          ScreenHeader(stringResource(R.string.tab_dashboard))
           sitCard()
           headset()
         }
@@ -177,6 +181,7 @@ internal fun DashboardTab(
     } else if (layout.width == WidthClass.EXPANDED) {
       Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          ScreenHeader(stringResource(R.string.tab_dashboard))
           sitCard()
           headset()
           metrics()
@@ -190,6 +195,7 @@ internal fun DashboardTab(
       // and the technical readings wait behind "Signal details". On a tablet held upright the
       // column keeps a readable width instead of stretching.
       Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
+        ScreenHeader(stringResource(R.string.tab_dashboard))
         sitCard()
         headset()
         metrics()
@@ -247,7 +253,7 @@ private fun HeadsetSection(
   }
   Panel {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text(stringResource(R.string.section_headset), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+      Text(stringResource(R.string.section_headset), style = PanelTitleStyle, modifier = Modifier.weight(1f))
       if (working) {
         TextButton(onClick = { manage = false }) { Text(stringResource(R.string.headset_hide)) }
       }
@@ -960,7 +966,7 @@ private fun SignalDetails(
         .clickable { open = !open }
         .testTag("dashboard_signal_details"),
     ) {
-      Text(stringResource(R.string.signal_details_title), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+      Text(stringResource(R.string.signal_details_title), style = PanelTitleStyle, modifier = Modifier.weight(1f))
       Text(
         stringResource(if (open) R.string.details_hide else R.string.details_show),
         style = MaterialTheme.typography.labelLarge,
@@ -1013,13 +1019,15 @@ private fun MetricExplorerSection(
   ui: UiState,
   onToggleMetric: (PlotType) -> Unit,
   onFocusMetricInfo: (PlotType) -> Unit,
+  onOtherMetricsOpenChange: (Boolean) -> Unit,
   onPanPlot: (Int) -> Unit,
   onWindowChange: (Int) -> Unit,
   onResetToLatest: () -> Unit,
 ) {
-  // Six chips, or eleven with developer options. A hidden metric's card never shows here, so the
-  // explainer falls back to the feedback source's (the artefact capture asks for Artefact score's).
-  val chips = MetricGlossary.dashboardMetrics(ui.developerOptionsEnabled)
+  // Six chips; with developer options, five more behind the Other measures fold. A metric whose chip
+  // is out of view never has its card here, so the explainer falls back to the feedback source's
+  // (the artefact capture asks for Artefact score's).
+  val chips = MetricGlossary.dashboardMetrics(ui.developerOptionsEnabled, ui.otherMetricsOpen)
   val explained = ui.selectedMetricInfo.takeIf { it in chips } ?: ui.feedbackMetric
   val infoEntry = MetricGlossary.entryFor(explained)
   val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -1027,7 +1035,7 @@ private fun MetricExplorerSection(
   val hasLines = ui.metricPlotSeries.values.any { it.isNotEmpty() }
 
   Panel {
-    Text(stringResource(R.string.section_live_plot), fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.section_live_plot), style = PanelTitleStyle)
     // The gestures do nothing until there is a line, so the hint waits for one; its line is kept so
     // the chips below don't move when it comes.
     val hintStyle = MaterialTheme.typography.bodySmall
@@ -1070,16 +1078,30 @@ private fun MetricExplorerSection(
     }
     Spacer(Modifier.height(8.dp))
     // A tap only shows or hides the line; holding a name explains it just below (the hint says so).
-    MetricChipRow(
-      options = chips,
-      visibleMetrics = ui.shownMetrics,
-      explained = explained,
-      onTap = onToggleMetric,
-      onLongPress = {
-        onFocusMetricInfo(it)
-        coroutineScope.launch { bringIntoViewRequester.bringIntoView() }
-      },
-    )
+    val chipRow: @Composable (List<PlotType>) -> Unit = { options ->
+      MetricChipRow(
+        options = options,
+        visibleMetrics = ui.shownMetrics,
+        explained = explained,
+        onTap = onToggleMetric,
+        onLongPress = {
+          onFocusMetricInfo(it)
+          coroutineScope.launch { bringIntoViewRequester.bringIntoView() }
+        },
+      )
+    }
+    chipRow(MetricGlossary.coreMetrics())
+    // The other five wait behind a fold, as in Learn. Folded, their lines leave the plot too, and
+    // come back with them.
+    if (ui.developerOptionsEnabled) {
+      FoldRow(
+        title = stringResource(R.string.metrics_other),
+        open = ui.otherMetricsOpen,
+        onToggle = { onOtherMetricsOpenChange(!ui.otherMetricsOpen) },
+        modifier = Modifier.testTag("dashboard_other_measures"),
+      )
+      if (ui.otherMetricsOpen) chipRow(MetricGlossary.dashboardOthers())
+    }
     Spacer(Modifier.height(4.dp))
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
     Spacer(Modifier.height(4.dp))

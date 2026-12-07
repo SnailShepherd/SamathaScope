@@ -24,9 +24,16 @@ val SurfaceLight = Color(0xFFFFFFFF)
 val BackgroundLight = Teal50
 val OutlineLight = Color(0xFF6A8F8F)
 
-// The page background is a slow vertical wash, lighter at the top, so the flat palette gets a
-// little depth without any imagery. Dark theme: a near-black teal that sinks toward the bottom.
-val BackgroundLightTop = Color(0xFFC9E6E4)
-val BackgroundLightBottom = Color(0xFFA6D2D0)
-val BackgroundDarkTop = Color(0xFF081919)
-val BackgroundDarkBottom = Color(0xFF040D0D)
+// The page background is a slow vertical wash with a little more range than a flat ramp: pale at
+// the top, deeper teal at the bottom, so the panels lift off it. On top of the ramp App.kt draws
+// a soft bloom of lighter teal behind the top edge, which gives the wash a direction. Dark theme:
+// a near-black teal that sinks toward the bottom, with a faint teal glow at the top.
+val BackgroundLightTop = Color(0xFFDCEFED)
+val BackgroundLightMid = Color(0xFFC3E5E2)
+val BackgroundLightBottom = Color(0xFFA1D1CE)
+val BloomLight = Color(0xFFEFF8F6)
+
+val BackgroundDarkTop = Color(0xFF0A2020)
+val BackgroundDarkMid = Color(0xFF071616)
+val BackgroundDarkBottom = Color(0xFF040C0C)
+val BloomDark = Color(0xFF11332F)

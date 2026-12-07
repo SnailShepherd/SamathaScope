@@ -19,7 +19,7 @@ class MetricGlossaryTest {
     MetricGlossary.order.forEach { assertThat(MetricGlossary.entryFor(it).type).isEqualTo(it) }
   }
 
-  /** The six a sitter reads, decided 7 December 2026; the rest wait in Learn and developer options. */
+  /** The six a sitter reads, decided 7 December 2026; the rest wait behind a fold, in Learn and with developer options. */
   private val six = listOf(
     PlotType.MEDITATION_PROXY,
     PlotType.SETTLEDNESS,
@@ -38,6 +38,14 @@ class MetricGlossaryTest {
     assertThat(MetricGlossary.dashboardMetrics(developer = true))
       .containsExactlyElementsIn(MetricGlossary.order - PlotType.QUALITY_CONFIDENCE - PlotType.RAW)
       .inOrder()
+    assertThat(MetricGlossary.dashboardMetrics(developer = true, othersOpen = false)).containsExactlyElementsIn(six).inOrder()
+    assertThat(MetricGlossary.dashboardOthers()).containsExactly(
+      PlotType.CONTROL,
+      PlotType.DRIFT_SCORE,
+      PlotType.ARTEFACT_SCORE,
+      PlotType.ESENSE_MEDITATION,
+      PlotType.ESENSE_ATTENTION,
+    ).inOrder()
   }
 
   @Test
@@ -47,13 +55,20 @@ class MetricGlossaryTest {
     assertThat((core + other).map { it.type }).containsExactlyElementsIn(MetricGlossary.order).inOrder()
   }
 
-  /** A line chosen with developer options on is kept, but drawn only while they are on. */
+  /**
+   * A line chosen among the other measures is kept, but drawn only while its chip is in view:
+   * developer options on and the fold open.
+   */
   @Test
   fun shownMetrics_dropLinesWithoutAChip_andKeepThemForLater() {
     val chosen = linkedSetOf(PlotType.SINKING_SCORE, PlotType.DRIFT_SCORE, PlotType.CONTROL, PlotType.MEDITATION_PROXY)
-    val off = UiState(visibleMetrics = chosen, developerOptionsEnabled = false)
-    assertThat(off.shownMetrics).containsExactly(PlotType.SINKING_SCORE, PlotType.MEDITATION_PROXY).inOrder()
-    assertThat(off.copy(developerOptionsEnabled = true).shownMetrics).containsExactlyElementsIn(chosen).inOrder()
+    val sixOnly = listOf(PlotType.SINKING_SCORE, PlotType.MEDITATION_PROXY)
+    val off = UiState(visibleMetrics = chosen, developerOptionsEnabled = false, otherMetricsOpen = true)
+    assertThat(off.shownMetrics).containsExactlyElementsIn(sixOnly).inOrder()
+    val folded = off.copy(developerOptionsEnabled = true, otherMetricsOpen = false)
+    assertThat(folded.shownMetrics).containsExactlyElementsIn(sixOnly).inOrder()
+    assertThat(folded.copy(otherMetricsOpen = true).shownMetrics).containsExactlyElementsIn(chosen).inOrder()
+    assertThat(UiState().otherMetricsOpen).isFalse()
     assertThat(defaultVisibleMetrics()).containsExactly(PlotType.MEDITATION_PROXY, PlotType.SETTLEDNESS, PlotType.ALERTNESS).inOrder()
   }
 

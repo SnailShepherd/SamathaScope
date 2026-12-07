@@ -65,7 +65,7 @@ SamathaScope gives live neurofeedback for calm, steady attention.
 - **Feedback source:**
   - Meditation Proxy by default, chosen in Settings. It drives the sound and the scenes.
   - The other metrics are plot only.
-- **Dashboard lines:** six, the ones a sitter reads: Meditation Proxy, Settledness, Alertness, Mind wandering, Sinking, Face tension. Developer options add five: Control, Drift, Artefact score, eSense Meditation, eSense Attention. Learn explains all of them, the six first, then "Other measures" behind a fold. The chips carry no numbers.
+- **Dashboard lines:** six, the ones a sitter reads: Meditation Proxy, Settledness, Alertness, Mind wandering, Sinking, Face tension. Developer options add five, behind an "Other measures" fold under the six: Control, Drift, Artefact score, eSense Meditation, eSense Attention. Learn explains all of them, the six first, then "Other measures" behind a fold. The chips carry no numbers.
 - **The scene artwork** of the Flame, Fern and Tower is fixed. Changes touch only the controls and text over it.
 - **Terminology, one name per thing:**
   - **"Sit"** wherever a person reads; "session" only in exported files and data names.

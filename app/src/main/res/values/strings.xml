@@ -193,7 +193,8 @@
   <!-- Read by TalkBack after a link's name: the drawn mark beside it says the same. -->
   <string name="link_opens_in_browser">opens in browser</string>
   <string name="learn_how_metrics_body">What each line measures and what moves it.</string>
-  <string name="learn_metrics_other">Other measures</string>
+  <!-- The fold over the metrics past the six, in Learn and on the Dashboard. -->
+  <string name="metrics_other">Other measures</string>
   <string name="learn_eyes_state_title">Alpha flips with the eyes</string>
   <string name="learn_eyes_state_body">With eyes closed, alpha above your baseline means settled and low alpha means drifting. With eyes open it is the other way round.\n\nSo every score that uses alpha flips that term with the eyes state (s in the formulas), and each eyes state has its own baseline. Practice sits always count as eyes open.</string>
   <string name="learn_eeg_assumptions_title">What the readings assume</string>

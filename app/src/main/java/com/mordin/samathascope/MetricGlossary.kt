@@ -238,12 +238,16 @@ object MetricGlossary {
   fun coreMetrics(): List<PlotType> = core
 
   /**
-   * The Dashboard's plot chips: the core six, and with developer options the model's steps, the
-   * artefact score and the vendor's scores too. Never quality confidence (the artefact score's
-   * mirror, in the Signal details heading) or the raw trace (the live signal, in Signal details).
+   * The Dashboard's other measures, behind their fold with developer options on: the model's steps,
+   * the artefact score and the vendor's scores. Never quality confidence (the artefact score's mirror,
+   * in the Signal details heading) or the raw trace (the live signal, in Signal details).
    */
-  fun dashboardMetrics(developer: Boolean): List<PlotType> =
-    if (developer) order.filter { it != PlotType.QUALITY_CONFIDENCE && it != PlotType.RAW } else core
+  fun dashboardOthers(): List<PlotType> =
+    order.filter { it !in core && it != PlotType.QUALITY_CONFIDENCE && it != PlotType.RAW }
+
+  /** The Dashboard's chips in view: the core six, and the other measures while their fold is open. */
+  fun dashboardMetrics(developer: Boolean, othersOpen: Boolean = true): List<PlotType> =
+    if (developer && othersOpen) core + dashboardOthers() else core
 
   fun feedbackSourceMetrics(): List<PlotType> = listOf(
     PlotType.MEDITATION_PROXY,

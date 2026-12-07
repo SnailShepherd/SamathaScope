@@ -2,7 +2,6 @@ package com.mordin.samathascope
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -31,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
@@ -47,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mordin.samathascope.ui.theme.PanelTitleStyle
 
 // Learn tab: four pages, read in order: the practice, what the headset hears, what the app makes of
 // it, and the texts and studies behind it.
@@ -84,6 +82,7 @@ internal fun LearnTab(
         .cappedWidth(COLUMN_MAX_WIDTH),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+      ScreenHeader(stringResource(R.string.tab_learn))
       // Four in one row on a phone, like the Practice scenes; with large text, two and two.
       ChoiceRow(LearnPage.entries) { option, itemModifier ->
         ChoiceButton(
@@ -168,34 +167,21 @@ private fun MetricsPage(metric: PlotType, onMetricChange: (PlotType) -> Unit) {
     Text(stringResource(R.string.learn_how_metrics_body), style = MaterialTheme.typography.bodyMedium)
     MetricChoices(core, metric, onMetricChange)
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 4.dp))
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier
-        .fillMaxWidth()
-        .heightIn(min = MIN_TOUCH)
-        .clickable {
-          if (showOther) {
-            open = false
-            // Folding away the chosen name goes back to the first of the six, so the card below
-            // always belongs to a name in view.
-            if (otherChosen) onMetricChange(core.first().type)
-          } else {
-            open = true
-          }
+    FoldRow(
+      title = stringResource(R.string.metrics_other),
+      open = showOther,
+      onToggle = {
+        if (showOther) {
+          open = false
+          // Folding away the chosen name goes back to the first of the six, so the card below
+          // always belongs to a name in view.
+          if (otherChosen) onMetricChange(core.first().type)
+        } else {
+          open = true
         }
-        .testTag("learn_other_measures"),
-    ) {
-      Text(
-        stringResource(R.string.learn_metrics_other),
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.weight(1f),
-      )
-      Text(
-        stringResource(if (showOther) R.string.details_hide else R.string.details_show),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-      )
-    }
+      },
+      modifier = Modifier.testTag("learn_other_measures"),
+    )
     if (showOther) MetricChoices(other, metric, onMetricChange)
   }
 
@@ -405,7 +391,7 @@ private fun wiki(article: String) = "https://en.wikipedia.org/wiki/$article"
 
 @Composable
 private fun CardTitle(text: Int) {
-  Text(stringResource(text), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+  Text(stringResource(text), style = PanelTitleStyle)
 }
 
 /**
@@ -419,11 +405,11 @@ private fun LearnBox(highlighted: Boolean = false, content: @Composable () -> Un
   Card(
     modifier = Modifier.fillMaxWidth(),
     colors = CardDefaults.cardColors(
-      containerColor = if (highlighted) colors.primary.copy(alpha = 0.14f).compositeOver(colors.surface) else colors.surface,
+      containerColor = if (highlighted) colors.primary.copy(alpha = 0.14f).compositeOver(panelContainerColor()) else panelContainerColor(),
       contentColor = colors.onSurface,
     ),
     shape = RoundedCornerShape(16.dp),
-    border = if (highlighted) BorderStroke(1.5.dp, colors.primary) else null,
+    border = if (highlighted) BorderStroke(1.5.dp, colors.primary) else panelBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = if (highlighted) 0.dp else 1.dp),
   ) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

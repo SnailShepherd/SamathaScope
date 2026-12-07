@@ -292,6 +292,8 @@ data class UiState(
   val soundPreviewValue: Float = 0.3f,
   /** Shows the debug loop controls. */
   val developerOptionsEnabled: Boolean = false,
+  /** The Dashboard's Other measures fold. Folded at each start, like Signal details. */
+  val otherMetricsOpen: Boolean = false,
 ) {
   /**
    * The practice clock: seconds since the first scored window, pauses left out. Null before it, while
@@ -302,12 +304,13 @@ data class UiState(
     get() = practiceStartSec?.let { (sessionElapsedSec - it).coerceAtLeast(0) }
 
   /**
-   * The lines the plot draws: the chosen ones that have a chip. A line chosen with developer options
-   * on stays chosen when they are turned off, but isn't drawn until they are back.
+   * The lines the plot draws: the chosen ones whose chip is in view. A line chosen among the other
+   * measures stays chosen while they are folded away or developer options are off, but isn't drawn
+   * until its chip is back.
    */
   val shownMetrics: Set<PlotType>
     get() {
-      val chips = MetricGlossary.dashboardMetrics(developerOptionsEnabled)
+      val chips = MetricGlossary.dashboardMetrics(developerOptionsEnabled, otherMetricsOpen)
       return visibleMetrics.filterTo(LinkedHashSet()) { it in chips }
     }
 }

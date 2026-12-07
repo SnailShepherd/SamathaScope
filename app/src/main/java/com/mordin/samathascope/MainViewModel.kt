@@ -1062,6 +1062,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     _ui.update { it.copy(selectedMetricInfo = type) }
   }
 
+  /** Opens or folds the Dashboard's other measures; their chosen lines come and go with them. */
+  fun setOtherMetricsOpen(value: Boolean) = synchronized(lock) {
+    _ui.update { it.copy(otherMetricsOpen = value) }
+    refreshMetricPlotSeries()
+  }
+
   fun setFeedbackMetric(value: PlotType) = synchronized(lock) {
     if (!rewardSelectableMetrics().contains(value)) return@synchronized
     _ui.update {
@@ -1114,7 +1120,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     _ui.update { it.copy(developerOptionsEnabled = value) }
     persistUserSettings()
-    // Developer options add or take away five chips, and their lines with them.
+    // Developer options add or take away the other measures' fold, and their lines with it.
     refreshMetricPlotSeries()
   }
 
