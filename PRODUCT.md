@@ -120,6 +120,9 @@ SamathaScope gives live neurofeedback for calm, steady attention.
   - state never carried by colour alone: the signal dot fills as well as colours
 - **TalkBack:**
   - Lists are real lists.
-  - The calibration prompt is a live region.
+  - Every panel, card and dialog title is a heading; the calibration prompt is a live region.
   - The faded scene controls stay up under TalkBack's recommended timeout.
+- **Contrast:** text pairs hold 4.5:1 and control borders and the signal dot 3:1 in both themes, measured from the declared tokens by ContrastTest (decided 8 December 2026). The Start button is solid primary for this reason.
+- **Reduced motion:** when the system's remove-animations is on, the practice scenes hold still (state changes redraw instantly) and scrolls jump instead of animating. Decided 8 December 2026.
+- **Copy:** no hype or gamified wording ("unlocks" and friends); SlopTest guards every string against a banned lexicon and exclamation marks. Decided 8 December 2026.
 - **Large text:** supported. The sit card's layout test runs at two text sizes, and new layouts are checked at font scale 2.0.
