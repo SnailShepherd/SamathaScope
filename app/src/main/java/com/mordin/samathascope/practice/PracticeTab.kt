@@ -81,7 +81,6 @@ import com.mordin.samathascope.Panel
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.R
 import com.mordin.samathascope.ReservedSlot
-import com.mordin.samathascope.A11yScreenTitle
 import com.mordin.samathascope.rememberTabScrollState
 import com.mordin.samathascope.UiState
 import com.mordin.samathascope.ui.theme.DarkPatch
@@ -354,7 +353,7 @@ internal fun PracticeTab(
     Row(
       modifier = Modifier
         .fillMaxSize()
-        .padding(16.dp),
+        .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
       horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       page(Modifier.weight(1f).fillMaxHeight())
@@ -377,7 +376,7 @@ internal fun PracticeTab(
     Column(
       modifier = Modifier
         .fillMaxSize()
-        .padding(16.dp),
+        .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Box(modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) { picker() }
@@ -796,7 +795,6 @@ private fun PracticeGuide(
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val spacing = Arrangement.spacedBy(16.dp)
     val scroll = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState())
-    A11yScreenTitle(stringResource(R.string.tab_practice))
     if (maxWidth >= GUIDE_TWO_COLUMNS) {
       // On a tablet, two columns: the introduction and the flame, then the fern and the tower.
       Column(modifier = scroll) {

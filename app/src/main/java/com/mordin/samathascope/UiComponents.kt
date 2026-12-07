@@ -88,21 +88,6 @@ import com.mordin.samathascope.ui.theme.LocalAppFonts
 
 // Small building blocks shared by the tabs.
 
-/**
- * The screen's title for screen readers only: the tab bar already shows it, so drawing it again
- * would duplicate the label and eat vertical space (decided 7 December 2026). One invisible
- * heading keeps the screen's accessibility tree intact.
- */
-@Composable
-internal fun A11yScreenTitle(title: String) {
-  Text(
-    title,
-    modifier = Modifier
-      .size(1.dp)
-      .alpha(0f)
-      .semantics { heading() },
-  )
-}
 
 /** A panel's fill: the top tonal surface in the dark theme, white in the light one. */
 @Composable

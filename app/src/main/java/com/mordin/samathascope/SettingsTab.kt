@@ -211,9 +211,8 @@ internal fun SettingsTab(
   val spacing = Arrangement.spacedBy(16.dp)
   if (layout.width == WidthClass.EXPANDED) {
     // A tablet: both fit side by side, so there is nothing to switch.
-    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(16.dp)) {
+    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)) {
       Column(modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
-        A11yScreenTitle(stringResource(R.string.tab_settings))
         Row(horizontalArrangement = spacing) {
           Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { generalPanels() }
           Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
@@ -224,8 +223,7 @@ internal fun SettingsTab(
     // One column, at a readable width on a tablet held upright or a phone on its side. The view
     // switch stays above the scroll, like Practice's scene picker, so General and Sound are
     // reachable from anywhere on the page; the caller keeps the view.
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = spacing) {
-      A11yScreenTitle(stringResource(R.string.tab_settings))
+    Column(modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = spacing) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsView.entries.forEach { option ->
           ChoiceButton(

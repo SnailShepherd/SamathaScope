@@ -163,14 +163,13 @@ internal fun DashboardTab(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberTabScrollState())
-      .padding(16.dp)
+      .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
   ) {
     if (layout.shortHeight) {
       // A phone on its side: the sit and the headset on the left, the plot on the right, so Start,
       // Pause and Stop stay in view beside what the session is showing.
       Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          A11yScreenTitle(stringResource(R.string.tab_dashboard))
           sitCard()
           headset()
         }
@@ -182,7 +181,6 @@ internal fun DashboardTab(
     } else if (layout.width == WidthClass.EXPANDED) {
       Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          A11yScreenTitle(stringResource(R.string.tab_dashboard))
           sitCard()
           headset()
           metrics()
@@ -196,7 +194,6 @@ internal fun DashboardTab(
       // and the technical readings wait behind "Signal details". On a tablet held upright the
       // column keeps a readable width instead of stretching.
       Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
-        A11yScreenTitle(stringResource(R.string.tab_dashboard))
         sitCard()
         headset()
         metrics()

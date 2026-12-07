@@ -73,8 +73,7 @@ internal fun LearnTab(
 ) {
   // The page row stays above the scroll, like Practice's scene picker, so the four pages are
   // reachable from anywhere in the text. No wrapping panel: the cards sit straight on the page.
-  Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    A11yScreenTitle(stringResource(R.string.tab_learn))
+  Column(modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     // Four in one row on a phone, like the Practice scenes; with large text, two and two.
     ChoiceRow(LearnPage.entries) { option, itemModifier ->
       ChoiceButton(
