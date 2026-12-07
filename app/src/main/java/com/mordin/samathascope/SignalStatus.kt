@@ -17,23 +17,27 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** How far the signal can be trusted right now, for the dot shown on every tab. */
-internal enum class SignalLevel { NONE, LOW, MEDIUM, HIGH }
+/**
+ * How far the signal can be trusted right now, for the dot shown on every tab: one scale, said the
+ * same way on the dot, the Signal details heading and the reading (good, fair, poor, contaminated).
+ */
+internal enum class SignalLevel { NONE, CONTAMINATED, LOW, MEDIUM, HIGH }
 
 /**
  * Shared by the dot on every tab and the Dashboard's reliability card.
  *
  * - No headset (or replay) delivering a live stream: none.
- * - During a scored session, over the last [RECENT_WINDOWS] windows (about 10 s): poor when half or
- *   more were contaminated or quality is under 40%; fair when a fifth or more were, or quality is
- *   under 70%; good otherwise. One blink no longer flips it.
+ * - During a scored sit, over the last [RECENT_WINDOWS] windows (about 10 s): contaminated when half
+ *   or more were contaminated; poor when quality is under 40%; fair when a fifth or more were
+ *   contaminated, or quality is under 70%; good otherwise. One blink no longer flips it.
  * - Before scoring: the headset's own poor-signal value.
  */
 internal fun signalLevel(ui: UiState): SignalLevel = when {
   !(ui.connected || ui.debugRawLoopEnabled) -> SignalLevel.NONE
   ui.eegStreamStatus != EegStreamStatus.LIVE && ui.eegStreamStatus != EegStreamStatus.DEBUG_REPLAY -> SignalLevel.NONE
   ui.sessionRunning && !ui.calibrating -> when {
-    ui.recentContaminatedShare >= 0.5f || ui.qualityConfidence < 0.40f -> SignalLevel.LOW
+    ui.recentContaminatedShare >= 0.5f -> SignalLevel.CONTAMINATED
+    ui.qualityConfidence < 0.40f -> SignalLevel.LOW
     ui.recentContaminatedShare >= 0.2f || ui.qualityConfidence < 0.70f -> SignalLevel.MEDIUM
     else -> SignalLevel.HIGH
   }
@@ -46,7 +50,8 @@ internal fun signalLevel(ui: UiState): SignalLevel = when {
 internal fun signalDotFill(level: SignalLevel): Float = when (level) {
   SignalLevel.HIGH -> 1f
   SignalLevel.MEDIUM -> 0.5f
-  SignalLevel.LOW -> 0.25f
+  // Contaminated is at least as bad as poor, and looks it; only the words differ.
+  SignalLevel.LOW, SignalLevel.CONTAMINATED -> 0.25f
   SignalLevel.NONE -> 0f
 }
 
@@ -54,7 +59,7 @@ internal fun signalDotFill(level: SignalLevel): Float = when (level) {
 internal const val RECENT_WINDOWS = 10
 
 /**
- * A small coloured dot: green good, amber fair, red poor, grey no signal. Its fill says the same
+ * A small coloured dot: green good, amber fair, red poor or contaminated, grey no signal. Its fill says the same
  * without colour, like a gauge: full, half, a quarter, empty. Tapping it opens the Dashboard.
  */
 @Composable
@@ -63,7 +68,7 @@ internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Mo
   val color = when (level) {
     SignalLevel.HIGH -> Color(0xFF43A047)
     SignalLevel.MEDIUM -> Color(0xFFF9A825)
-    SignalLevel.LOW -> Color(0xFFE53935)
+    SignalLevel.LOW, SignalLevel.CONTAMINATED -> Color(0xFFE53935)
     SignalLevel.NONE -> Color(0xFF9E9E9E)
   }
   val description = stringResource(
@@ -71,6 +76,7 @@ internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Mo
       SignalLevel.HIGH -> R.string.signal_dot_high
       SignalLevel.MEDIUM -> R.string.signal_dot_medium
       SignalLevel.LOW -> R.string.signal_dot_low
+      SignalLevel.CONTAMINATED -> R.string.signal_dot_contaminated
       SignalLevel.NONE -> R.string.signal_dot_none
     }
   )

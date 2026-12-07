@@ -21,12 +21,17 @@ class SignalLevelTest {
     assertThat(signalLevel(scoring.copy(recentContaminatedShare = 0.1f))).isEqualTo(SignalLevel.HIGH) // One blinky window.
     assertThat(signalLevel(scoring.copy(recentContaminatedShare = 0.3f))).isEqualTo(SignalLevel.MEDIUM)
     assertThat(signalLevel(scoring.copy(qualityConfidence = 0.6f))).isEqualTo(SignalLevel.MEDIUM)
-    assertThat(signalLevel(scoring.copy(recentContaminatedShare = 0.6f))).isEqualTo(SignalLevel.LOW)
+    assertThat(signalLevel(scoring.copy(qualityConfidence = 0.3f))).isEqualTo(SignalLevel.LOW)
+    // Half the last ten seconds contaminated is its own word on the one scale, not just "poor".
+    assertThat(signalLevel(scoring.copy(recentContaminatedShare = 0.6f))).isEqualTo(SignalLevel.CONTAMINATED)
+    assertThat(signalLevel(scoring.copy(recentContaminatedShare = 0.6f, qualityConfidence = 0.3f))).isEqualTo(SignalLevel.CONTAMINATED)
   }
 
   @Test
   fun dotFill_tellsTheLevelsApartWithoutColour() {
     val fills = listOf(SignalLevel.HIGH, SignalLevel.MEDIUM, SignalLevel.LOW, SignalLevel.NONE).map(::signalDotFill)
     assertThat(fills).containsExactly(1f, 0.5f, 0.25f, 0f).inOrder()
+    // Contaminated looks like poor: the words tell them apart.
+    assertThat(signalDotFill(SignalLevel.CONTAMINATED)).isEqualTo(signalDotFill(SignalLevel.LOW))
   }
 }

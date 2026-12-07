@@ -231,7 +231,7 @@ data class UiState(
   val qualityConfidence: Float = 0f,
   val driftScore: Float = 0f,
   val mindWanderingScore: Float = 0f,
-  /** Frontal tension shown as (z + 4) / 8, so 0..1. */
+  /** Face tension shown as (z + 4) / 8, so 0..1. */
   val frontalTension: Float = 0f,
   val displayedStateLabel: StateLabel = StateLabel.UNCERTAIN,
   // The drift model's per-window terms: z-scores in, Dr/W/Sk/S out.
@@ -300,13 +300,23 @@ data class UiState(
    */
   val practiceElapsedSec: Int?
     get() = practiceStartSec?.let { (sessionElapsedSec - it).coerceAtLeast(0) }
+
+  /**
+   * The lines the plot draws: the chosen ones that have a chip. A line chosen with developer options
+   * on stays chosen when they are turned off, but isn't drawn until they are back.
+   */
+  val shownMetrics: Set<PlotType>
+    get() {
+      val chips = MetricGlossary.dashboardMetrics(developerOptionsEnabled)
+      return visibleMetrics.filterTo(LinkedHashSet()) { it in chips }
+    }
 }
 
+/** A new install plots the feedback and its two parts. */
 fun defaultVisibleMetrics(): Set<PlotType> = linkedSetOf(
   PlotType.MEDITATION_PROXY,
   PlotType.SETTLEDNESS,
   PlotType.ALERTNESS,
-  PlotType.ARTEFACT_SCORE,
 )
 
 fun defaultPlotSettings(): Map<PlotType, PlotSettings> {
@@ -339,9 +349,9 @@ fun defaultPlotSettings(): Map<PlotType, PlotSettings> {
   )
 }
 
-/** What the closing card shows after a sit: how long, how long settled, how often the mind came back. */
 /**
- * The closing lines' facts. [avgMeditationProxy] is not among them (the closing lines carry no
- * score); Signal details shows it after the sit.
+ * What the closing card shows after a sit: how long, how long settled (exact here; the card rounds it
+ * to 10 s) and how often the mind came back. [avgMeditationProxy] is not among the closing lines,
+ * which carry no score; Signal details shows it after the sit.
  */
 data class SessionSummary(val durationSec: Int, val settledSec: Int, val returns: Int, val avgMeditationProxy: Float? = null)

@@ -69,7 +69,8 @@ class AppUiTest {
     composeRule.onAllNodes(hasTestTag("settings_view_sound")).fetchSemanticsNodes().takeIf { it.isNotEmpty() }?.let {
       composeRule.onNodeWithTag("settings_view_sound").performClick()
     }
-    composeRule.onNodeWithText("Audio").assertIsDisplayed()
+    // The first panel is titled "Sound", like the view switch, so it is found by its tag.
+    composeRule.onNodeWithTag("settings_sound_panel").assertIsDisplayed()
     composeRule.onNodeWithText("Sound during sits").assertIsDisplayed()
   }
 

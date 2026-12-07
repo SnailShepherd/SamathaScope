@@ -8,15 +8,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -127,6 +131,8 @@ class SitCardLayoutTest {
     "contaminated" to { s -> s.copy(displayedStateLabel = StateLabel.SIGNAL_CONTAMINATED) },
     "settled again" to { s -> s.copy(displayedStateLabel = StateLabel.SETTLED) },
     "mind wandering" to { s -> s.copy(displayedStateLabel = StateLabel.MIND_WANDERING) },
+    "uncertain, so the reading is blank" to { s -> s.copy(displayedStateLabel = StateLabel.UNCERTAIN) },
+    "settled after the blank" to { s -> s.copy(displayedStateLabel = StateLabel.SETTLED) },
     "no score yet" to { s -> s.copy(hasScore = false) },
     "scored again" to { s -> s.copy(hasScore = true) },
     "short calibration note" to { s -> s.copy(baselineProvisional = true) },
@@ -183,6 +189,58 @@ class SitCardLayoutTest {
     },
     "practice begins" to { s -> s.copy(hasScore = true, practiceStartSec = 105, sessionElapsedSec = 105) },
   )
+
+  /**
+   * While a stop can be undone, and while calibrating, the Eyes row is on hold: untappable, at its
+   * full height (7 December, finding 11).
+   */
+  @Test
+  fun eyesRow_onHoldWhileStopping_keepsItsHeight() {
+    show(sitting, fontScale = 1f)
+    val row = bounds("dashboard_eyes_row")
+    EyesChoice.entries.forEach { composeRule.onNodeWithTag("dashboard_eyes_${it.storageKey}").assertIsEnabled() }
+    ui = ui.copy(sessionPaused = true, stopUndoUntilMs = SystemClock.elapsedRealtime() + 5_000L)
+    composeRule.waitForIdle()
+    assertEquals("the Eyes row moved or changed height", row, bounds("dashboard_eyes_row"))
+    EyesChoice.entries.forEach { composeRule.onNodeWithTag("dashboard_eyes_${it.storageKey}").assertIsNotEnabled() }
+    composeRule.onNodeWithTag("dashboard_eyes_line").assertDoesNotExist()
+  }
+
+  @Test
+  fun eyesRow_onHoldWhileCalibrating() {
+    show(calibrating(), fontScale = 1f)
+    EyesChoice.entries.forEach { composeRule.onNodeWithTag("dashboard_eyes_${it.storageKey}").assertIsNotEnabled() }
+  }
+
+  /** The closing headline fits one line at 360 dp, with no word left alone (7 December, finding 7). */
+  @Test
+  fun closingTitle_isOneLine() {
+    show(UiState(sessionSummary = SessionSummary(durationSec = 25 * 60, settledSec = 42, returns = 2)), fontScale = 1f)
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeRule.onNodeWithTag("summary_title").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+    assertEquals("lines in \"${layouts.firstOrNull()?.layoutInput?.text}\"", 1, layouts.single().lineCount)
+    composeRule.onNodeWithText(context.getString(R.string.summary_returns_twice)).assertExists()
+    composeRule.onNodeWithText(context.getString(R.string.summary_settled, "40 seconds")).assertExists()
+  }
+
+  /** "Uncertain" is the model's doubt, not the sitter's: the reading says nothing (7 December, finding 10). */
+  @Test
+  fun uncertain_leavesTheReadingBlank() {
+    show(sitting.copy(displayedStateLabel = StateLabel.UNCERTAIN), fontScale = 1f)
+    composeRule.onNodeWithTag("dashboard_reading").assertDoesNotExist()
+    composeRule.onNodeWithText(context.getString(R.string.state_uncertain), substring = true).assertDoesNotExist()
+  }
+
+  /** The hint asks for the headset's fit, which means nothing while the debug loop plays. */
+  @Test
+  fun contaminatedHint_notUnderTheDebugLoop() {
+    val contaminated = sitting.copy(displayedStateLabel = StateLabel.SIGNAL_CONTAMINATED)
+    show(contaminated, fontScale = 1f)
+    composeRule.onNodeWithTag("dashboard_contaminated_hint").assertExists()
+    ui = contaminated.copy(debugRawLoopEnabled = true)
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("dashboard_contaminated_hint").assertDoesNotExist()
+  }
 
   @Test
   fun sitting_clockCountsPractice_notTheLeadIn() {

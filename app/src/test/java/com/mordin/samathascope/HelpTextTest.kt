@@ -58,6 +58,31 @@ class HelpTextTest {
     }
   }
 
+  /**
+   * One name per thing (critique of 7 December 2026, finding 2): one scale for the signal (good, fair,
+   * poor, contaminated), "Face tension" for the muscle signal and "Mains hum" for the 50/60 Hz noise.
+   */
+  @Test
+  fun signalWords_haveOneNameEach() {
+    val outgrown = mapOf(
+      "Frontal tension" to "the muscle signal is \"Face tension\"",
+      "EMG proxy" to "the muscle signal is \"Face tension\"",
+      "EMG reference" to "it is the \"Face tension reference\"",
+      "Line noise" to "it is \"Mains hum\"",
+      "Signal reliability" to "the signal is good, fair, poor or contaminated",
+      "High confidence" to "the signal is good, fair, poor or contaminated",
+      "Moderate confidence" to "the signal is good, fair, poor or contaminated",
+      "Low confidence" to "the signal is good, fair, poor or contaminated",
+      "Total artefact score" to "the metric is \"Artefact score\"",
+      "Poor signal (" to "the headset's own number is \"Headset contact\"",
+    )
+    shown.forEach { (name, text) ->
+      outgrown.forEach { (phrase, why) ->
+        assertWithMessage("$name says \"$phrase\", but $why").that(text.contains(phrase, ignoreCase = true)).isFalse()
+      }
+    }
+  }
+
   /** Learn and the Guide use commas, colons and full stops; no spaced em dashes. */
   @Test
   fun prose_hasNoEmDashes() {

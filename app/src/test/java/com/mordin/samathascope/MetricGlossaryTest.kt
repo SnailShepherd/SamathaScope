@@ -19,12 +19,42 @@ class MetricGlossaryTest {
     MetricGlossary.order.forEach { assertThat(MetricGlossary.entryFor(it).type).isEqualTo(it) }
   }
 
+  /** The six a sitter reads, decided 7 December 2026; the rest wait in Learn and developer options. */
+  private val six = listOf(
+    PlotType.MEDITATION_PROXY,
+    PlotType.SETTLEDNESS,
+    PlotType.ALERTNESS,
+    PlotType.MIND_WANDERING_SCORE,
+    PlotType.SINKING_SCORE,
+    PlotType.FRONTAL_TENSION,
+  )
+
   @Test
   fun dashboardAndLearn_followTheSameOrder() {
+    assertThat(MetricGlossary.order.take(six.size)).containsExactlyElementsIn(six).inOrder()
+    assertThat(MetricGlossary.coreMetrics()).containsExactlyElementsIn(six).inOrder()
     assertThat(MetricGlossary.learnEntries().map { it.type }).containsExactlyElementsIn(MetricGlossary.order).inOrder()
-    assertThat(MetricGlossary.dashboardMetrics())
+    assertThat(MetricGlossary.dashboardMetrics(developer = false)).containsExactlyElementsIn(six).inOrder()
+    assertThat(MetricGlossary.dashboardMetrics(developer = true))
       .containsExactlyElementsIn(MetricGlossary.order - PlotType.QUALITY_CONFIDENCE - PlotType.RAW)
       .inOrder()
+  }
+
+  @Test
+  fun learn_showsTheSixThenTheOtherMeasures() {
+    val (core, other) = MetricGlossary.learnGroups()
+    assertThat(core.map { it.type }).containsExactlyElementsIn(six).inOrder()
+    assertThat((core + other).map { it.type }).containsExactlyElementsIn(MetricGlossary.order).inOrder()
+  }
+
+  /** A line chosen with developer options on is kept, but drawn only while they are on. */
+  @Test
+  fun shownMetrics_dropLinesWithoutAChip_andKeepThemForLater() {
+    val chosen = linkedSetOf(PlotType.SINKING_SCORE, PlotType.DRIFT_SCORE, PlotType.CONTROL, PlotType.MEDITATION_PROXY)
+    val off = UiState(visibleMetrics = chosen, developerOptionsEnabled = false)
+    assertThat(off.shownMetrics).containsExactly(PlotType.SINKING_SCORE, PlotType.MEDITATION_PROXY).inOrder()
+    assertThat(off.copy(developerOptionsEnabled = true).shownMetrics).containsExactlyElementsIn(chosen).inOrder()
+    assertThat(defaultVisibleMetrics()).containsExactly(PlotType.MEDITATION_PROXY, PlotType.SETTLEDNESS, PlotType.ALERTNESS).inOrder()
   }
 
   @Test
@@ -68,7 +98,7 @@ class MetricGlossaryTest {
   @Test
   fun formulas_useTheNamesAsShown() {
     val formulas = MetricGlossary.learnEntries().mapNotNull { it.displayFormula }.joinToString("\n") { text(it) }
-    listOf("Quality Confidence", "Artefact Score", "Frontal Tension", "Mind Wandering").forEach {
+    listOf("Quality Confidence", "Artefact Score", "Frontal Tension", "Face Tension", "Mind Wandering").forEach {
       assertWithMessage("a formula still says \"$it\"").that(formulas).doesNotContain(it)
     }
   }

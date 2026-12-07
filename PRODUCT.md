@@ -65,13 +65,14 @@ SamathaScope gives live neurofeedback for calm, steady attention.
 - **Feedback source:**
   - Meditation Proxy by default, chosen in Settings. It drives the sound and the scenes.
   - The other metrics are plot only.
+- **Dashboard lines:** six, the ones a sitter reads: Meditation Proxy, Settledness, Alertness, Mind wandering, Sinking, Face tension. Developer options add five: Control, Drift, Artefact score, eSense Meditation, eSense Attention. Learn explains all of them, the six first, then "Other measures".
 - **The scene artwork** of the Flame, Fern and Tower is fixed. Changes touch only the controls and text over it.
 - **Terminology, one name per thing:**
   - **"Sit"** wherever a person reads; "session" only in exported files and data names.
   - **Fixed names:** "debug loop", "live signal", "feedback source". "Meditation Proxy" keeps its name.
   - **Metric names** are in sentence case, except Meditation Proxy and the eSense names.
-  - **Signal quality:** good, fair, poor, contaminated. The percentage is called Quality confidence, and only on its own chip and card.
-  - **The muscle signal is "Face tension"; mains hum is "Mains hum".** Decided on 7 December 2026; the app still says "Frontal tension" and "Line noise" until the fix lands.
+  - **Signal quality:** good, fair, poor, contaminated. The percentage is called Quality confidence, and only on its own card in Learn.
+  - **The muscle signal is "Face tension"; mains hum is "Mains hum".** Decided on 7 December 2026. Code and recordings keep `FRONTAL_TENSION` and `lineNoise`.
 
 ## Brand Commitments
 

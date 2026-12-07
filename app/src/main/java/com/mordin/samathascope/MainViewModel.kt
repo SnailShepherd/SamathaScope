@@ -380,7 +380,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       persistUserSettings()
       return@synchronized
     }
-    if (ui.calibrating) return@synchronized
+    // On hold while calibrating, and while a stop can be undone: the sit card dims the row then.
+    if (ui.calibrating || ui.stopUndoUntilMs != null) return@synchronized
     _ui.update { it.copy(eyesChoice = choice) }
     choice.fixedMode?.let { switchSessionMode(it, automatic = false) }
     scheduleAutoEyesMode()
@@ -1047,7 +1048,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     if (type == PlotType.RAW) return@synchronized
     val next = LinkedHashSet(_ui.value.visibleMetrics)
     if (next.contains(type)) {
-      if (next.size > 1) next.remove(type)
+      // Keep at least one line drawn: a chosen line without a chip doesn't count.
+      if (_ui.value.shownMetrics.size > 1 || type !in _ui.value.shownMetrics) next.remove(type)
     } else {
       next.add(type)
     }
@@ -1112,6 +1114,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     _ui.update { it.copy(developerOptionsEnabled = value) }
     persistUserSettings()
+    // Developer options add or take away five chips, and their lines with them.
+    refreshMetricPlotSeries()
   }
 
   fun setThemeMode(value: ThemeMode) {
@@ -1227,7 +1231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   fun panMetricPlotBy(deltaSeconds: Int) = synchronized(lock) {
     // The metric plot can be scrolled during a session too (it then stays on that stretch).
     val windowSeconds = effectiveMetricWindowSeconds()
-    val maxOffset = _ui.value.visibleMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
+    val maxOffset = _ui.value.shownMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
     _ui.update { it.copy(metricPlotOffsetSeconds = (it.metricPlotOffsetSeconds + deltaSeconds).coerceIn(0, maxOffset)) }
     refreshMetricPlotSeries()
   }
@@ -1869,9 +1873,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun refreshMetricPlotSeries() {
     val windowSeconds = effectiveMetricWindowSeconds()
-    val maxOffset = _ui.value.visibleMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
+    val maxOffset = _ui.value.shownMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
     val clampedOffset = _ui.value.metricPlotOffsetSeconds.coerceIn(0, maxOffset)
-    val series = _ui.value.visibleMetrics.associateWith { type ->
+    // Only lines with a chip: one chosen under developer options waits until they are back on.
+    val series = _ui.value.shownMetrics.associateWith { type ->
       val values = convertSeriesForDisplay(type, metricHistory.series(type, windowSeconds, clampedOffset))
       PlotMath.downsample(values, MAX_PLOT_POINTS)
     }
@@ -1949,17 +1954,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
-  private fun artefactPromptLabel(prompt: ArtefactPrompt): String {
-    return when (prompt) {
-      ArtefactPrompt.LOOK_LEFT_RIGHT -> ctx.getString(R.string.artifact_prompt_look_left_right)
-      ArtefactPrompt.LOOK_UP_DOWN -> ctx.getString(R.string.artifact_prompt_look_up_down)
-      ArtefactPrompt.BLINK -> ctx.getString(R.string.artifact_prompt_blink)
-      ArtefactPrompt.EYE_SQUEEZE -> ctx.getString(R.string.artifact_prompt_eye_squeeze)
-      ArtefactPrompt.JAW_CLENCH -> ctx.getString(R.string.artifact_prompt_jaw_clench)
-      ArtefactPrompt.FROWN -> ctx.getString(R.string.artifact_prompt_frown)
-      ArtefactPrompt.RELAX -> ctx.getString(R.string.artifact_prompt_relax)
-    }
-  }
+  private fun artefactPromptLabel(prompt: ArtefactPrompt): String = ctx.getString(artefactPromptText(prompt))
 
   private fun canPanPlots(): Boolean {
     return !_ui.value.sessionRunning || _ui.value.sessionPaused

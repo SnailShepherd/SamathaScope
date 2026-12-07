@@ -2,7 +2,7 @@
 
 Method: design review only (detector not applicable, native platform).
 
-The whole app again, after the P1, P2 and P3 fixes of the 6 December critique ([report](../critique-2026-12-06/report.md), commits `67c242e`, `ad3d0a6`, `af0dcf6`). Review and plan only: nothing in the code was changed. As asked, this pass hunts AI slop, runs an extra dedup over every string and screen, and shortens the information messages again. Your answers to eleven questions are folded into the plan.
+The whole app again, after the P1, P2 and P3 fixes of the 6 December critique ([report](../critique-2026-12-06/report.md), commits `67c242e`, `ad3d0a6`, `af0dcf6`). Review and plan only: nothing in the code was changed. The fixes followed the same day. Each finding ends with a **Fixed** note, and [After the fixes](#after-the-fixes) has the phone check. As asked, this pass hunts AI slop, runs an extra dedup over every string and screen, and shortens the information messages again. Your answers to eleven questions are folded into the plan.
 
 **Score: 32/40 (Good).** Previous runs: 24/40 on 21 November, 27/40 on 5 December, 30/40 on 6 December.
 
@@ -73,7 +73,8 @@ What is left is mostly repetition:
 
 **Cognitive load: moderate.** Two of the eight checklist items fail:
 
-- **Chunking:** twelve metric chips on the Dashboard and thirteen in Learn. This is unchanged and a trade made earlier.
+- **Chunking:** eleven metric chips on the Dashboard (first written as twelve) and thirteen in Learn. This is unchanged and a trade made earlier.
+  - **Fixed:** six on the Dashboard, five more with developer options. Learn shows the six, then "Other measures".
 - **Grouping:** the Sound view groups by aspect, so each part is split across three cards.
 
 Minimal choices passes now that the plot windows sit in one row.
@@ -114,6 +115,16 @@ No P0 or P1. Seven P2, five P3.
   - Give every shown chip's value a fixed slot, as wide as "100" in tabular figures and right-aligned. A chip's width then changes only when it is shown or hidden, which is a tap the user made.
   - Correct the KDoc.
 - **Command:** `/impeccable layout`
+- **Fixed:**
+  - Every shown chip's value sits in a slot as wide as "100" (tabular figures, SemiBold), right-aligned and reserved before the first score.
+  - On the phone, three reads four seconds apart during a sit (Sinking 15 → 6 → 23, Drift 4 → 0 → 55) left every chip at the same bounds.
+  - The KDoc now says what the chip does.
+  - The chip cut you asked for went in with it.
+    - The Dashboard shows six: Meditation Proxy, Settledness, Alertness, Mind wandering, Sinking and Face tension.
+    - Developer options add Control, Drift, Artefact score and the two eSense scores. That makes eleven in all; this report first said twelve.
+    - A saved line whose chip is hidden stays chosen and returns with developer options.
+  - Checked by `MetricChipLayoutTest` (compiled).
+  - Shots 25 (developer options on, mid-sit) and 26 (off).
 
 | Now | Four seconds later |
 |---|---|
@@ -153,6 +164,15 @@ No P0 or P1. Seven P2, five P3.
   - `MetricGlossaryTest` (its title-case list holds "Frontal Tension")
   - line 232 of the methodology
 - **Command:** `/impeccable clarify`
+- **Fixed:**
+  - **Signal quality, one scale:**
+    - The dot and the Diagnostics heading read the same: "Signal good · 99%" (shot 27).
+    - A short line sits under fair, poor and contaminated.
+    - Contaminated is a level of its own, drawn like poor.
+    - Quality confidence has no Dashboard chip now, so it is named only on its card in Learn.
+  - **New names:** Face tension, Mains hum, Artefact score, Blink reference, Face tension reference and Headset contact (0 is best).
+  - **Old names:** `HelpTextTest` guards against their return.
+  - **The methodology** names the code's terms beside the app's.
 
 #### 3. The debug loop, said seven times
 
@@ -179,6 +199,18 @@ No P0 or P1. Seven P2, five P3.
   - While connecting, "Connecting…" shows three times: the sit card, the Headset card's helper and the button.
   - See [Appendix C](#appendix-c-duplicates).
 - **Command:** `/impeccable distill`
+- **Fixed:**
+  - **The loop playing:**
+    - Open, the Headset card shows only "Use the debug loop" and "Playing · 60 s loop" (shot 28). Folded, it reads "Debug loop".
+    - Unticked, the rows, the picker and the buttons come back.
+  - **Settings › Developer:**
+    - No ⓘ, and no "Debug loop playing" line.
+    - The capture button says why it is off: "Turn off the loop to capture" or "Connect the headset to capture".
+  - **With a live headset:**
+    - Folded, the card reads "Headset connected".
+    - The stream values are short.
+    - The Headset card's helper no longer repeats "Connecting…".
+    - This wording is still untested on the phone.
 
 | Headset card, loop on | Further down |
 |---|---|
@@ -207,6 +239,14 @@ No P0 or P1. Seven P2, five P3.
     - The gesture hint appears once a line exists.
     - Idle Signal details shows the live signal, its three stream rows and one line where the readings will be.
 - **Command:** `/impeccable distill`, and `/impeccable onboard` for the two empty states.
+- **Fixed:**
+  - **The MP card:** it opens "Calm and awake at once.", and its long line no longer repeats that.
+  - **The eSense cards:** they lose their long line.
+  - **The gesture hint:** it appears once a line exists.
+  - **Idle Signal details:** the live signal, the headset's own numbers, battery and one waiting line.
+  - **The score bars and the eSense rows:** gone (shot 27).
+  - **Settings:** the card is titled "Feedback source".
+  - **Repeats:** each repeated fact is cut to the place Appendix C names, and the exact duplicates are merged.
 
 #### 5. The Sound view names each part three times
 
@@ -216,7 +256,7 @@ No P0 or P1. Seven P2, five P3.
   - There are eight ⓘ buttons in one view.
   - The ⓘ for "How the sound follows you" reads "When and how much the sound changes as you settle.", which is the title said again.
   - The Sea and wind ⓘ reads "When it fades: Early: it starts fading…", two colons deep, with a stray space before the paragraph break.
-- **Fix (your answer): group by part.** Each part is named once, and the ⓘ count drops from eight to four:
+- **Fix (your answer): group by part.** Each part is named once, and the ⓘ count drops from eight to five (first written as four; Response keeps its own):
   - **Sound:** Sound during sits, Overall volume, Calibration chime and Preview. One ⓘ holds the levels note and the preview note.
   - **Sea and wind:** level, Movement, Noise colour, Quieter when settled by, When it fades. One ⓘ.
   - **Drops:** level and Kind. One ⓘ.
@@ -225,6 +265,11 @@ No P0 or P1. Seven P2, five P3.
   - **Reset all sound settings** stays last.
 - **Where:** the sound view in [SettingsTab.kt](../../app/src/main/java/com/mordin/samathascope/SettingsTab.kt#L68).
 - **Command:** `/impeccable layout` for the regroup, and `/impeccable clarify` for the merged ⓘ texts in [Appendix B](#appendix-b-short-lines-errors-and-dialog-texts).
+- **Fixed:**
+  - **Five panels,** each named once with one ⓘ: Sound, Sea and wind, Drops, Drone, Response (shots 29, 30).
+    - That makes five ⓘ, not the four this report first counted: Response keeps its own.
+  - **Reset all sound settings** also resets Overall volume, and Undo restores both.
+  - **`AdaptiveLayoutTest`** checks the view at font scale 2.0 and in landscape (compiled).
 
 | Top | Middle | How the sound follows you |
 |---|---|---|
@@ -243,6 +288,11 @@ No P0 or P1. Seven P2, five P3.
   - Fix: merge the two strings, and put a no-break space before every unit (s, min, dB, Hz).
 - **A status line with a full stop:** "Baseline calibration complete." becomes "Calibration done".
 - **Command:** `/impeccable clarify` for the words, and `/impeccable harden` for the no-break spaces and a test that keeps them.
+- **Fixed:**
+  - **Appendix B's lines:** in, including the seven errors as fragments and "Calibration done".
+  - **No-break spaces:** every unit now takes one, in 24 strings and two lines of code.
+    - `UnitSpacingTest` keeps it so.
+  - **`ShortLinesTest`:** covers the new lines.
 
 #### 7. The closing lines hedge
 
@@ -258,6 +308,10 @@ No P0 or P1. Seven P2, five P3.
   - Write the returns as words: "You came back once", "about twice", "about three times", then "about 4 times". The plural rules can't say "twice", so the code picks the string.
   - Size the headline to fit one line at 360 dp and font scale 1.0, with balanced breaks at larger text.
 - **Command:** `/impeccable clarify` for the words, and `/impeccable typeset` for the headline.
+- **Fixed:**
+  - **On the phone:** "Settled for about 30 seconds" and "You came back about twice", with the headline on one line (shot 31).
+  - **`ClosingLinesTest`:** covers the rounding and the words.
+  - **`SitCardLayoutTest`:** checks the headline's line count (compiled).
 
 | The end, Dashboard | The end, Practice |
 |---|---|
@@ -280,6 +334,9 @@ No P0 or P1. Seven P2, five P3.
 - **An ⓘ that restates its title** ("How the sound follows you"), and the nested colons and stray space in the Sea and wind ⓘ (finding 5).
 - **Fix:** [Appendix A](#appendix-a-learn-the-guide-and-the-metric-cards).
 - **Command:** `/impeccable clarify`
+- **Fixed:** Appendix A's wording, after checking it against the scenes.
+  - **The Fern's guide** says the view moves slowly into its tip. It does, once the frond has opened.
+  - **The Tower's** flatter stones read "Calm, and rising." The code weighs calm and its trend.
 
 #### 9. Practice's calibration band grows mid-countdown
 
@@ -291,6 +348,12 @@ No P0 or P1. Seven P2, five P3.
 - **Where:** the Dashboard reserves the tallest instruction with `ReservedSlot`. Practice's `CalibrationControls` ([PracticeTab.kt](../../app/src/main/java/com/mordin/samathascope/practice/PracticeTab.kt#L670)) doesn't. The artefact prompts run from 26 to 57 characters and will do the same.
 - **Fix:** reserve the tallest instruction's height in the band, for calibration and for the capture's prompts.
 - **Command:** `/impeccable layout`
+- **Fixed:**
+  - **The band** reserves the height of the tallest of the five instructions and the seven prompts.
+  - **On the Flame:**
+    - The band's top stayed at y 1674 px, from "Sit still with your eyes open." (one line, 57 s) to "Relax your face and close your eyes in 6…" (two lines, 36 s).
+    - Pause and Stop didn't move (shots 32, 33).
+  - **`PracticeCalibrationLayoutTest`:** compiled.
 
 #### 10. "Now · Uncertain"
 
@@ -298,6 +361,10 @@ No P0 or P1. Seven P2, five P3.
 - **Fix (your answer):** show nothing. The slot keeps its height, as it does while paused. Signal details' "State" row can still say Uncertain.
 - **Where:** `StateLabel.UNCERTAIN` in [DashboardTab.kt](../../app/src/main/java/com/mordin/samathascope/DashboardTab.kt#L1470).
 - **Command:** `/impeccable clarify`
+- **Fixed:**
+  - **The reading slot** is blank for Uncertain. The State row keeps the word.
+  - **`SitCardLayoutTest`:** covers it (compiled).
+  - **Not seen on the phone:** the loop never read Uncertain during the check.
 
 #### 11. The Eyes row stays lit
 
@@ -305,6 +372,10 @@ No P0 or P1. Seven P2, five P3.
 - **While a stop is pending (shot 10),** the whole row is fully lit under "Sit ending".
 - **Fix (your answer):** dim the row and make it untappable in both cases, keeping its height.
 - **Command:** `/impeccable polish`
+- **Fixed:**
+  - **The row** dims to 0.55, the app's dimming value, and takes no taps during calibration or while a stop is pending. It keeps its height.
+  - **Under "Sit ending":** the helper line is empty.
+  - **On the phone:** a tap on Closed during calibration left Auto chosen (shots 34, 35).
 
 #### 12. Smaller things
 
@@ -313,6 +384,12 @@ No P0 or P1. Seven P2, five P3.
 - **`MetricChipRow`'s KDoc is stale** (finding 1).
 - **Left as they are:** Practice and the Dashboard rank calibration differently. On Practice the instruction is large and the countdown small; on the Dashboard it is the other way round. That reads as deliberate: Practice is for the eyes, the Dashboard for the clock.
 - **Command:** `/impeccable polish`
+- **Fixed:**
+  - **Re-tapping a tab** scrolls it back to the top.
+    - Checked on the phone for Dashboard (from Signal details), Learn and Settings.
+    - Practice's scrolling panels use the same scroll state, but weren't tried.
+  - **The contaminated hint** is hidden while the loop plays.
+  - **The KDoc** is corrected.
 
 ## The sit as an emotional journey
 
@@ -350,6 +427,8 @@ No P0 or P1. Seven P2, five P3.
 - The return card ends on a pedantic parenthesis.
 
 ## Fix plan
+
+**Done, 7 December:** every step below. Each finding's Fixed note says what changed.
 
 With your answers folded in. Plan only, as you asked: nothing here starts until you say so. Names come first so that the regrouped views are built with their final words. Each step names the impeccable command that does it, and why that one.
 
@@ -423,7 +502,7 @@ With your answers folded in. Plan only, as you asked: nothing here starts until 
 
 **From your answers, 7 December:**
 - **The closing lines:** sentences kept. Settled time is rounded to 10 s; returns are "once", "about twice", "about three times", then numbers. The headline fits one line at 360 dp.
-- **The Sound view:** grouped by part, each part named once, four ⓘ instead of eight.
+- **The Sound view:** grouped by part, each part named once, five ⓘ instead of eight (first written as four).
 - **The debug loop:** while it plays, the Headset card shows only its switch.
 - **Signal quality:** good / fair / poor / contaminated. The percentage is Quality confidence, named only on its own chip and card.
 - **"Uncertain":** the reading shows nothing.
@@ -433,6 +512,12 @@ With your answers folded in. Plan only, as you asked: nothing here starts until 
 - **Errors:** fragments like the status lines, 45 characters or fewer, no closing full stop. This changes the house style, which kept errors as sentences.
 - **PRODUCT.md:** `/impeccable init` ran first and recorded the house style. Your answers there: users are any meditator with the headset, the Theravada framing background only; what to protect is that sinking isn't rewarded, honesty about one electrode, and no gamification; the lasting constraints are offline always and usable with eyes half-closed. One headset and Android only are not fixed.
 - **Scope:** plan only for now; no fixes start until you say so.
+- **Then, the same day:** fix them all, and cut the Dashboard's chips to the ones a sitter reads.
+  - **The chips:** six (Meditation Proxy, Settledness, Alertness, Mind wandering, Sinking, Face tension). Control, Drift, Artefact score and the eSense scores appear with developer options.
+  - **Learn:** both groups always shown, the second headed "Other measures".
+  - **Default lines for a new install:** Meditation Proxy, Settledness and Alertness.
+  - **The Developer ⓘ:** removed.
+  - **Reset all sound settings:** includes Overall volume; Undo restores both.
 
 **Made while planning, open to change:**
 - **"Mains hum"** for the filter and the row.
@@ -453,6 +538,55 @@ With your answers folded in. Plan only, as you asked: nothing here starts until 
   - **The second,** on the Flame, ran about a minute. My first tap on Stop came after the controls had faded, so it only brought them back; the next tap stopped it.
   - **The third** was stopped during calibration, with no closing card.
 - **The phone** was found unlocked, with the app in front. Before each batch of taps I checked that it was the app in front.
+- **Untouched:** the headset's pairing and the app's permissions.
+
+## After the fixes
+
+**Build:** 293 unit tests pass. The instrumented tests compile but were not run, since a run would wipe the phone's saved loop.
+
+**Phone check:** Galaxy S21, 360 dp, font scale 1.0, dark theme, the saved debug loop.
+
+- **The Headset card:** the open card with the loop on, the folded line, and the card with the loop off.
+- **A Dashboard sit:**
+  - the full calibration, with the Eyes row dimmed
+  - about two minutes of practice, with the chips' bounds read three times
+  - Signal details
+  - Stop, then Undo
+  - Stop again, and the closing card
+- **Six chips:** developer options were turned off to show them, then back on.
+- **Settings:** the Sound view and its first ⓘ.
+- **Learn:** its two groups.
+- **Re-tapping:** Dashboard, Learn and Settings.
+- **A Flame sit:** through the calibration's prompt change, then stopped during calibration.
+
+| Chips, developer options on | Six chips | Signal details |
+|---|---|---|
+| ![Eleven chips mid-sit](shots/25-after-chips-developer.png) | ![Six chips](shots/26-after-six-chips.png) | ![Signal good · 99%](shots/27-after-signal-details.png) |
+
+| Headset, loop playing | Sound, top | Sound, bottom |
+|---|---|---|
+| ![Only the loop switch](shots/28-after-headset-loop.png) | ![Sound panel](shots/29-after-sound-top.png) | ![Drops, Drone, Response](shots/30-after-sound-bottom.png) |
+
+| Closing card | Flame band, 57 s | Flame band, 36 s |
+|---|---|---|
+| ![You practised for 2 minutes](shots/31-after-closing.png) | ![One-line prompt](shots/32-after-flame-band-a.png) | ![Two-line prompt, same band](shots/33-after-flame-band-b.png) |
+
+| Eyes, calibrating | Eyes, sit ending | Learn |
+|---|---|---|
+| ![Eyes row dimmed](shots/34-after-eyes-calibrating.png) | ![Eyes row dimmed under Sit ending](shots/35-after-eyes-stop.png) | ![Other measures](shots/36-after-learn.png) |
+
+**Not checked on the phone:**
+- the live-headset wording
+- "Uncertain" left blank
+- font scale 2.0 and landscape (covered by compiled tests only)
+- the Fern and the Tower
+- the light theme
+- TalkBack
+
+**What the check left on the phone:**
+- **The settings:** copied off first and written back at the end. The file matched the copy byte for byte, and still did after the app was reopened.
+- **Recordings:** recording is on, so the Dashboard sit is on the phone. The Flame sit was stopped during calibration, so it may be too.
+- **The phone itself:** found unlocked on the home screen and left there. Before each batch of taps I checked that the app was in front.
 - **Untouched:** the headset's pairing and the app's permissions.
 
 ---

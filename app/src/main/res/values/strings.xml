@@ -7,26 +7,23 @@
   <string name="tab_learn">Learn</string>
 
   <string name="section_headset">Headset</string>
-  <string name="headset_connected">Headset connected</string>
-  <string name="headset_disconnected">Headset disconnected</string>
+  <string name="headset_connected">Connected</string>
+  <string name="headset_disconnected">Disconnected</string>
   <string name="headset_link_label">Bluetooth link</string>
   <string name="headset_stream_label">Live signal stream</string>
-  <string name="eeg_stream_disconnected">Disconnected</string>
-  <string name="eeg_stream_waiting_for_raw">Waiting for live signal</string>
-  <string name="eeg_stream_confirming">Confirming live signal</string>
-  <string name="eeg_stream_live">Live signal</string>
-  <string name="eeg_stream_debug_replay">Debug loop</string>
-  <string name="eeg_stream_stalled">Live signal stalled</string>
-  <string name="eeg_stream_wrong_rate">Unexpected sample rate</string>
+  <string name="eeg_stream_disconnected">Off</string>
+  <string name="eeg_stream_waiting_for_raw">Waiting</string>
+  <string name="eeg_stream_confirming">Confirming</string>
+  <string name="eeg_stream_live">On</string>
+  <string name="eeg_stream_stalled">Stalled</string>
+  <string name="eeg_stream_wrong_rate">Wrong sample rate</string>
   <string name="headset_status_helper_disconnected">Connect the headset · wait for live signal</string>
   <string name="headset_status_helper_connecting">Connecting to the headset…</string>
   <string name="headset_status_helper_waiting_for_raw">Linked · waiting for signal</string>
   <string name="headset_status_helper_confirming">Signal arriving · Start unlocks in a moment</string>
   <string name="headset_status_helper_live">Ready to start</string>
   <string name="headset_status_helper_live_in_session">In use by the sit</string>
-  <string name="headset_status_helper_debug_replay_waiting">Starting the debug loop…</string>
-  <string name="headset_status_helper_debug_replay">Debug loop on · untick it to use the headset</string>
-  <string name="headset_status_helper_wrong_rate">Wrong sample rate. Reconnect the headset, and check it is a MindWave Mobile 2.</string>
+  <string name="headset_status_helper_wrong_rate">Wrong sample rate · reconnect the headset</string>
   <string name="headset_status_helper_stalled">Signal stalled · wait for it to recover</string>
   <string name="grant_permissions">Grant permissions</string>
   <string name="refresh_devices">Refresh devices</string>
@@ -34,8 +31,8 @@
   <string name="connect">Connect</string>
   <string name="disconnect">Disconnect</string>
   <string name="select_device">Select paired device</string>
-  <string name="telemetry_poor_signal">Poor signal (0 is best)</string>
-  <string name="telemetry_samples_per_second">Samples/s</string>
+  <string name="telemetry_poor_signal">Headset contact (0 is best)</string>
+  <string name="telemetry_samples_per_second">Samples a second</string>
   <string name="telemetry_stall_ms">Stream stall</string>
 
   <string name="start_session">Start</string>
@@ -43,25 +40,24 @@
   <string name="resume_session">Resume</string>
   <string name="stop_session">Stop</string>
   <string name="stop_pending">Sit ending</string>
-  <string name="session_start_blocked_connecting">Connecting…</string>
-  <string name="ready_step_allow_bluetooth">Allow Bluetooth so the app can reach the headset.</string>
-  <string name="ready_step_pair">No paired headset yet. Pair it in Android\'s Bluetooth settings, then come back.</string>
+  <string name="ready_step_allow_bluetooth">Allow Bluetooth to reach the headset</string>
+  <string name="ready_step_pair">No paired headset yet</string>
   <string name="ready_step_choose">Choose your headset under Headset.</string>
   <string name="ready_step_connect">Switch the headset on, then connect.</string>
   <string name="ready_action_bluetooth_settings">Bluetooth settings</string>
-  <string name="session_start_blocked_wrong_rate">The headset isn\'t sending 512 samples a second, so a sit can\'t start. See the Headset card.</string>
+  <string name="session_start_blocked_wrong_rate">Wrong sample rate · see Headset</string>
   <string name="session_start_blocked_waiting_for_stream">Waiting for live signal</string>
   <string name="session_start_ready">Live signal</string>
   <string name="session_start_blocked_debug_replay_waiting">Starting the debug loop…</string>
   <string name="session_start_ready_debug_replay">Debug loop · no headset needed</string>
-  <string name="calibrating_countdown">Calibrating · %1$d s</string>
+  <string name="calibrating_countdown">Calibrating · %1$d s</string>
   <string name="calibration_phase_eyes_open">Sit still with your eyes open.</string>
   <string name="calibration_phase_eyes_open_countdown">Relax your face and close your eyes in %1$d…</string>
   <string name="calibration_phase_eyes_closed">Relax your face and close your eyes.</string>
   <string name="calibration_phase_eyes_closed_now">Relax your face and close your eyes now.</string>
-  <string name="calibration_phase_complete">Baseline calibration complete.</string>
-  <string name="calibration_provisional_baseline">Short calibration · scores stay neutral for about 20 s of clean signal</string>
-  <string name="calibration_drowsy_baseline">Drowsy baseline: this sit will barely show sinking. Sit up for a minute, then recalibrate.</string>
+  <string name="calibration_phase_complete">Calibration done</string>
+  <string name="calibration_provisional_baseline">Short calibration · scores neutral for 20 s</string>
+  <string name="calibration_drowsy_baseline">Drowsy baseline · sinking will barely show</string>
   <string name="calibration_drowsy_recalibrate">Recalibrate</string>
   <string name="calibration_drowsy_keep">Keep this baseline</string>
   <string name="skip_calibration">Skip calibration</string>
@@ -84,25 +80,24 @@
 
   <string name="section_diagnostics">Diagnostics</string>
   <string name="state_label">State</string>
-  <string name="reliability_label">Signal reliability: %1$s (%2$d%%)</string>
-  <string name="reliability_state_high">High confidence</string>
-  <string name="reliability_state_medium">Moderate confidence</string>
-  <string name="reliability_state_low">Low confidence</string>
-  <string name="reliability_message_contaminated">Contaminated · feedback paused</string>
-  <string name="reliability_message_low">Weak signal · readings unsteady</string>
-  <string name="reliability_message_medium">Mixed signal · don\'t trust quick swings</string>
-  <string name="reliability_message_high">Clean signal</string>
+  <string name="reliability_message_contaminated">Feedback paused</string>
+  <string name="reliability_good">Signal good · %1$d%%</string>
+  <string name="reliability_fair">Signal fair · %1$d%%</string>
+  <string name="reliability_poor">Signal poor · %1$d%%</string>
+  <string name="reliability_contaminated">Signal contaminated · %1$d%%</string>
+  <string name="reliability_message_low">Readings unsteady</string>
+  <string name="reliability_message_medium">Quick swings may be noise</string>
   <string name="drift_contributors_title">Drift model terms</string>
-  <string name="diagnostic_artefacts_caption">Artefacts: 0 is clean; higher is worse.</string>
+  <string name="diagnostic_artefacts_caption">Artefacts · 0 is clean</string>
   <string name="diagnostic_contact">Poor contact</string>
-  <string name="diagnostic_line">Line noise (50/60 Hz, diagnostics only)</string>
-  <string name="diagnostic_emg">EMG proxy</string>
+  <string name="diagnostic_line">Mains hum</string>
+  <string name="diagnostic_emg">Face tension</string>
   <string name="diagnostic_blink">Blinks and transients</string>
   <string name="diagnostic_clip">Clipping</string>
   <string name="diagnostic_stall">Packet stalls</string>
-  <string name="diagnostic_total">Total artefact score</string>
-  <string name="personalized_blink_label">Personalised blink reference</string>
-  <string name="personalized_emg_label">Personalised EMG reference</string>
+  <string name="diagnostic_total">Artefact score</string>
+  <string name="personalized_blink_label">Blink reference</string>
+  <string name="personalized_emg_label">Face tension reference</string>
 
   <string name="eyes_label">Eyes</string>
   <string name="eyes_auto">Auto</string>
@@ -114,57 +109,57 @@
   <string name="session_mode_eyes_open">Open</string>
   <string name="section_feedback_source">Feedback source</string>
 
-  <string name="settings_audio_title">Audio</string>
   <string name="audio_enabled">Sound during sits</string>
+  <string name="settings_sound_title">Sound</string>
+  <string name="sound_info">0 dB is the designed balance; far left switches a part off.\n\nPreview plays these settings: slide from restless to settled to hear the change.</string>
   <string name="noise_color_label">Noise colour</string>
-  <string name="soundscape_helper">Tune each part under Sound levels.</string>
   <string name="soundscape_drone_pitch">Key</string>
   <string name="soundscape_reset">Reset all sound settings</string>
   <string name="noise_color_white">White</string>
   <string name="noise_color_pink">Pink</string>
   <string name="noise_color_brown">Brown</string>
 
-  <string name="seconds_value">%1$d s</string>
-  <string name="minutes_value">%1$d min</string>
+  <string name="seconds_value">%1$d s</string>
+  <string name="minutes_value">%1$d min</string>
   <string name="battery_label">Battery</string>
 
   <string name="settings_data_title">Data and filters</string>
   <string name="record_local">Record each sit on this phone</string>
   <string name="saved_under">Last recording: %1$s</string>
-  <string name="notch_50_enabled">Mains hum filter (50/60 Hz)</string>
-  <string name="notch_50_helper">Removes mains hum before the signal is analysed. Turn it on if line noise in Signal details stays high.</string>
+  <string name="notch_50_enabled">Mains hum filter (50/60 Hz)</string>
+  <string name="notch_50_helper">Removes mains hum before the signal is analysed. Turn it on if mains hum in Signal details stays high.</string>
   <string name="debug_raw_replay_title">Debug loop</string>
-  <string name="debug_raw_replay_helper">Capture 60 seconds of live signal once, then play it on a loop in place of the headset, to test the app without wearing it.</string>
-  <string name="debug_raw_replay_capture">Capture 60 s of live signal</string>
+  <string name="debug_raw_replay_helper">Capture 60 s of live signal once, then play it in place of the headset to test without wearing it.</string>
+  <string name="debug_raw_replay_capture">Capture 60 s of live signal</string>
   <string name="debug_raw_replay_capture_blocked">Turn off the loop to capture</string>
+  <string name="debug_raw_replay_capture_needs_headset">Connect the headset to capture</string>
   <string name="debug_raw_replay_cancel_capture">Cancel capture</string>
   <string name="debug_raw_replay_use_saved">Use the debug loop</string>
   <string name="debug_raw_replay_status_missing">No loop yet · capture one from live signal</string>
   <string name="debug_raw_replay_headset_missing">No debug loop · capture one in Settings</string>
-  <string name="debug_raw_replay_status_capturing">Capturing · %1$d of 60 s</string>
-  <string name="debug_raw_replay_status_ready">Loop saved · 60 s</string>
-  <string name="debug_raw_replay_status_active">Debug loop playing</string>
+  <string name="debug_raw_replay_status_capturing">Capturing · %1$d of 60 s</string>
+  <string name="debug_raw_replay_status_ready">Loop saved · 60 s</string>
+  <string name="debug_raw_replay_status_active">Playing · 60 s loop</string>
   <string name="debug_raw_replay_storage_hint">Captured loops are mirrored under Android/data/com.mordin.samathascope/files/debug/ and kept with debug builds.</string>
-  <string name="debug_raw_replay_active">Debug loop on</string>
 
   <string name="artifact_calibration_title">Artefact capture</string>
-  <string name="artefact_capture_switch">Artefact capture · %1$d s</string>
+  <string name="artefact_capture_switch">Artefact capture · %1$d s</string>
   <string name="artefact_capture_switch_line">Learns your blinks and face tension</string>
   <string name="artefact_task_progress">Task %1$d of %2$d · %3$d s</string>
   <string name="artefact_cancel">Cancel</string>
   <string name="artifact_calibration_complete">Capture saved · thresholds fitted to you</string>
-  <string name="artifact_prompt_look_left_right">Look left, right, left, right: one look per tick</string>
-  <string name="artifact_prompt_look_up_down">Look up, down, up, down: one look per tick</string>
+  <string name="artifact_prompt_look_left_right">Look left, right, left, right with the ticks</string>
+  <string name="artifact_prompt_look_up_down">Look up, down, up, down with the ticks</string>
   <string name="artifact_prompt_blink">Blink gently once per tick</string>
   <string name="artifact_prompt_eye_squeeze">Squeeze your eyes gently while the tone lasts</string>
   <string name="artifact_prompt_jaw_clench">Clench your jaw gently while the tone lasts</string>
-  <string name="artifact_prompt_frown">Frown and tense your forehead gently while the tone lasts</string>
+  <string name="artifact_prompt_frown">Frown gently while the tone lasts</string>
   <string name="artifact_prompt_relax">Relax and return to neutral</string>
 
   <string name="learn_bands_title">Brain rhythms</string>
-  <string name="learn_bands_body">The app splits the signal into frequency bands with a Fourier transform, which takes a wave apart into the sine waves that add up to it, and measures how strong each band is against your baseline.\n\n• Delta, 0.5–4 Hz: deep sleep; at the forehead, eye movements too\n\n• Theta, 4–8 Hz: drowsiness, but also inward attention, memory and absorption\n\n• Alpha, 8–13 Hz: relaxed wakefulness, strongest with eyes closed\n\n• Beta, 13–30 Hz: thinking and effort; at the forehead, muscle tension too\n\n• Gamma, above 30 Hz: at the forehead mostly muscle noise, so left out</string>
+  <string name="learn_bands_body">The app splits the signal into frequency bands (a Fourier transform) and measures how strong each band is against your baseline.\n\n• Delta, 0.5–4 Hz: deep sleep; at the forehead, eye movements too\n\n• Theta, 4–8 Hz: drowsiness, but also inward attention, memory and absorption\n\n• Alpha, 8–13 Hz: relaxed wakefulness, strongest with eyes closed\n\n• Beta, 13–30 Hz: thinking and effort; at the forehead, muscle tension too\n\n• Gamma, above 30 Hz: at the forehead mostly muscle noise, so left out</string>
   <string name="learn_terms_title">Key terms</string>
-  <string name="learn_terms_body">• Samatha: tranquillity, a steady and bright stillness of mind. Here: relaxed and alert at once, the blend the sound and scenes reward.\n\n• Mind wandering: attention slipping into thought. It happens many times a sit, to everyone, and goes with the default mode network, the brain areas busiest when we aren\'t on a task.\n\n• Sinking: losing the object towards sleep, heavy and foggy. The early texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: anything in the signal that isn\'t brain: blinks, glances, a clenched jaw, a frown. At the forehead, muscle (EMG) easily drowns the fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your brain signal, here as sound and pictures.</string>
+  <string name="learn_terms_body">• Samatha: tranquillity, a mind both calm and clear. Here: relaxed and alert at once, the blend the sound and scenes reward.\n\n• Mind wandering: attention slipping into thought. It happens many times a sit, to everyone, and goes with the default mode network, the brain areas busiest when we aren\'t on a task.\n\n• Sinking: losing the object towards sleep, heavy and foggy. The early texts count it among the five hindrances, as sloth and torpor.\n\n• Artefacts: anything in the signal that isn\'t brain: blinks, glances, a clenched jaw, a frown. At the forehead, muscle (EMG) easily drowns the fainter brain waves (EEG).\n\n• Neurofeedback: learning from a live mirror of your brain signal, here as sound and pictures.</string>
   <string name="link_eeg">EEG</string>
   <string name="link_delta">Delta</string>
   <string name="link_theta">Theta</string>
@@ -181,11 +176,11 @@
   <string name="learn_calibration_title">How the calibration works</string>
   <string name="learn_calibration_body">One minute: half with eyes open, half with a relaxed face and eyes closed. It starts with the eyes the sit will use (open, under Auto), so you can skip the second half.\n\nEach half sets its own baseline, and the sit is scored against the one that matches its eyes. During the sit the baseline follows the electrode\'s slow drift over 30 minutes, too slowly to erase a good stretch.</string>
   <string name="learn_practice_title">How the scenes respond</string>
-  <string name="learn_practice_body">Each scene follows the feedback source chosen in Settings, scaled against your last three minutes. Practice sits use the eyes-open baseline.\n\n• Disturbed signal (blinks, a clenched jaw, a frown): the scene holds its last clean state under a veil of mist, or the flame smokes. After 10 seconds it rests until the signal clears.\n\n• Sinking: colours fade towards grey once sinking passes 55, and are grey at 85. It reads about 25 at your baseline, so grey means real drowsiness, not ordinary quiet.\n\nWhat each scene shows is in the Guide on the Practice tab.</string>
+  <string name="learn_practice_body">Each scene follows the feedback source chosen in Settings, scaled against your last three minutes.\n\n• Disturbed signal (blinks, a clenched jaw, a frown): the scene holds its last clean state under a veil of mist, or the flame smokes. After 10 seconds it rests until the signal clears.\n\n• Sinking: colours fade towards grey once sinking passes 55, and are grey at 85. It reads about 25 at your baseline, so grey means real drowsiness, not ordinary quiet.\n\nWhat each scene shows is in the Guide on the Practice tab.</string>
   <string name="learn_artifact_calibration_title">Optional artefact capture</string>
   <string name="learn_artifact_calibration_body">Tick Artefact capture before a sit and seven short tasks follow the baseline, each started by a chime: look left and right, look up and down, blink, squeeze your eyes shut, clench your jaw, frown, relax. Ticks mark each look or blink; a held tone marks how long to hold.\n\nThe blinks teach the app the size of yours. The squeeze, clench and frown set how much muscle noise counts as contamination for you. Your baseline is untouched, the thresholds last for that sit, and Cancel keeps the defaults.</string>
   <string name="learn_score_title">How the feedback is scored</string>
-  <string name="learn_score_body">Every second, the app scores the last 5 seconds of signal against your baseline. The feedback source you choose in Settings → Feedback (Meditation Proxy unless you change it) drives both the sound and the scenes.</string>
+  <string name="learn_score_body">Every second, the app scores the last 5 seconds of signal against your baseline. The feedback source, chosen in Settings, drives both the sound and the scenes.</string>
   <string name="learn_metric_difference_title">Settled is not sinking</string>
   <string name="learn_metric_difference_body">The app asks two things: has attention left the object (drift, from theta, alpha and low-beta power), and, tentatively, where did it go (wandering or sinking, from the alpha frequency)?\n\nSinking is never rewarded: the settled scores need you awake and on the object.</string>
   <string name="learn_caveat_title">What it can\'t tell you</string>
@@ -198,7 +193,8 @@
   <string name="learn_group_texts">Texts and sources</string>
   <!-- Read by TalkBack after a link's name: the drawn mark beside it says the same. -->
   <string name="link_opens_in_browser">opens in browser</string>
-  <string name="learn_how_metrics_body">What each line measures and what moves it. Not a medical measure.</string>
+  <string name="learn_how_metrics_body">What each line measures and what moves it.</string>
+  <string name="learn_metrics_other">Other measures</string>
   <string name="learn_eyes_state_title">Alpha flips with the eyes</string>
   <string name="learn_eyes_state_body">With eyes closed, alpha above your baseline means settled and low alpha means drifting. With eyes open it is the other way round.\n\nSo every score that uses alpha flips that term with the eyes state (s in the formulas), and each eyes state has its own baseline. Practice sits always count as eyes open.</string>
   <string name="learn_eeg_assumptions_title">What the readings assume</string>
@@ -219,16 +215,16 @@
   <string name="state_mind_wandering">Mind wandering</string>
   <string name="state_uncertain">Uncertain</string>
 
-  <string name="bt_error_unavailable">This device has no Bluetooth.</string>
-  <string name="bt_error_off">Bluetooth is off. Turn it on, then tap Refresh devices or Connect.</string>
-  <string name="bt_error_invalid_address">The selected device has an invalid Bluetooth address. Pick it again from the list.</string>
-  <string name="bt_error_connect_failed">Could not connect to the headset. Check that it is switched on, paired and worn correctly, then try again.</string>
-  <string name="bt_error_connection_lost">The headset connection was lost.</string>
-  <string name="bt_error_connection_lost_sit_ended">The headset connection was lost and didn\'t come back within a minute, so the sit ended.</string>
+  <string name="bt_error_unavailable">No Bluetooth on this phone</string>
+  <string name="bt_error_off">Bluetooth is off · turn it on, then Connect</string>
+  <string name="bt_error_invalid_address">Invalid device address · pick it again</string>
+  <string name="bt_error_connect_failed">Couldn\'t connect · check it\'s on and paired</string>
+  <string name="bt_error_connection_lost">Headset lost</string>
+  <string name="bt_error_connection_lost_sit_ended">Headset lost for a minute · the sit ended</string>
   <!-- While a dropped link is waited for. The Dashboard's headline is sit_link_lost, with
        link_hold_status and link_hold_hint under the clock; %1$d is the seconds left of the minute. -->
-  <string name="link_hold_countdown">Headset lost · reconnecting (%1$d s)</string>
-  <string name="link_hold_status">Reconnecting · the sit ends in %1$d s</string>
+  <string name="link_hold_countdown">Headset lost · reconnecting (%1$d s)</string>
+  <string name="link_hold_status">Reconnecting · the sit ends in %1$d s</string>
   <string name="link_hold_hint">Switch the headset back on if it went off.</string>
 
   <string name="session_paused_audio_focus">Another app played sound</string>
@@ -242,7 +238,7 @@
   <string name="share_last_session_helper">Zips the last recording and opens Share.</string>
   <string name="share_unavailable_recording">Available once the sit ends</string>
   <string name="share_none">No recordings yet · turn on recording first</string>
-  <string name="share_failed">Could not prepare the recording for sharing.</string>
+  <string name="share_failed">Couldn\'t prepare the recording</string>
   <string name="share_chooser_title">Share a SamathaScope sit</string>
 
   <string name="session_notification_channel">Sits in progress</string>
@@ -256,9 +252,9 @@
 
   <!-- Metric glossary (MetricGlossary.kt). Formulas are notation and are not translated. -->
   <string name="glossary_meditation_proxy_plain_name">Meditation Proxy</string>
-  <string name="glossary_meditation_proxy_short_meaning">Calm and awake at once, on a clean signal.</string>
+  <string name="glossary_meditation_proxy_short_meaning">Calm and awake at once.</string>
   <string name="glossary_meditation_proxy_drivers">settledness and alertness both high, on a clean signal</string>
-  <string name="glossary_meditation_proxy_long_meaning">The default feedback. Wandering, sinking and muscle noise each pull it down. It multiplies settledness by alertness, so it stays low unless both are high.</string>
+  <string name="glossary_meditation_proxy_long_meaning">The default feedback. Wandering, sinking and face tension each pull it down.</string>
   <string name="glossary_meditation_proxy_display_formula" translatable="false">MP = √(Settledness × Alertness) × Quality confidence</string>
   <string name="glossary_meditation_proxy_limits">Not a clinical score. At your baseline it reads about 61, scaled down by poor signal.</string>
   <string name="glossary_settledness_plain_name">Settledness</string>
@@ -267,15 +263,15 @@
   <string name="glossary_settledness_long_meaning">Relaxed but awake. Low beta earns nothing here: at the forehead it mostly tracks relaxed muscles, not attention.</string>
   <string name="glossary_settledness_display_formula" translatable="false">S = sigmoid(−s·zα − 0.5·zθ)</string>
   <string name="glossary_settledness_limits">Scored against the baseline for your eyes state; less steady in the first minutes.</string>
-  <string name="glossary_settledness_term_1">alpha power (8–13 Hz) against your baseline; its sign follows the eyes (s).</string>
-  <string name="glossary_settledness_term_2">theta power (4–8 Hz) against your baseline; a rise lowers settledness.</string>
+  <string name="glossary_settledness_term_1">alpha power (8–13 Hz) against your baseline; its sign follows the eyes (s).</string>
+  <string name="glossary_settledness_term_2">theta power (4–8 Hz) against your baseline; a rise lowers settledness.</string>
   <string name="glossary_control_plain_name">Control</string>
   <string name="glossary_control_short_meaning">The balance of theta and low beta.</string>
   <string name="glossary_control_drivers">low beta holding up against theta, compared with your baseline</string>
   <string name="glossary_control_long_meaning">Shown for reference: the theta/beta ratio in log band power.</string>
   <string name="glossary_control_display_formula" translatable="false">C = sigmoid(−(zθ − zβ))</string>
   <string name="glossary_control_limits">Sleepiness lowers it too. It doesn\'t measure willpower.</string>
-  <string name="glossary_control_term_1">theta (4–8 Hz) and low-beta (13–20 Hz) power against your baseline.</string>
+  <string name="glossary_control_term_1">theta (4–8 Hz) and low-beta (13–20 Hz) power against your baseline.</string>
   <string name="glossary_alertness_plain_name">Alertness</string>
   <string name="glossary_alertness_short_meaning">Awake rather than sinking.</string>
   <string name="glossary_alertness_drivers">sinking, and nothing else</string>
@@ -289,7 +285,7 @@
   <string name="glossary_sinking_score_display_formula" translatable="false">Sk = Dr × sigmoid(−zf)</string>
   <string name="glossary_sinking_score_limits">Experimental: at Fp1, sinking and deep relaxation can look alike.</string>
   <string name="glossary_sinking_score_term_1">drift, the model\'s first step (see its card).</string>
-  <string name="glossary_sinking_score_term_2">alpha\'s centre frequency (centroid, 7–14 Hz) against your baseline; slower alpha marks sinking.</string>
+  <string name="glossary_sinking_score_term_2">alpha\'s centre frequency (centroid, 7–14 Hz) against your baseline; slower alpha marks sinking.</string>
   <string name="glossary_artefact_score_plain_name">Artefact score</string>
   <string name="glossary_artefact_score_short_meaning">How contaminated the signal is.</string>
   <string name="glossary_artefact_score_drivers">poor contact, blinks, muscle activity, clipping, lost samples</string>
@@ -308,11 +304,11 @@
   <string name="glossary_drift_score_long_meaning">The model\'s first step: attention has left, but not where to. Mind wandering + sinking = drift.</string>
   <string name="glossary_drift_score_display_formula" translatable="false">Dr = sigmoid(zθ + s·zα − 0.5·zβ)</string>
   <string name="glossary_drift_score_limits">Band power at one frontal channel can\'t tell wandering from sinking, and frontal theta can also mean effort.</string>
-  <string name="glossary_drift_score_term_1">theta power (4–8 Hz) against your baseline.</string>
-  <string name="glossary_drift_score_term_2">alpha power (8–13 Hz); its sign follows the eyes.</string>
-  <string name="glossary_drift_score_term_3">low-beta power (13–20 Hz); most muscle noise lies above this band.</string>
-  <string name="glossary_drift_score_term_4">the eyes sign: −1 with eyes closed, +1 with eyes open (Practice sits count as eyes open).</string>
-  <string name="glossary_frontal_tension_plain_name">Frontal tension</string>
+  <string name="glossary_drift_score_term_1">theta power (4–8 Hz) against your baseline.</string>
+  <string name="glossary_drift_score_term_2">alpha power (8–13 Hz); its sign follows the eyes.</string>
+  <string name="glossary_drift_score_term_3">low-beta power (13–20 Hz); most muscle noise lies above this band.</string>
+  <string name="glossary_drift_score_term_4">the eyes sign: −1 with eyes closed, +1 with eyes open.</string>
+  <string name="glossary_frontal_tension_plain_name">Face tension</string>
   <string name="glossary_frontal_tension_short_meaning">Forehead and jaw muscle activity (EMG).</string>
   <string name="glossary_frontal_tension_drivers">frowning, a clenched jaw, a tense forehead</string>
   <string name="glossary_frontal_tension_long_meaning">Muscle, not brain: the electrical activity of the muscles under the electrode, against your baseline.</string>
@@ -325,15 +321,13 @@
   <string name="glossary_mind_wandering_score_display_formula" translatable="false">W = Dr × sigmoid(zf)</string>
   <string name="glossary_mind_wandering_score_limits">The split by alpha frequency rests on one study and is experimental.</string>
   <string name="glossary_mind_wandering_score_term_1">drift, the model\'s first step (see its card).</string>
-  <string name="glossary_mind_wandering_score_term_2">alpha\'s centre frequency (centroid, 7–14 Hz) against your baseline; faster alpha marks wandering.</string>
+  <string name="glossary_mind_wandering_score_term_2">alpha\'s centre frequency (centroid, 7–14 Hz) against your baseline; faster alpha marks wandering.</string>
   <string name="glossary_esense_meditation_plain_name">eSense Meditation</string>
   <string name="glossary_esense_meditation_short_meaning">NeuroSky\'s own score, for comparison.</string>
   <string name="glossary_esense_meditation_drivers">NeuroSky eSense; method unpublished</string>
-  <string name="glossary_esense_meditation_long_meaning">Shown on the plot only; never the feedback.</string>
   <string name="glossary_esense_attention_plain_name">eSense Attention</string>
   <string name="glossary_esense_attention_short_meaning">NeuroSky\'s own score, for comparison.</string>
   <string name="glossary_esense_attention_drivers">NeuroSky eSense; method unpublished</string>
-  <string name="glossary_esense_attention_long_meaning">Shown on the plot only; never the feedback.</string>
   <string name="glossary_raw_plain_name">Live signal</string>
   <string name="glossary_raw_short_meaning">The raw trace, before scoring.</string>
   <string name="glossary_raw_drivers">Fp1, 512 samples a second</string>
@@ -352,7 +346,6 @@
 
   <string name="developer_options_title">Developer</string>
   <string name="developer_options_enabled">Show developer options</string>
-  <string name="developer_options_helper">Adds the debug loop: capture 60 seconds of signal and play it on a loop to test the app without wearing the headset.</string>
 
   <!-- Practice tab -->
   <string name="practice_scene_kasina">Flame</string>
@@ -361,8 +354,6 @@
   <string name="practice_status_no_stream">Connect the headset</string>
   <string name="practice_open_dashboard_label">open the Dashboard</string>
   <string name="practice_status_ready">Practice sits are eyes-open</string>
-  <string name="practice_status_paused">Paused</string>
-  <string name="practice_calibrating_label">Calibrating · %1$d s</string>
   <string name="practice_status_running">%1$d:%2$02d</string>
   <!-- Practice: guide, calibration controls, tuning -->
   <string name="practice_scene_guide">Guide</string>
@@ -370,7 +361,7 @@
   <string name="practice_scene_fern_long">Fern</string>
   <string name="practice_scene_tower_long">Tower</string>
 
-  <string name="practice_guide_common_title">How the scenes reflect the state</string>
+  <string name="practice_guide_common_title">What the scenes show</string>
   <string name="practice_guide_common_body">Each scene follows your feedback source. Pick one above to sit with it.</string>
 
   <string name="guide_mist">A veil over everything</string>
@@ -394,7 +385,7 @@
   <string name="guide_flame_unlit">Unlit candle</string>
   <string name="guide_flame_unlit_why">No sit running; when one ends, the flame is snuffed.</string>
   <string name="guide_fern_unfurl">A frond unfolding</string>
-  <string name="guide_fern_unfurl_why">Calibration: the folded frond opens from its base while your baseline is measured, then the journey into its tip begins.</string>
+  <string name="guide_fern_unfurl_why">Calibration: the folded frond opens from its base while your baseline is measured, then the view moves slowly into its tip.</string>
   <string name="guide_fern_sway">Leaflets stirring in the wind</string>
   <string name="guide_fern_sway_why">Restlessness: the leaflets go still as you settle.</string>
   <string name="guide_fern_leaves">Broader, deeper leaflets</string>
@@ -410,7 +401,7 @@
   <string name="guide_tower_sway">Stone swinging on the rope</string>
   <string name="guide_tower_sway_why">Restlessness: calm hooks each stone more gently.</string>
   <string name="guide_tower_stones">Flatter, even stones</string>
-  <string name="guide_tower_stones_why">Calm and a rising trend.</string>
+  <string name="guide_tower_stones_why">Calm, and rising.</string>
   <string name="guide_tower_sky">Low cloud rolling in</string>
   <string name="guide_tower_sky_why">Restlessness: the cloud lifts and the sky clears as you settle.</string>
   <string name="guide_tower_line">Golden line</string>
@@ -422,9 +413,9 @@
   <string name="insight_return_title">Return is the practice</string>
   <string name="insight_return_short">Noticing that you\'ve wandered is the practice. Come back gently.</string>
   <string name="insight_return_long_title">Reward the return, don\'t punish the wandering</string>
-  <string name="insight_return_long_body">Minds wander, dozens or hundreds of times a sit, for beginners and long-time meditators alike. The moment you notice is itself mindfulness, and how you meet it trains the habit.\n\nMeet it with a sigh or an inner “not again” and you pair noticing with something unpleasant. The mind learns to notice less, and the sit turns into a struggle with frustration, itself a hindrance. (This is often called negative reinforcement; strictly, it is punishment.)\n\nMeet it with a quiet “welcome back” and a softer face and you reward the skill itself: catching the drift sooner and coming back gently. Then rest on the object again.\n\nThe feedback works the same way. Flicker, mist or a rising tone only hint at where attention is. The moment it marks is the turn back, when the signal settles again.</string>
+  <string name="insight_return_long_body">Minds wander, dozens or hundreds of times a sit, for beginners and long-time meditators alike. The moment you notice is itself mindfulness, and how you meet it trains the habit.\n\nMeet it with a sigh or an inner “not again” and you pair noticing with something unpleasant. The mind learns to notice less, and the sit turns into a struggle with frustration, itself a hindrance.\n\nMeet it with a quiet “welcome back” and a softer face and you reward the skill itself: catching the drift sooner and coming back gently. Then rest on the object again.\n\nThe feedback works the same way. Flicker, mist or a rising tone only hint at where attention is. The moment it marks is the turn back, when the signal settles again.</string>
   <string name="learn_cycle_title">The wandering cycle</string>
-  <string name="learn_cycle_body">Hasenkamp and colleagues (2012) asked experienced meditators to follow the breath and press a button whenever they noticed their mind had wandered. Brain scans showed a cycle of four phases, each with its own network activity: wandering, noticing, turning back, staying. Each return is one repetition of the exercise.\n\nBrewer and colleagues (2011) found lower activity in the default mode network, linked with mind wandering, in experienced meditators.</string>
+  <string name="learn_cycle_body">Hasenkamp and colleagues (2012) asked experienced meditators to follow the breath and press a button whenever they noticed their mind had wandered. Brain scans showed a cycle of four phases, each with its own network activity: wandering, noticing, turning back, staying.\n\nBrewer and colleagues (2011) found lower activity in the default mode network, linked with mind wandering, in experienced meditators.</string>
   <string name="learn_suttas_title">From the early texts</string>
   <string name="learn_suttas_body">• MN 20 (Vitakkasaṇṭhāna Sutta): five ways to handle distracting thoughts, gentlest first: turn to a wholesome theme, see the thought\'s drawbacks, stop attending to it, calm what drives it, and only last, restrain the mind firmly.\n\n• MN 19 (Dvedhāvitakka Sutta): whatever you often think about becomes the mind\'s inclination.\n\n• MN 118 (Ānāpānasati Sutta): breath meditation step by step, gladdening the mind before steadying it. Gladness is part of the way to stillness.</string>
   <string name="learn_link_mn20">MN 20 Vitakkasaṇṭhāna Sutta (SuttaCentral)</string>
@@ -437,61 +428,50 @@
   <string name="preview_title">Preview</string>
   <string name="preview_play">Play</string>
   <string name="preview_stop">Stop</string>
-  <string name="preview_helper">Plays these settings. Slide from restless to settled to hear the change.</string>
   <string name="preview_restless">Restless</string>
   <string name="preview_settled">Settled</string>
   <string name="preview_during_session">A sit is running · you\'re hearing it live</string>
-  <string name="noise_color_helper">Brown is the deepest and softest, white the brightest.</string>
   <string name="level_off">off</string>
   <string name="soundscape_bed_title">Sea and wind</string>
-  <string name="soundscape_bed_helper">Background noise that fades as you settle.</string>
+  <string name="bed_info">Background noise that fades as you settle. Brown is the deepest, white the brightest.\n\nQuieter when settled by: how far it fades.\n\nWhen it fades: early starts as soon as you begin to settle; late waits until you are clearly settled, then fades fast.</string>
   <string name="soundscape_bed_movement">Movement</string>
+  <string name="sound_part_level">Level</string>
   <string name="texture_waves">Waves</string>
   <string name="texture_wind">Wind</string>
   <string name="texture_steady">Still</string>
   <string name="soundscape_drops_title">Drops</string>
-  <string name="soundscape_drops_helper">Many and clearer when restless, a few soft ones when settled.</string>
+  <string name="drops_info">Many and clearer when restless, a few soft ones when settled.\n\nBamboo: hollow wooden knocks.\n\nTent: dry ticks, like light rain.\n\nTuned: soft notes in the drone\'s chord.</string>
   <string name="soundscape_drone_title">Drone</string>
-  <string name="soundscape_drone_helper">A low chord that wavers when you are restless and becomes a still fifth as you settle.</string>
+  <string name="soundscape_drone_helper">A low chord that wavers when you are restless and settles into a still fifth.</string>
   <string name="soundscape_response_title">Response</string>
-  <string name="soundscape_response_helper">Quickly: every change is heard within a second or two.\n\nSteadily: changes come through over a few seconds. The default.\n\nSlowly: the sound drifts, smoothing over brief changes.</string>
+  <string name="soundscape_response_helper">Quickly: every change is heard within a second or two.\n\nSteadily (the default): changes come through over a few seconds.\n\nSlowly: the sound drifts, smoothing over brief changes.</string>
   <string name="response_quick">Quickly</string>
   <string name="response_steady">Steadily</string>
   <string name="response_slow">Slowly</string>
-  <string name="sound_levels_title">Sound levels</string>
-  <string name="sound_levels_helper">0 dB is the designed balance. Far left switches a part off.</string>
-  <string name="sound_character_title">Sound character</string>
-  <string name="sound_response_title">How the sound follows you</string>
-  <string name="sound_response_helper">When and how much the sound changes as you settle.</string>
   <string name="overall_volume">Overall volume</string>
   <string name="calibration_chime_title">Calibration chime</string>
-  <string name="db_value">%1$s dB</string>
+  <string name="db_value">%1$s dB</string>
   <string name="bed_drop_title">Quieter when settled by</string>
-  <string name="bed_drop_helper">How far the sea or wind fades from restless to fully settled.</string>
   <string name="bed_curve_title">When it fades</string>
   <string name="bed_curve_late">Late</string>
   <string name="bed_curve_early">Early</string>
-  <string name="bed_curve_helper">Early: it starts fading as soon as you begin to settle. \n\nLate: it stays until you are clearly settled, then fades quickly.</string>
   <!-- The switch at the top of Settings on a phone. -->
   <string name="settings_view_general">General</string>
   <string name="settings_view_sound">Sound</string>
-  <string name="settings_session_title">Feedback</string>
   <string name="feedback_source_helper">Meditation Proxy is the default. Settledness and Alertness are its two parts; Learn explains each.</string>
   <string name="feedback_source_line">Drives the sound and scenes</string>
   <string name="drop_kind_title">Kind</string>
   <string name="drop_kind_bamboo">Bamboo</string>
   <string name="drop_kind_tent">Tent</string>
   <string name="drop_kind_tuned">Tuned</string>
-  <string name="drop_kind_bamboo_helper">Hollow wooden knocks, like a struck bamboo tube.</string>
-  <string name="drop_kind_tent_helper">Dry ticks, like light rain on a tent.</string>
-  <string name="drop_kind_tuned_helper">Soft notes tuned to the drone\'s chord, like wind chimes.</string>
   <string name="signal_dot_high">Signal good. Opens the Dashboard.</string>
   <string name="signal_dot_medium">Signal fair. Opens the Dashboard.</string>
   <string name="signal_dot_low">Signal poor. Opens the Dashboard.</string>
+  <string name="signal_dot_contaminated">Signal contaminated. Opens the Dashboard.</string>
   <string name="signal_dot_none">No signal. Opens the Dashboard.</string>
   <string name="plot_window_whole">Whole</string>
   <string name="plot_idle">Lines appear once a sit is scored</string>
-  <string name="plot_none_shown">Tap a name below to show its line.</string>
+  <string name="plot_none_shown">Tap a name below to show its line</string>
   <string name="plot_time_now">now</string>
   <string name="plot_back_to_live">Back to live</string>
   <string name="reliability_message_none">No live signal</string>
@@ -500,7 +480,6 @@
   <string name="practice_fade_hint">Tap to show the controls</string>
   <string name="info_about">About %1$s</string>
   <string name="info_close">Close</string>
-  <string name="drop_kinds_info">Bamboo: %1$s\n\nTent: %2$s\n\nTuned: %3$s</string>
   <!-- Sit card and closing card (Dashboard) -->
   <string name="sit_ready">Ready to practise</string>
   <string name="sit_not_ready">Not ready yet</string>
@@ -510,9 +489,12 @@
   <string name="summary_title">You practised for %1$s</string>
   <string name="summary_settled">Settled for about %1$s</string>
   <plurals name="summary_returns">
-    <item quantity="one">You came back %1$d time</item>
+    <item quantity="one">You came back about %1$d times</item>
     <item quantity="other">You came back about %1$d times</item>
   </plurals>
+  <string name="summary_returns_once">You came back once</string>
+  <string name="summary_returns_twice">You came back about twice</string>
+  <string name="summary_returns_three">You came back about three times</string>
   <string name="summary_note">Each return is the practice.</string>
   <string name="summary_done">Done</string>
   <plurals name="duration_seconds">
@@ -529,8 +511,7 @@
   </plurals>
   <!-- Hours, then minutes: "1 hour 25 minutes". -->
   <string name="duration_hours_minutes">%1$s %2$s</string>
-  <string name="headset_compact_live">Headset · live signal</string>
-  <string name="headset_compact_replay">Debug loop playing</string>
+  <string name="headset_compact_live">Headset connected</string>
   <string name="headset_manage">Manage</string>
   <string name="headset_hide">Hide</string>
   <string name="signal_details_title">Signal details</string>

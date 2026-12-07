@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -64,7 +63,7 @@ internal fun LearnTab() {
   Column(
     modifier = Modifier
       .fillMaxSize()
-      .verticalScroll(rememberScrollState())
+      .verticalScroll(rememberTabScrollState())
       .padding(16.dp)
       .cappedWidth(COLUMN_MAX_WIDTH),
     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -99,20 +98,19 @@ private fun MetricsView() {
   LearnBox {
     CardTitle(R.string.learn_deep_dive_title)
     Text(stringResource(R.string.learn_how_metrics_body), style = MaterialTheme.typography.bodyMedium)
-    FlowRow(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      // Full names: an abbreviation grid made people decode before they could choose.
-      MetricGlossary.learnEntries().forEach { option ->
-        ChoiceButton(
-          label = stringResource(option.plainName),
-          selected = selectedMetric == option.type,
-          onClick = { selectedMetricName = option.type.name },
-        )
-      }
-    }
+    // The six on the Dashboard first; then, under their own heading, the model's steps, the signal's
+    // quality, the vendor's scores and the raw trace. Both groups always show.
+    val (core, other) = MetricGlossary.learnGroups()
+    MetricChoices(core, selectedMetric) { selectedMetricName = it.name }
+    Text(
+      stringResource(R.string.learn_metrics_other),
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier
+        .padding(top = 8.dp)
+        .semantics { heading() },
+    )
+    MetricChoices(other, selectedMetric) { selectedMetricName = it.name }
   }
 
   // The same card as under the Dashboard's plot, with the longer meaning and the limits added.
@@ -122,6 +120,24 @@ private fun MetricsView() {
 
   LearnCard(R.string.learn_eyes_state_title, R.string.learn_eyes_state_body)
   LearnCard(R.string.learn_eeg_assumptions_title, R.string.learn_eeg_assumptions_body)
+}
+
+/** One group of metric names to choose from. Full names: an abbreviation grid made people decode first. */
+@Composable
+private fun MetricChoices(options: List<MetricGlossaryEntry>, selected: PlotType, onSelect: (PlotType) -> Unit) {
+  FlowRow(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    options.forEach { option ->
+      ChoiceButton(
+        label = stringResource(option.plainName),
+        selected = selected == option.type,
+        onClick = { onSelect(option.type) },
+      )
+    }
+  }
 }
 
 /**

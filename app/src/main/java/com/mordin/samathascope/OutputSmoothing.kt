@@ -8,7 +8,7 @@ internal data class SmoothedOutput(
   val alertness: Float,
   val control: Float,
   val settledness: Float,
-  /** Frontal tension shown as (z + 4) / 8, so 0..1. */
+  /** Face tension shown as (z + 4) / 8, so 0..1. */
   val frontalTension: Float,
   val artefactScore: Float,
   val qualityConfidence: Float,

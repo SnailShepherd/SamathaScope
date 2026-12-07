@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -60,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -159,7 +160,7 @@ internal fun DashboardTab(
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .verticalScroll(rememberScrollState())
+      .verticalScroll(rememberTabScrollState())
       .padding(16.dp)
   ) {
     if (layout.shortHeight) {
@@ -209,28 +210,31 @@ private fun HeadsetSection(
   onConnectToggle: () -> Unit,
   onDebugRawLoopEnabledChange: (Boolean) -> Unit,
 ) {
-  // Once the signal is flowing there is nothing to do here, so the card folds to one line — and
+  // Once the signal is flowing there is nothing to do here, so the card folds to one line, and
   // stays folded when the stream flickers (Bluetooth delivery with audio sharing is bursty), so
   // the Dashboard never jumps under the user's eyes. The one line itself reports the status.
   var manage by rememberSaveable { mutableStateOf(false) }
   var wasWorking by rememberSaveable { mutableStateOf(false) }
-  val working = ui.eegStreamReady && ui.connectionError == null && ui.btPermissionGranted
+  // The debug loop needs no Bluetooth, so a missing permission doesn't hold the card open.
+  val working = ui.eegStreamReady && ui.connectionError == null && (ui.btPermissionGranted || ui.debugRawLoopEnabled)
   SideEffect { if (working) wasWorking = true }
   if (wasWorking && !manage) {
     Panel {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         if (working) {
           Text(
-            stringResource(if (ui.debugRawLoopEnabled) R.string.headset_compact_replay else R.string.headset_compact_live),
+            stringResource(if (ui.debugRawLoopEnabled) R.string.debug_raw_replay_title else R.string.headset_compact_live),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
           )
         } else {
-          // Transient trouble, inline: the stream state in the app's warning colour, still one line.
+          // Transient trouble, inline and still one line: the error if there is one, otherwise what
+          // the stream is doing, in the words the open card would use. Only real trouble is red.
+          val trouble = ui.connectionError != null || ui.eegStreamStatus in TROUBLE_STATES
           Text(
-            stringResource(eegStreamStatusLabel(ui.eegStreamStatus)),
+            ui.connectionError ?: stringResource(headsetHelper(ui) ?: R.string.connecting),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
+            color = if (trouble) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
               .weight(1f)
               .testTag("dashboard_headset_compact_trouble"),
@@ -250,124 +254,124 @@ private fun HeadsetSection(
         TextButton(onClick = { manage = false }) { Text(stringResource(R.string.headset_hide)) }
       }
     }
-    if (!ui.btPermissionGranted) {
-      OutlinedButton(onClick = onGrantPermissions) {
-        Text(stringResource(R.string.grant_permissions))
+    // Ticking the loop starts a stream, which would fold the card from under the finger: it stays
+    // open, the box where it was, until Hide.
+    val onLoopChange: (Boolean) -> Unit = { enabled ->
+      manage = true
+      onDebugRawLoopEnabledChange(enabled)
+    }
+    if (ui.debugRawLoopEnabled) {
+      // The loop stands in for the headset, so the switch is the one thing left to change here; the
+      // rows, picker and buttons come back when it is unticked.
+      DebugReplayToggle(ui = ui, onDebugRawLoopEnabledChange = onLoopChange)
+    } else {
+      HeadsetControls(ui, onGrantPermissions, onRefreshDevices, onSelectDevice, onConnectToggle)
+      if (ui.developerOptionsEnabled) {
+        DebugReplayToggle(ui = ui, onDebugRawLoopEnabledChange = onLoopChange)
       }
     }
+  }
+}
 
-    Spacer(Modifier.height(6.dp))
-    HudRow(
-      label = stringResource(R.string.headset_link_label),
-      value = stringResource(
+/** The open Headset card with a real headset: the link, the stream, the device and Connect. */
+@Composable
+private fun HeadsetControls(
+  ui: UiState,
+  onGrantPermissions: () -> Unit,
+  onRefreshDevices: () -> Unit,
+  onSelectDevice: (String) -> Unit,
+  onConnectToggle: () -> Unit,
+) {
+  if (!ui.btPermissionGranted) {
+    OutlinedButton(onClick = onGrantPermissions) {
+      Text(stringResource(R.string.grant_permissions))
+    }
+  }
+
+  Spacer(Modifier.height(6.dp))
+  HudRow(
+    label = stringResource(R.string.headset_link_label),
+    value = stringResource(
+      when {
+        ui.headsetConnecting -> R.string.connecting
+        ui.connected -> R.string.headset_connected
+        else -> R.string.headset_disconnected
+      }
+    ),
+  )
+  HudRow(
+    label = stringResource(R.string.headset_stream_label),
+    value = stringResource(eegStreamStatusLabel(ui.eegStreamStatus)),
+  )
+  // Fixed room, as tall as the longest line it may show: the text changes with the stream state,
+  // and a changing height would move the plots below while you read them. Nothing while
+  // connecting: the button and the sit card already say so.
+  ReservedSlot(
+    reserve = {
+      HEADSET_HELPER_LINES.forEach { line ->
+        Text(stringResource(line), style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
+      }
+    },
+  ) {
+    headsetHelper(ui)?.let { line ->
+      Text(text = stringResource(line), style = MaterialTheme.typography.bodySmall)
+    }
+  }
+
+  ui.connectionError?.let { message ->
+    Text(
+      text = message,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.error,
+      modifier = Modifier.testTag("dashboard_connection_error"),
+    )
+  }
+
+  Spacer(Modifier.height(6.dp))
+  if (ui.btPermissionGranted && ui.bondedDevices.isEmpty()) {
+    // An empty list to choose from helps no one: say what is missing and where to fix it.
+    val context = LocalContext.current
+    Text(stringResource(R.string.ready_step_pair), style = MaterialTheme.typography.bodyMedium)
+    OutlinedButton(
+      onClick = { openBluetoothSettings(context) },
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(48.dp)
+        .testTag("dashboard_bluetooth_settings"),
+    ) {
+      Text(stringResource(R.string.ready_action_bluetooth_settings))
+    }
+  } else {
+    DevicePicker(
+      devices = ui.bondedDevices,
+      selectedMac = ui.selectedDeviceMac,
+      enabled = ui.btPermissionGranted && !ui.connected && !ui.headsetConnecting,
+      onSelect = onSelectDevice,
+    )
+  }
+
+  Spacer(Modifier.height(8.dp))
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    CompactActionButton(
+      label = stringResource(
         when {
-          ui.debugRawLoopEnabled -> R.string.debug_raw_replay_active
           ui.headsetConnecting -> R.string.connecting
-          ui.connected -> R.string.headset_connected
-          else -> R.string.headset_disconnected
+          ui.connected -> R.string.disconnect
+          else -> R.string.connect
         }
       ),
+      enabled = ui.btPermissionGranted && ui.selectedDeviceMac != null && !ui.headsetConnecting,
+      filled = true,
+      onClick = onConnectToggle,
+      modifier = Modifier.weight(1f),
     )
-    HudRow(
-      label = stringResource(R.string.headset_stream_label),
-      value = stringResource(eegStreamStatusLabel(ui.eegStreamStatus)),
+    CompactActionButton(
+      label = stringResource(R.string.refresh_devices),
+      enabled = ui.btPermissionGranted && !ui.headsetConnecting,
+      filled = false,
+      onClick = onRefreshDevices,
+      modifier = Modifier.weight(1f),
     )
-    // Fixed room, as tall as the longest line it may show: the text changes with the stream state,
-    // and a changing height would move the plots below while you read them.
-    ReservedSlot(
-      reserve = {
-        HEADSET_HELPER_LINES.forEach { line ->
-          Text(stringResource(line), style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
-        }
-      },
-    ) {
-      Text(
-        text = stringResource(
-          if (ui.debugRawLoopEnabled && !ui.eegStreamReady) {
-            R.string.headset_status_helper_debug_replay_waiting
-          } else if (ui.headsetConnecting) {
-            R.string.headset_status_helper_connecting
-          } else if (ui.sessionRunning && ui.eegStreamStatus == EegStreamStatus.LIVE) {
-            R.string.headset_status_helper_live_in_session
-          } else {
-            headsetStatusHelperText(ui.eegStreamStatus)
-          }
-        ),
-        style = MaterialTheme.typography.bodySmall,
-      )
-    }
-
-    ui.connectionError?.let { message ->
-      Text(
-        text = message,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.testTag("dashboard_connection_error"),
-      )
-    }
-
-    Spacer(Modifier.height(6.dp))
-    if (ui.btPermissionGranted && ui.bondedDevices.isEmpty() && !ui.debugRawLoopEnabled) {
-      // An empty list to choose from helps no one: say what is missing and where to fix it.
-      val context = LocalContext.current
-      Text(stringResource(R.string.ready_step_pair), style = MaterialTheme.typography.bodyMedium)
-      OutlinedButton(
-        onClick = { openBluetoothSettings(context) },
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(48.dp)
-          .testTag("dashboard_bluetooth_settings"),
-      ) {
-        Text(stringResource(R.string.ready_action_bluetooth_settings))
-      }
-    } else {
-      DevicePicker(
-        devices = ui.bondedDevices,
-        selectedMac = ui.selectedDeviceMac,
-        enabled = ui.btPermissionGranted && !ui.connected && !ui.headsetConnecting && !ui.debugRawLoopEnabled,
-        onSelect = onSelectDevice,
-      )
-    }
-
-    Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      CompactActionButton(
-        label = stringResource(
-          when {
-            ui.debugRawLoopEnabled -> R.string.debug_raw_replay_active
-            ui.headsetConnecting -> R.string.connecting
-            ui.connected -> R.string.disconnect
-            else -> R.string.connect
-          }
-        ),
-        enabled = ui.btPermissionGranted &&
-          ui.selectedDeviceMac != null &&
-          !ui.headsetConnecting &&
-          !ui.debugRawLoopEnabled,
-        filled = true,
-        onClick = onConnectToggle,
-        modifier = Modifier.weight(1f),
-      )
-      CompactActionButton(
-        label = stringResource(R.string.refresh_devices),
-        enabled = ui.btPermissionGranted && !ui.headsetConnecting && !ui.debugRawLoopEnabled,
-        filled = false,
-        onClick = onRefreshDevices,
-        modifier = Modifier.weight(1f),
-      )
-    }
-
-    if (ui.developerOptionsEnabled) {
-      // Ticking the loop starts a stream, which would fold the card from under the finger: it stays
-      // open, the box where it was, until Hide.
-      DebugReplayToggle(
-        ui = ui,
-        onDebugRawLoopEnabledChange = { enabled ->
-          manage = true
-          onDebugRawLoopEnabledChange(enabled)
-        },
-      )
-    }
   }
 }
 
@@ -390,6 +394,7 @@ private fun DebugReplayToggle(ui: UiState, onDebugRawLoopEnabledChange: (Boolean
           stringResource(R.string.debug_raw_replay_status_ready)
         },
         style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.testTag("dashboard_debug_loop_status"),
       )
     } else {
       Text(
@@ -479,7 +484,7 @@ internal fun SitCard(
           // The stopped clock, dimmed under "Paused": large enough that half strength still clears 3:1.
           modifier = Modifier
             .testTag("sit_clock")
-            .then(if (ui.sessionPaused) Modifier.alpha(0.55f) else Modifier),
+            .then(if (ui.sessionPaused) Modifier.alpha(DIMMED_ALPHA) else Modifier),
         )
         ReadingSlot(ui, ending = ending)
       }
@@ -520,9 +525,17 @@ internal fun SitCard(
       }
     }
 
-    // Eyes: chosen before the sit, switchable during it (not while calibrating), with one line that
-    // says what the choice does now.
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+    // Eyes: chosen before the sit, switchable during it, with one line that says what the choice does
+    // now. While calibrating, and while a stop can be undone, the row is on hold: dimmed and
+    // untappable, at its full height, so nothing below moves.
+    val eyesLocked = ui.calibrating || ending
+    Column(
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+      modifier = Modifier
+        .fillMaxWidth()
+        .testTag("dashboard_eyes_row")
+        .then(if (eyesLocked) Modifier.alpha(DIMMED_ALPHA) else Modifier),
+    ) {
       Text(stringResource(R.string.eyes_label), style = MaterialTheme.typography.labelLarge)
       ChoiceRow(EyesChoice.entries) { choice, itemModifier ->
         ChoiceButton(
@@ -534,7 +547,7 @@ internal fun SitCard(
             }
           ),
           selected = ui.eyesChoice == choice,
-          enabled = !ui.calibrating,
+          enabled = !eyesLocked,
           onClick = { onEyesChoiceChange(choice) },
           modifier = itemModifier.testTag("dashboard_eyes_${choice.storageKey}"),
         )
@@ -550,6 +563,7 @@ internal fun SitCard(
       ) {
         // A fixed choice needs no line: the buttons themselves show it, and stay live during the sit.
         val line = when {
+          ending -> null
           ui.calibrating -> R.string.eyes_line_calibrating
           ui.eyesChoice != EyesChoice.AUTO -> null
           !ui.sessionRunning -> R.string.eyes_line_auto
@@ -708,7 +722,7 @@ private fun SitHeadline(
         quiet,
         style = quietStyle,
         color = quietColor,
-        modifier = if (dimmed) Modifier.alpha(0.55f) else Modifier,
+        modifier = if (dimmed) Modifier.alpha(DIMMED_ALPHA) else Modifier,
       )
     }
   }
@@ -788,20 +802,14 @@ private fun CalibrationStatusSlot(ui: UiState, paused: Boolean, ending: Boolean)
 }
 
 /** Every instruction the calibration may give (a countdown digit fills the one that takes it). */
-private val CALIBRATION_INSTRUCTIONS = listOf(
-  R.string.calibration_phase_eyes_open,
-  R.string.calibration_phase_eyes_open_countdown,
-  R.string.calibration_phase_eyes_closed,
-  R.string.calibration_phase_eyes_closed_now,
-  R.string.calibration_phase_complete,
-)
 
 /**
  * Under the clock, one reading in the meditator's words: what the mind seems to be doing now, as one
  * phrase, and under it what to do when the signal is disturbed (blank otherwise). No running score to
- * watch; the average waits in Signal details. While paused nothing is being read, so the slot says
- * why the sit paused instead, or nothing; and nothing while the sit is [ending]. It keeps the height
- * of the tallest of these throughout.
+ * watch; the average waits in Signal details. When the model can't tell ("Uncertain") it says
+ * nothing: that doubt is the model's, not the sitter's, and Signal details still names it. While
+ * paused nothing is being read, so the slot says why the sit paused instead, or nothing; and nothing
+ * while the sit is [ending]. It keeps the height of the tallest of these throughout.
  */
 @Composable
 private fun ReadingSlot(ui: UiState, ending: Boolean) {
@@ -824,13 +832,15 @@ private fun ReadingSlot(ui: UiState, ending: Boolean) {
     when {
       ending -> Unit
       ui.sessionPaused -> PauseReason(ui)
+      ui.hasScore && ui.displayedStateLabel == StateLabel.UNCERTAIN -> Unit
       else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
         Text(
           stringResource(R.string.session_reading, if (ui.hasScore) stateLabelLabel(ui.displayedStateLabel) else "—"),
           style = readingStyle,
           modifier = Modifier.testTag("dashboard_reading"),
         )
-        if (ui.hasScore && ui.displayedStateLabel == StateLabel.SIGNAL_CONTAMINATED) {
+        // The hint asks for the headset's fit, so not while the debug loop stands in for it.
+        if (ui.hasScore && ui.displayedStateLabel == StateLabel.SIGNAL_CONTAMINATED && !ui.debugRawLoopEnabled) {
           Text(
             stringResource(R.string.state_contaminated_hint),
             style = hintStyle,
@@ -1009,13 +1019,25 @@ private fun MetricExplorerSection(
   onWindowChange: (Int) -> Unit,
   onResetToLatest: () -> Unit,
 ) {
-  val infoEntry = MetricGlossary.entryFor(ui.selectedMetricInfo)
+  // Six chips, or eleven with developer options. A hidden metric's card never shows here, so the
+  // explainer falls back to the feedback source's (the artefact capture asks for Artefact score's).
+  val chips = MetricGlossary.dashboardMetrics(ui.developerOptionsEnabled)
+  val explained = ui.selectedMetricInfo.takeIf { it in chips } ?: ui.feedbackMetric
+  val infoEntry = MetricGlossary.entryFor(explained)
   val bringIntoViewRequester = remember { BringIntoViewRequester() }
   val coroutineScope = rememberCoroutineScope()
+  val hasLines = ui.metricPlotSeries.values.any { it.isNotEmpty() }
 
   Panel {
     Text(stringResource(R.string.section_live_plot), fontWeight = FontWeight.SemiBold)
-    Text(stringResource(R.string.metric_explorer_hint), style = MaterialTheme.typography.bodySmall)
+    // The gestures do nothing until there is a line, so the hint waits for one; its line is kept so
+    // the chips below don't move when it comes.
+    val hintStyle = MaterialTheme.typography.bodySmall
+    ReservedSlot(reserve = { Text(stringResource(R.string.metric_explorer_hint), style = hintStyle, modifier = Modifier.fillMaxWidth()) }) {
+      if (hasLines) {
+        Text(stringResource(R.string.metric_explorer_hint), style = hintStyle, modifier = Modifier.testTag("dashboard_explorer_hint"))
+      }
+    }
     Spacer(Modifier.height(6.dp))
     // How much of the session the plot shows, right where it matters.
     val window = ui.plotSettings.getValue(PlotType.MEDITATION_PROXY).windowSeconds
@@ -1051,11 +1073,11 @@ private fun MetricExplorerSection(
     Spacer(Modifier.height(8.dp))
     // A tap only shows or hides the line; holding a name explains it just below (the hint says so).
     MetricChipRow(
-      options = MetricGlossary.dashboardMetrics(),
-      visibleMetrics = ui.visibleMetrics,
+      options = chips,
+      visibleMetrics = ui.shownMetrics,
       // The value at the plot's right edge: the latest while live, what the plot shows when panned.
       latest = ui.metricPlotSeries.mapValues { it.value.lastOrNull() },
-      explained = ui.selectedMetricInfo,
+      explained = explained,
       onTap = onToggleMetric,
       onLongPress = {
         onFocusMetricInfo(it)
@@ -1072,73 +1094,68 @@ private fun MetricExplorerSection(
   }
 }
 
+/**
+ * What the signal is doing, for when the plot looks wrong. The scores themselves are on the chips
+ * above, so they aren't repeated here. Before a sit is scored there is nothing to read but the
+ * stream itself: the heading's one waiting line, the headset's numbers, and the last sit's average.
+ */
 @Composable
 private fun DiagnosticsSection(ui: UiState) {
-  // Readings only mean something once the running session has scored a window.
+  // Readings only mean something once the running sit has scored a window.
   val measured = ui.sessionRunning && ui.hasScore
+  // The sit's average lives here rather than on the sit card: during the sit, then the last sit's
+  // value while its closing lines are up.
+  val lastAverage = ui.sessionSummary?.takeIf { !ui.sessionRunning }?.avgMeditationProxy
   Column {
     Text(stringResource(R.string.section_diagnostics), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))
     ReliabilityBadge(ui, measured)
     Spacer(Modifier.height(8.dp))
-    HudRow(label = stringResource(R.string.state_label), value = if (measured) stateLabelLabel(ui.displayedStateLabel) else "—")
-    // The session average lives here rather than on the sit card: during the sit, then the last
-    // sit's value while its closing lines are up.
-    val lastAverage = ui.sessionSummary?.takeIf { !ui.sessionRunning }?.avgMeditationProxy
-    HudRow(
-      label = stringResource(R.string.session_avg_proxy_label),
-      value = when {
-        measured -> "${(ui.avgMeditationProxy * 100).roundToInt()}%"
-        lastAverage != null -> "${(lastAverage * 100).roundToInt()}%"
-        else -> "—"
-      },
-    )
+    if (measured) {
+      HudRow(label = stringResource(R.string.state_label), value = stateLabelLabel(ui.displayedStateLabel))
+    }
+    val average = if (measured) ui.avgMeditationProxy else lastAverage
+    if (average != null) {
+      HudRow(label = stringResource(R.string.session_avg_proxy_label), value = "${(average * 100).roundToInt()}%")
+    }
     HudRow(label = stringResource(R.string.telemetry_poor_signal), value = "${ui.poorSignal}")
     HudRow(label = stringResource(R.string.telemetry_samples_per_second), value = "${ui.samplesPerSecond.roundToInt()}")
-    HudRow(label = stringResource(R.string.telemetry_stall_ms), value = "${ui.streamStallMs} ms")
+    HudRow(label = stringResource(R.string.telemetry_stall_ms), value = "${ui.streamStallMs}\u00A0ms")
     if (ui.batteryPercent != null) {
       HudRow(label = stringResource(R.string.battery_label), value = "${ui.batteryPercent}%")
     }
-
-    Spacer(Modifier.height(8.dp))
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SETTLEDNESS).plainName), value = ui.settledness, measured = measured)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.CONTROL).plainName), value = ui.control, measured = measured)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.ALERTNESS).plainName), value = ui.alertness, measured = measured)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.DRIFT_SCORE).plainName), value = ui.driftScore, measured = measured)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.SINKING_SCORE).plainName), value = ui.sinkingScore, measured = measured)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.FRONTAL_TENSION).plainName), value = ui.frontalTension, measured = measured)
-    MetricBar(label = stringResource(MetricGlossary.entryFor(PlotType.QUALITY_CONFIDENCE).plainName), value = ui.qualityConfidence, measured = measured)
+    if (!measured) return@Column
 
     Spacer(Modifier.height(8.dp))
     Text(stringResource(R.string.drift_contributors_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-    SignedValueRow(label = stringResource(R.string.drift_term_z_theta), value = ui.driftTermZTheta, measured = measured)
-    SignedValueRow(label = stringResource(R.string.drift_term_z_alpha), value = ui.driftTermZAlpha, measured = measured)
-    SignedValueRow(label = stringResource(R.string.drift_term_z_beta_low), value = ui.driftTermZBetaLow, measured = measured)
-    SignedValueRow(label = stringResource(R.string.drift_term_z_centroid), value = ui.driftTermZAlphaCentroid, measured = measured)
-    SignedValueRow(label = stringResource(R.string.drift_term_drift), value = ui.driftTermDrift, measured = measured)
-    SignedValueRow(label = stringResource(R.string.drift_term_mind_wandering), value = ui.driftTermMindWandering, measured = measured)
-    SignedValueRow(label = stringResource(R.string.drift_term_sinking), value = ui.driftTermSinking, measured = measured)
-    SignedValueRow(label = stringResource(R.string.drift_term_settled), value = ui.driftTermSettled, measured = measured)
+    SignedValueRow(label = stringResource(R.string.drift_term_z_theta), value = ui.driftTermZTheta, measured = true)
+    SignedValueRow(label = stringResource(R.string.drift_term_z_alpha), value = ui.driftTermZAlpha, measured = true)
+    SignedValueRow(label = stringResource(R.string.drift_term_z_beta_low), value = ui.driftTermZBetaLow, measured = true)
+    SignedValueRow(label = stringResource(R.string.drift_term_z_centroid), value = ui.driftTermZAlphaCentroid, measured = true)
+    SignedValueRow(label = stringResource(R.string.drift_term_drift), value = ui.driftTermDrift, measured = true)
+    SignedValueRow(label = stringResource(R.string.drift_term_mind_wandering), value = ui.driftTermMindWandering, measured = true)
+    SignedValueRow(label = stringResource(R.string.drift_term_sinking), value = ui.driftTermSinking, measured = true)
+    SignedValueRow(label = stringResource(R.string.drift_term_settled), value = ui.driftTermSettled, measured = true)
 
     Spacer(Modifier.height(8.dp))
-    // Unlike the bars above, these count what spoils the signal.
+    // These count what spoils the signal: 0 is clean.
     Text(
       stringResource(R.string.diagnostic_artefacts_caption),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    MetricBar(stringResource(R.string.diagnostic_contact), ui.artefactContact, measured = measured)
-    MetricBar(stringResource(R.string.diagnostic_line), ui.artefactLine, measured = measured)
-    MetricBar(stringResource(R.string.diagnostic_emg), ui.artefactEmg, measured = measured)
-    MetricBar(stringResource(R.string.diagnostic_blink), ui.artefactBlink, measured = measured)
-    MetricBar(stringResource(R.string.diagnostic_clip), ui.artefactClip, measured = measured)
-    MetricBar(stringResource(R.string.diagnostic_stall), ui.artefactStall, measured = measured)
-    MetricBar(stringResource(R.string.diagnostic_total), ui.artefactScore, emphasise = true, measured = measured)
+    MetricBar(stringResource(R.string.diagnostic_contact), ui.artefactContact, measured = true)
+    MetricBar(stringResource(R.string.diagnostic_line), ui.artefactLine, measured = true)
+    MetricBar(stringResource(R.string.diagnostic_emg), ui.artefactEmg, measured = true)
+    MetricBar(stringResource(R.string.diagnostic_blink), ui.artefactBlink, measured = true)
+    MetricBar(stringResource(R.string.diagnostic_clip), ui.artefactClip, measured = true)
+    MetricBar(stringResource(R.string.diagnostic_stall), ui.artefactStall, measured = true)
+    MetricBar(stringResource(R.string.diagnostic_total), ui.artefactScore, emphasise = true, measured = true)
     // Personal references exist only after the artefact capture; before it, say so plainly.
     val personal = ui.artefactCalibrationState.completed
     HudRow(
       label = stringResource(R.string.personalized_blink_label),
-      value = if (personal) "${String.format(Locale.US, "%.2f", ui.artefactBlinkNormalizationHz)} Hz" else stringResource(R.string.reference_not_captured),
+      value = if (personal) "${String.format(Locale.US, "%.2f", ui.artefactBlinkNormalizationHz)}\u00A0Hz" else stringResource(R.string.reference_not_captured),
     )
     HudRow(
       label = stringResource(R.string.personalized_emg_label),
@@ -1147,17 +1164,6 @@ private fun DiagnosticsSection(ui: UiState) {
       } else {
         stringResource(R.string.reference_default, String.format(Locale.US, "%.2f", ui.artefactEmgNormalizationHfRatio))
       },
-    )
-
-    // The vendor's own scores: idle defaults until a sit scores, so dashes until then.
-    Spacer(Modifier.height(8.dp))
-    HudRow(
-      label = stringResource(MetricGlossary.entryFor(PlotType.ESENSE_ATTENTION).plainName),
-      value = if (measured) "${ui.attention}" else "—",
-    )
-    HudRow(
-      label = stringResource(MetricGlossary.entryFor(PlotType.ESENSE_MEDITATION).plainName),
-      value = if (measured) "${ui.meditation}" else "—",
     )
   }
 }
@@ -1182,34 +1188,33 @@ private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
     return
   }
   val confidencePercent = (ui.qualityConfidence * 100f).roundToInt().coerceIn(0, 100)
-  // The same level as the signal dot shown on every tab.
-  val level = when (signalLevel(ui)) {
-    SignalLevel.LOW, SignalLevel.NONE -> ReliabilityLevel.LOW
-    SignalLevel.MEDIUM -> ReliabilityLevel.MEDIUM
-    SignalLevel.HIGH -> ReliabilityLevel.HIGH
-  }
+  // The same scale and words as the signal dot shown on every tab; the percentage is the quality
+  // confidence, named only on its own card in Learn.
+  val level = signalLevel(ui)
   val title = when (level) {
-    ReliabilityLevel.HIGH -> stringResource(R.string.reliability_state_high)
-    ReliabilityLevel.MEDIUM -> stringResource(R.string.reliability_state_medium)
-    ReliabilityLevel.LOW -> stringResource(R.string.reliability_state_low)
+    SignalLevel.HIGH -> stringResource(R.string.reliability_good, confidencePercent)
+    SignalLevel.MEDIUM -> stringResource(R.string.reliability_fair, confidencePercent)
+    SignalLevel.LOW -> stringResource(R.string.reliability_poor, confidencePercent)
+    SignalLevel.CONTAMINATED -> stringResource(R.string.reliability_contaminated, confidencePercent)
+    SignalLevel.NONE -> stringResource(R.string.reliability_message_none)
   }
-  val message = when {
-    signalLevel(ui) == SignalLevel.NONE -> stringResource(R.string.reliability_message_none)
-    ui.recentContaminatedShare >= 0.5f -> stringResource(R.string.reliability_message_contaminated)
-    level == ReliabilityLevel.LOW -> stringResource(R.string.reliability_message_low)
-    level == ReliabilityLevel.MEDIUM -> stringResource(R.string.reliability_message_medium)
-    else -> stringResource(R.string.reliability_message_high)
+  // Good needs no second line: the heading says it.
+  val message = when (level) {
+    SignalLevel.MEDIUM -> stringResource(R.string.reliability_message_medium)
+    SignalLevel.LOW -> stringResource(R.string.reliability_message_low)
+    SignalLevel.CONTAMINATED -> stringResource(R.string.reliability_message_contaminated)
+    SignalLevel.HIGH, SignalLevel.NONE -> null
   }
 
   val containerColor = when (level) {
-    ReliabilityLevel.HIGH -> MaterialTheme.colorScheme.primaryContainer
-    ReliabilityLevel.MEDIUM -> MaterialTheme.colorScheme.secondaryContainer
-    ReliabilityLevel.LOW -> MaterialTheme.colorScheme.errorContainer
+    SignalLevel.HIGH -> MaterialTheme.colorScheme.primaryContainer
+    SignalLevel.MEDIUM -> MaterialTheme.colorScheme.secondaryContainer
+    SignalLevel.LOW, SignalLevel.CONTAMINATED, SignalLevel.NONE -> MaterialTheme.colorScheme.errorContainer
   }
   val contentColor = when (level) {
-    ReliabilityLevel.HIGH -> MaterialTheme.colorScheme.onPrimaryContainer
-    ReliabilityLevel.MEDIUM -> MaterialTheme.colorScheme.onSecondaryContainer
-    ReliabilityLevel.LOW -> MaterialTheme.colorScheme.onErrorContainer
+    SignalLevel.HIGH -> MaterialTheme.colorScheme.onPrimaryContainer
+    SignalLevel.MEDIUM -> MaterialTheme.colorScheme.onSecondaryContainer
+    SignalLevel.LOW, SignalLevel.CONTAMINATED, SignalLevel.NONE -> MaterialTheme.colorScheme.onErrorContainer
   }
 
   Card(
@@ -1221,23 +1226,20 @@ private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
   ) {
     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
       Text(
-        text = stringResource(R.string.reliability_label, title, confidencePercent),
+        text = title,
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.testTag("dashboard_reliability"),
       )
-      Spacer(Modifier.height(2.dp))
-      Text(
-        text = message,
-        style = MaterialTheme.typography.bodySmall,
-      )
+      if (message != null) {
+        Spacer(Modifier.height(2.dp))
+        Text(
+          text = message,
+          style = MaterialTheme.typography.bodySmall,
+        )
+      }
     }
   }
-}
-
-private enum class ReliabilityLevel {
-  LOW,
-  MEDIUM,
-  HIGH,
 }
 
 /**
@@ -1289,13 +1291,18 @@ private fun ArtefactCalibrationCallout(ui: UiState, onCancel: () -> Unit) {
 }
 
 /**
- * One chip per metric. A shown metric has a filled dot, a tinted fill and its value at the plot's
- * right edge; a hidden one has a hollow ring, so the state never rests on colour alone. Each chip is
- * a checkbox to accessibility services.
+ * One chip per metric. A shown metric has a filled dot, a tinted fill and its latest value (or, when
+ * the plot is dragged back, the value at its right edge); a hidden one has a hollow ring, so the
+ * state never rests on colour alone. A tap shows or hides the line; a long press explains it, and
+ * the explained chip's name is underlined. Each chip is a checkbox to accessibility services.
+ *
+ * A shown chip's value sits in a slot as wide as "100", right-aligned, from before the first score:
+ * a value going from 9 to 10 or 99 to 100 never widens the chip, so the row only re-wraps when the
+ * user shows or hides a line (critique of 7 December 2026, finding 1).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MetricChipRow(
+internal fun MetricChipRow(
   options: List<PlotType>,
   visibleMetrics: Set<PlotType>,
   latest: Map<PlotType, Float?>,
@@ -1304,6 +1311,12 @@ private fun MetricChipRow(
   onLongPress: (PlotType) -> Unit,
 ) {
   val explainLabel = stringResource(R.string.metric_explain_action)
+  val valueStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+  val measurer = rememberTextMeasurer()
+  val density = LocalDensity.current
+  val valueWidth = remember(valueStyle, density) {
+    with(density) { measurer.measure("100", valueStyle).size.width.toDp() }
+  }
   FlowRow(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1334,6 +1347,7 @@ private fun MetricChipRow(
             onLongClick = { onLongPress(option) },
           )
           .semantics { toggleableState = ToggleableState(isVisible) }
+          .testTag("metric_chip_${option.name}")
           .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.CenterStart,
       ) {
@@ -1352,12 +1366,10 @@ private fun MetricChipRow(
             fontWeight = if (option == explained) FontWeight.SemiBold else null,
             textDecoration = if (option == explained) TextDecoration.Underline else null,
           )
-          if (value != null) {
-            Text(
-              value.roundToInt().toString(),
-              style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-              fontWeight = FontWeight.SemiBold,
-            )
+          if (isVisible) {
+            Box(modifier = Modifier.width(valueWidth), contentAlignment = Alignment.CenterEnd) {
+              if (value != null) Text(value.roundToInt().toString(), style = valueStyle, maxLines = 1, softWrap = false)
+            }
           }
         }
       }
@@ -1471,39 +1483,46 @@ private fun stateLabelLabel(state: StateLabel): String {
   }
 }
 
+/** The stream row's value: short, since the row's label already says "Live signal stream". */
 private fun eegStreamStatusLabel(status: EegStreamStatus): Int {
   return when (status) {
     EegStreamStatus.DISCONNECTED -> R.string.eeg_stream_disconnected
     EegStreamStatus.WAITING_FOR_RAW -> R.string.eeg_stream_waiting_for_raw
     EegStreamStatus.CONFIRMING -> R.string.eeg_stream_confirming
     EegStreamStatus.LIVE -> R.string.eeg_stream_live
-    EegStreamStatus.DEBUG_REPLAY -> R.string.eeg_stream_debug_replay
+    EegStreamStatus.DEBUG_REPLAY -> R.string.debug_raw_replay_title
     EegStreamStatus.STALLED -> R.string.eeg_stream_stalled
     EegStreamStatus.WRONG_RATE -> R.string.eeg_stream_wrong_rate
   }
 }
 
+/** Stream states that need the user, shown in the warning colour on the folded card. */
+private val TROUBLE_STATES = setOf(EegStreamStatus.DISCONNECTED, EegStreamStatus.STALLED, EegStreamStatus.WRONG_RATE)
+
 /** Every line under the Headset card's two rows; its slot keeps the height of the longest. */
 private val HEADSET_HELPER_LINES = listOf(
   R.string.headset_status_helper_disconnected,
-  R.string.headset_status_helper_connecting,
   R.string.headset_status_helper_waiting_for_raw,
   R.string.headset_status_helper_confirming,
   R.string.headset_status_helper_live,
   R.string.headset_status_helper_live_in_session,
-  R.string.headset_status_helper_debug_replay_waiting,
-  R.string.headset_status_helper_debug_replay,
   R.string.headset_status_helper_wrong_rate,
   R.string.headset_status_helper_stalled,
 )
 
-private fun headsetStatusHelperText(status: EegStreamStatus): Int {
-  return when (status) {
+/**
+ * The Headset card's line for the stream state, or null while connecting (the button and the sit
+ * card say "Connecting…"). The debug loop starting is said on the sit card.
+ */
+private fun headsetHelper(ui: UiState): Int? = when {
+  ui.debugRawLoopEnabled && !ui.eegStreamReady -> R.string.session_start_blocked_debug_replay_waiting
+  ui.headsetConnecting -> null
+  ui.sessionRunning && ui.eegStreamStatus == EegStreamStatus.LIVE -> R.string.headset_status_helper_live_in_session
+  else -> when (ui.eegStreamStatus) {
     EegStreamStatus.DISCONNECTED -> R.string.headset_status_helper_disconnected
     EegStreamStatus.WAITING_FOR_RAW -> R.string.headset_status_helper_waiting_for_raw
     EegStreamStatus.CONFIRMING -> R.string.headset_status_helper_confirming
-    EegStreamStatus.LIVE -> R.string.headset_status_helper_live
-    EegStreamStatus.DEBUG_REPLAY -> R.string.headset_status_helper_debug_replay
+    EegStreamStatus.LIVE, EegStreamStatus.DEBUG_REPLAY -> R.string.headset_status_helper_live
     EegStreamStatus.STALLED -> R.string.headset_status_helper_stalled
     EegStreamStatus.WRONG_RATE -> R.string.headset_status_helper_wrong_rate
   }

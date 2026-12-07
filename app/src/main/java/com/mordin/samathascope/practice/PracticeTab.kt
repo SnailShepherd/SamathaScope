@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
@@ -74,12 +73,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mordin.samathascope.ARTEFACT_PROMPTS
+import com.mordin.samathascope.CALIBRATION_INSTRUCTIONS
 import com.mordin.samathascope.CALIBRATION_SECONDS
 import com.mordin.samathascope.ChoiceButton
 import com.mordin.samathascope.CompactActionButton
 import com.mordin.samathascope.Panel
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.R
+import com.mordin.samathascope.ReservedSlot
+import com.mordin.samathascope.rememberTabScrollState
 import com.mordin.samathascope.UiState
 import com.mordin.samathascope.ui.theme.DarkPatch
 import kotlinx.coroutines.flow.StateFlow
@@ -355,7 +358,7 @@ internal fun PracticeTab(
         modifier = Modifier
           .width(if (layout.width == WidthClass.EXPANDED) SIDE_PANEL_WIDE else SIDE_PANEL_NARROW)
           .fillMaxHeight()
-          .verticalScroll(rememberScrollState()),
+          .verticalScroll(rememberTabScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
         picker()
@@ -658,7 +661,7 @@ private fun CalibrationControls(
     ui.calibrating -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-          stringResource(R.string.practice_calibrating_label, ui.calibrationRemainingSec),
+          stringResource(R.string.calibrating_countdown, ui.calibrationRemainingSec),
           style = MaterialTheme.typography.labelLarge,
           color = quiet,
           modifier = Modifier.weight(1f),
@@ -667,14 +670,7 @@ private fun CalibrationControls(
           Text(stringResource(R.string.skip_calibration))
         }
       }
-      Text(
-        ui.calibrationInstruction,
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier
-          .fillMaxWidth()
-          .semantics { liveRegion = LiveRegionMode.Polite }
-          .testTag("practice_calibration_prompt"),
-      )
+      PromptSlot(ui.calibrationInstruction, tag = "practice_calibration_prompt")
       PlainProgressBar(
         progress = { (CALIBRATION_SECONDS - ui.calibrationRemainingSec).coerceIn(0, CALIBRATION_SECONDS) / CALIBRATION_SECONDS.toFloat() },
         modifier = Modifier
@@ -694,13 +690,7 @@ private fun CalibrationControls(
           Text(stringResource(R.string.artefact_cancel))
         }
       }
-      Text(
-        artefact.promptLabel,
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier
-          .fillMaxWidth()
-          .semantics { liveRegion = LiveRegionMode.Polite },
-      )
+      PromptSlot(artefact.promptLabel, tag = "practice_artefact_prompt")
       PlainProgressBar(
         progress = { artefact.progress },
         modifier = Modifier
@@ -709,6 +699,33 @@ private fun CalibrationControls(
       )
     }
     else -> Unit
+  }
+}
+
+/**
+ * The band's one large prompt, in room for the tallest of every calibration instruction and every
+ * capture prompt, so the band holds its size as the prompts change, and from the capture into the
+ * calibration (critique of 7 December 2026, finding 9). The band grows upwards, so a changing
+ * height would move its top under the eyes just as the countdown asks you to watch it.
+ */
+@Composable
+private fun PromptSlot(text: String, tag: String) {
+  val style = MaterialTheme.typography.titleLarge
+  ReservedSlot(
+    reserve = {
+      CALIBRATION_INSTRUCTIONS.forEach { Text(stringResource(it, 9), style = style, modifier = Modifier.fillMaxWidth()) }
+      ARTEFACT_PROMPTS.forEach { Text(stringResource(it), style = style, modifier = Modifier.fillMaxWidth()) }
+      Text(text, style = style, modifier = Modifier.fillMaxWidth())
+    },
+  ) {
+    Text(
+      text,
+      style = style,
+      modifier = Modifier
+        .fillMaxWidth()
+        .semantics { liveRegion = LiveRegionMode.Polite }
+        .testTag(tag),
+    )
   }
 }
 
@@ -774,7 +791,7 @@ private fun PracticeGuide(
 
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val spacing = Arrangement.spacedBy(16.dp)
-    val scroll = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    val scroll = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState())
     if (maxWidth >= GUIDE_TWO_COLUMNS) {
       // On a tablet, two columns: the introduction and the flame, then the fern and the tower.
       Row(horizontalArrangement = spacing, modifier = scroll) {
@@ -849,7 +866,7 @@ private fun practiceStatus(ui: UiState): String? {
     // A stop that can still be undone: the band's "Sit ending" is the one message.
     ui.stopUndoUntilMs != null -> null
     ui.linkHoldUntilMs != null -> stringResource(R.string.link_hold_countdown, secondsUntil(ui.linkHoldUntilMs))
-    ui.sessionPaused -> stringResource(R.string.practice_status_paused)
+    ui.sessionPaused -> stringResource(R.string.sit_paused)
     practised == null -> null
     else -> stringResource(R.string.practice_status_running, practised / 60, practised % 60)
   }

@@ -25,7 +25,8 @@ data class MetricGlossaryEntry(
   @StringRes val shortMeaning: Int,
   /** A lower-case clause that follows [driversFrame]'s lead: "Rises with: settledness and …". */
   @StringRes val drivers: Int,
-  @StringRes val longMeaning: Int,
+  /** Learn's longer line, or null where the short one and the tag say it all (the vendor's scores). */
+  @StringRes val longMeaning: Int?,
   /** The formula, or null where there is none to show (the vendor's scores, the raw trace). */
   @StringRes val displayFormula: Int?,
   val canBeFeedbackSource: Boolean,
@@ -175,7 +176,7 @@ object MetricGlossary {
       abbreviation = "EMed",
       shortMeaning = R.string.glossary_esense_meditation_short_meaning,
       drivers = R.string.glossary_esense_meditation_drivers,
-      longMeaning = R.string.glossary_esense_meditation_long_meaning,
+      longMeaning = null,
       displayFormula = null,
       canBeFeedbackSource = false,
       driversFrame = DriversFrame.SOURCE,
@@ -186,7 +187,7 @@ object MetricGlossary {
       abbreviation = "EAtt",
       shortMeaning = R.string.glossary_esense_attention_short_meaning,
       drivers = R.string.glossary_esense_attention_drivers,
-      longMeaning = R.string.glossary_esense_attention_long_meaning,
+      longMeaning = null,
       displayFormula = null,
       canBeFeedbackSource = false,
       driversFrame = DriversFrame.SOURCE,
@@ -206,18 +207,25 @@ object MetricGlossary {
   ).associateBy { it.type }
 
   /**
-   * The one order every list of metrics follows, the model's own: the feedback, then its parts, then
-   * the drift split, then the signal's quality, then the vendor's scores and the raw trace.
+   * The six a sitter reads on the Dashboard: the feedback, its two parts, the drift split, and the
+   * face tension that can spoil the signal (decided 7 December 2026).
    */
-  val order: List<PlotType> = listOf(
+  private val core: List<PlotType> = listOf(
     PlotType.MEDITATION_PROXY,
     PlotType.SETTLEDNESS,
-    PlotType.CONTROL,
     PlotType.ALERTNESS,
-    PlotType.DRIFT_SCORE,
     PlotType.MIND_WANDERING_SCORE,
     PlotType.SINKING_SCORE,
     PlotType.FRONTAL_TENSION,
+  )
+
+  /**
+   * The one order every list of metrics follows: the core six, then the model's own steps (control,
+   * drift), the signal's quality, the vendor's scores and the raw trace.
+   */
+  val order: List<PlotType> = core + listOf(
+    PlotType.CONTROL,
+    PlotType.DRIFT_SCORE,
     PlotType.ARTEFACT_SCORE,
     PlotType.QUALITY_CONFIDENCE,
     PlotType.ESENSE_MEDITATION,
@@ -227,9 +235,15 @@ object MetricGlossary {
 
   fun entryFor(type: PlotType): MetricGlossaryEntry = entries.getValue(type)
 
-  /** The Dashboard's plot chips: [order] without quality confidence (the artefact score's mirror) and the raw trace. */
-  fun dashboardMetrics(): List<PlotType> =
-    order.filter { it != PlotType.QUALITY_CONFIDENCE && it != PlotType.RAW }
+  fun coreMetrics(): List<PlotType> = core
+
+  /**
+   * The Dashboard's plot chips: the core six, and with developer options the model's steps, the
+   * artefact score and the vendor's scores too. Never quality confidence (the artefact score's
+   * mirror, in the Signal details heading) or the raw trace (the live signal, in Signal details).
+   */
+  fun dashboardMetrics(developer: Boolean): List<PlotType> =
+    if (developer) order.filter { it != PlotType.QUALITY_CONFIDENCE && it != PlotType.RAW } else core
 
   fun feedbackSourceMetrics(): List<PlotType> = listOf(
     PlotType.MEDITATION_PROXY,
@@ -238,4 +252,8 @@ object MetricGlossary {
   )
 
   fun learnEntries(): List<MetricGlossaryEntry> = order.map(::entryFor)
+
+  /** Learn's two groups, both always shown: the core six, then the other measures. */
+  fun learnGroups(): Pair<List<MetricGlossaryEntry>, List<MetricGlossaryEntry>> =
+    core.map(::entryFor) to (order - core.toSet()).map(::entryFor)
 }

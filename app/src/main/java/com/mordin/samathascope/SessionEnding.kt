@@ -1,6 +1,7 @@
 package com.mordin.samathascope
 
 import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,10 +26,26 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 // The end of a sit, shared by the Dashboard's sit card and the Practice scenes.
+
+/** Settled time as the closing card says it: to the nearest 10 s, and 0 (no line) under 5 s. */
+internal fun roundedSettledSeconds(seconds: Int): Int = (seconds.coerceAtLeast(0) + 5) / 10 * 10
+
+/**
+ * The returns in words up to three ("once", "about twice", "about three times"): English plurals
+ * can't say "twice", so the code picks the line. Null above three, for the plural "about N times".
+ */
+@StringRes
+internal fun returnsWords(returns: Int): Int? = when (returns) {
+  1 -> R.string.summary_returns_once
+  2 -> R.string.summary_returns_twice
+  3 -> R.string.summary_returns_three
+  else -> null
+}
 
 /**
  * The end of a sit, remembered gently: how long, how long settled, how often the mind came back.
@@ -46,18 +63,24 @@ internal fun SessionClosing(
   val main = if (onScene) Color.White else MaterialTheme.colorScheme.onSurface
   val quiet = if (onScene) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
   Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // One line at 360 dp for the usual sit ("You practised for 25 minutes"); with large text it
+    // breaks evenly rather than leaving one word alone on the second line.
     Text(
       stringResource(R.string.summary_title, duration(summary.durationSec)),
-      style = MaterialTheme.typography.headlineSmall,
+      style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading),
       color = main,
+      modifier = Modifier.testTag("summary_title"),
     )
-    // Only what happened: a line saying "0" reads as a verdict on a short or restless sit.
-    if (summary.settledSec > 0) {
-      Text(stringResource(R.string.summary_settled, duration(summary.settledSec)), style = MaterialTheme.typography.bodyLarge, color = main)
+    // Only what happened: a line saying "0" reads as a verdict on a short or restless sit. The
+    // settled time is rounded to 10 s, so "about" is honest.
+    val settled = roundedSettledSeconds(summary.settledSec)
+    if (settled > 0) {
+      Text(stringResource(R.string.summary_settled, duration(settled)), style = MaterialTheme.typography.bodyLarge, color = main)
     }
     if (summary.returns > 0) {
       Text(
-        pluralStringResource(R.plurals.summary_returns, summary.returns, summary.returns),
+        returnsWords(summary.returns)?.let { stringResource(it) }
+          ?: pluralStringResource(R.plurals.summary_returns, summary.returns, summary.returns),
         style = MaterialTheme.typography.bodyLarge,
         color = main,
       )

@@ -1,13 +1,5 @@
 package com.mordin.samathascope
 
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import android.Manifest
 import android.content.ClipData
 import android.content.Intent
@@ -17,8 +9,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,38 +21,45 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
-import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.Tab
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import com.mordin.samathascope.practice.PracticeTab
 import com.mordin.samathascope.ui.theme.BackgroundDarkBottom
 import com.mordin.samathascope.ui.theme.BackgroundDarkTop
 import com.mordin.samathascope.ui.theme.BackgroundLightBottom
 import com.mordin.samathascope.ui.theme.BackgroundLightTop
+import kotlinx.coroutines.launch
 
 // App root: tabs, permissions and app-level actions (sharing).
 
@@ -133,11 +134,16 @@ private fun MainScreen(vm: MainViewModel) {
   // this session only: the remembered eyes state is left as it is.
   val startPracticeSession: () -> Unit = { startSessionIn(SessionMode.EYES_OPEN) }
 
+  // Tapping the tab already shown takes it back to its top, as on most Android apps; another tab
+  // just opens (at its top).
+  var reselect by remember { mutableIntStateOf(0) }
+  val selectTab: (AppTab) -> Unit = { tab -> if (tab == ui.selectedTab) reselect++ else vm.selectTab(tab) }
+
   // The selected tab, laid out for the area it gets (beside the rail, or under the tab row).
   val tabContent: @Composable (Modifier) -> Unit = { modifier ->
     BoxWithConstraints(modifier = modifier) {
       val layout = LayoutClass.of(maxWidth, maxHeight, LocalDensity.current.fontScale)
-      CompositionLocalProvider(LocalLayoutClass provides layout) {
+      CompositionLocalProvider(LocalLayoutClass provides layout, LocalTabReselect provides reselect) {
         when (ui.selectedTab) {
           AppTab.DASHBOARD -> DashboardTab(
             ui = ui,
@@ -236,14 +242,14 @@ private fun MainScreen(vm: MainViewModel) {
           // Tablets, unfolded foldables and phones on their side: a rail at the side gives the
           // content the full height, which a sideways phone cannot spare for a tab row.
           Row(modifier = Modifier.fillMaxSize()) {
-            AppRail(ui = ui, onSelect = vm::selectTab)
+            AppRail(ui = ui, onSelect = selectTab)
             VerticalDivider(color = divider)
             tabContent(Modifier.weight(1f).fillMaxHeight())
           }
         } else {
           Column(modifier = Modifier.fillMaxSize()) {
             // The tab row sits straight on the wash, separated by a hairline rather than a filled strip.
-            AppTabRow(ui = ui, largeFont = window.largeFont, onSelect = vm::selectTab)
+            AppTabRow(ui = ui, largeFont = window.largeFont, onSelect = selectTab)
             HorizontalDivider(color = divider)
             tabContent(Modifier.weight(1f).fillMaxWidth())
           }

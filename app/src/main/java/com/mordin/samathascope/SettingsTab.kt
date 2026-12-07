@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -60,45 +59,49 @@ internal fun SettingsTab(
   onCancelDebugRawLoopCapture: () -> Unit,
 ) {
   val layout = LocalLayoutClass.current
-  // How the session sounds. Sound is most of the settings, so it has a view of its own.
+  // How the sit sounds. Sound is most of the settings, so it has a view of its own. One panel per
+  // part, each named once: what plays and how loud overall, then the sea or wind, the drops and the
+  // drone (each with its level and its character), then how fast it all follows you.
   val soundPanels: @Composable () -> Unit = {
-    // Sound is split by kind: what plays and a preview, how loud each part is, what it sounds like,
-    // and how it follows you. Levels never sit next to thresholds.
-    Panel {
-      PanelTitle(R.string.settings_audio_title, info = infoOf(null to R.string.soundscape_helper, R.string.preview_title to R.string.preview_helper))
+    Panel(modifier = Modifier.testTag("settings_sound_panel")) {
+      PanelTitle(R.string.settings_sound_title, info = stringResource(R.string.sound_info))
       LabeledCheckbox(
         checked = ui.audioEnabled,
         label = stringResource(R.string.audio_enabled),
         onCheckedChange = onAudioEnabledChange,
       )
+      SettingLabel(stringResource(R.string.overall_volume), dbText(ui.gMaxDb))
+      Slider(value = ui.gMaxDb.toFloat(), onValueChange = { onGMaxDbChange(it.roundToInt()) }, valueRange = -30f..0f)
+      SoundLevel(R.string.calibration_chime_title, ui.soundscape.chimeLevel) { onSoundscapeChange(ui.soundscape.copy(chimeLevel = it)) }
       SoundPreview(ui, onToggleSoundPreview, onSoundPreviewValueChange)
     }
-
     Panel {
-      PanelTitle(R.string.sound_levels_title, info = infoOf(null to R.string.sound_levels_helper))
-      SoundLevels(ui.soundscape, ui.gMaxDb, onGMaxDbChange, onSoundscapeChange)
+      PanelTitle(R.string.soundscape_bed_title, info = stringResource(R.string.bed_info))
+      SeaAndWind(ui.soundscape, onSoundscapeChange)
     }
-
     Panel {
-      PanelTitle(R.string.sound_character_title)
-      SoundCharacter(ui.soundscape, onSoundscapeChange)
+      PanelTitle(R.string.soundscape_drops_title, info = stringResource(R.string.drops_info))
+      Drops(ui.soundscape, onSoundscapeChange)
     }
-
-    // The reset covers all four sound panels, so it sits under them rather than inside the last.
+    Panel {
+      PanelTitle(R.string.soundscape_drone_title, info = stringResource(R.string.soundscape_drone_helper))
+      Drone(ui.soundscape, onSoundscapeChange)
+    }
+    // The reset covers every sound panel, so it sits under them rather than inside the last.
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Panel {
-        PanelTitle(R.string.sound_response_title, info = infoOf(null to R.string.sound_response_helper))
-        SoundResponses(ui.soundscape, onSoundscapeChange)
+        PanelTitle(R.string.soundscape_response_title, info = stringResource(R.string.soundscape_response_helper))
+        Response(ui.soundscape, onSoundscapeChange)
       }
-      SoundReset(ui.soundscape, onSoundscapeChange)
+      SoundReset(ui.soundscape, ui.gMaxDb, onSoundscapeChange, onGMaxDbChange)
     }
   }
   // What the session follows, appearance, recording and developer options.
   val generalPanels: @Composable () -> Unit = {
     // What every sound and scene follows comes first.
     Panel {
-      PanelTitle(R.string.settings_session_title, info = infoOf(R.string.section_feedback_source to R.string.feedback_source_helper))
-      SettingLabel(stringResource(R.string.section_feedback_source))
+      // One title: the card is the feedback source, so it needs no second label over the menu.
+      PanelTitle(R.string.section_feedback_source, info = infoOf(null to R.string.feedback_source_helper))
       FeedbackSourceDropdown(
         selected = ui.feedbackMetric,
         options = MetricGlossary.feedbackSourceMetrics(),
@@ -161,7 +164,8 @@ internal fun SettingsTab(
     }
 
     Panel {
-      PanelTitle(R.string.developer_options_title, info = infoOf(null to R.string.developer_options_helper))
+      // No ⓘ: the switch says what it does.
+      PanelTitle(R.string.developer_options_title)
       LabeledCheckbox(
         checked = ui.developerOptionsEnabled,
         label = stringResource(R.string.developer_options_enabled),
@@ -181,7 +185,7 @@ internal fun SettingsTab(
   val spacing = Arrangement.spacedBy(16.dp)
   if (layout.width == WidthClass.EXPANDED) {
     // A tablet: both fit side by side, so there is nothing to switch.
-    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(16.dp)) {
       Row(horizontalArrangement = spacing, modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { generalPanels() }
         Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
@@ -192,7 +196,7 @@ internal fun SettingsTab(
     // two views behind a switch like Learn's. Each view opens at its top.
     var view by rememberSaveable { mutableStateOf(SettingsView.GENERAL) }
     key(view) {
-      Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+      Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(16.dp)) {
         Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             SettingsView.entries.forEach { option ->
@@ -222,19 +226,30 @@ private enum class SettingsView(val label: Int) {
   SOUND(R.string.settings_view_sound),
 }
 
-/** Puts every sound setting back to its default, with an Undo, since it wipes careful tuning. */
+/**
+ * Puts every sound setting back to its default, the overall volume included, with an Undo, since it
+ * wipes careful tuning. "Sound during sits" is a switch, not tuning, so it stays as it is.
+ */
 @Composable
-private fun SoundReset(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
+private fun SoundReset(
+  settings: SoundscapeSettings,
+  volumeDb: Int,
+  onChange: (SoundscapeSettings) -> Unit,
+  onVolumeChange: (Int) -> Unit,
+) {
   val snackbar = LocalSnackbarHost.current
   val scope = rememberCoroutineScope()
   val doneText = stringResource(R.string.sound_settings_reset_done)
   val undoText = stringResource(R.string.undo)
   TextButton(onClick = {
     val before = settings
+    val volumeBefore = volumeDb
     onChange(SoundscapeSettings())
+    onVolumeChange(UserSettings().gMaxDb)
     scope.launch {
       if (snackbar?.showSnackbar(doneText, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
         onChange(before)
+        onVolumeChange(volumeBefore)
       }
     }
   }) {
@@ -253,18 +268,17 @@ private fun DebugReplayCapture(
     info = stringResource(R.string.debug_raw_replay_helper) + "\n\n" + stringResource(R.string.debug_raw_replay_storage_hint),
   )
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text(
-        text = when {
-          ui.debugRawLoopCapturing -> stringResource(
-            R.string.debug_raw_replay_status_capturing,
-            ui.debugRawLoopCapturedSeconds,
-          )
-          ui.debugRawLoopEnabled -> stringResource(R.string.debug_raw_replay_status_active)
-          ui.debugRawLoopAvailable -> stringResource(R.string.debug_raw_replay_status_ready)
-          else -> stringResource(R.string.debug_raw_replay_status_missing)
-        },
-        style = MaterialTheme.typography.bodySmall,
-      )
+      // While the loop plays the Dashboard says so; here only "turn it off to capture" is news.
+      val status = when {
+        ui.debugRawLoopCapturing -> stringResource(
+          R.string.debug_raw_replay_status_capturing,
+          ui.debugRawLoopCapturedSeconds,
+        )
+        ui.debugRawLoopEnabled -> null
+        ui.debugRawLoopAvailable -> stringResource(R.string.debug_raw_replay_status_ready)
+        else -> stringResource(R.string.debug_raw_replay_status_missing)
+      }
+      status?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
       if (ui.debugRawLoopCapturing) {
         OutlinedButton(
           onClick = onCancelDebugRawLoopCapture,
@@ -281,8 +295,12 @@ private fun DebugReplayCapture(
         ) {
           Text(stringResource(R.string.debug_raw_replay_capture))
         }
-        // A disabled button says why: the loop is playing in the headset's place.
-        if (ui.debugRawLoopEnabled) Helper(R.string.debug_raw_replay_capture_blocked)
+        // A disabled button says why: the loop is playing in the headset's place, or there is no
+        // live signal to capture.
+        when {
+          ui.debugRawLoopEnabled -> Helper(R.string.debug_raw_replay_capture_blocked)
+          !(ui.connected && ui.eegStreamReady) -> Helper(R.string.debug_raw_replay_capture_needs_headset)
+        }
       }
   }
 }
@@ -420,26 +438,17 @@ private fun dbText(db: Int): String = stringResource(R.string.db_value, signedNu
 /** [value] with a true minus sign (U+2212) when negative. */
 internal fun signedNumber(value: Int): String = if (value < 0) "−${-value}" else "$value"
 
-/** How loud each sound is, in dB, each on its own line; 0 dB is the designed default. */
+/** One part's level in dB, with its value beside its name; 0 dB is the designed default, far left off. */
 @Composable
-private fun SoundLevels(settings: SoundscapeSettings, volumeDb: Int, onVolumeChange: (Int) -> Unit, onChange: (SoundscapeSettings) -> Unit) {
-  @Composable
-  fun level(name: Int, value: Float, update: (Float) -> SoundscapeSettings) {
-    SettingLabel(stringResource(name), levelText(value))
-    Slider(value = levelToSlider(value), onValueChange = { onChange(update(sliderToLevel(it))) })
-  }
-  SettingLabel(stringResource(R.string.overall_volume), dbText(volumeDb))
-  Slider(value = volumeDb.toFloat(), onValueChange = { onVolumeChange(it.roundToInt()) }, valueRange = -30f..0f)
-  level(R.string.soundscape_bed_title, settings.noiseLevel) { settings.copy(noiseLevel = it) }
-  level(R.string.soundscape_drops_title, settings.dropsLevel) { settings.copy(dropsLevel = it) }
-  level(R.string.soundscape_drone_title, settings.droneLevel) { settings.copy(droneLevel = it) }
-  level(R.string.calibration_chime_title, settings.chimeLevel) { settings.copy(chimeLevel = it) }
+private fun SoundLevel(name: Int, value: Float, onLevelChange: (Float) -> Unit) {
+  SettingLabel(stringResource(name), levelText(value))
+  Slider(value = levelToSlider(value), onValueChange = { onLevelChange(sliderToLevel(it)) })
 }
 
-/** What the sounds are: the sea or wind's movement and colour, the drops, and the drone's key. */
+/** The sea or wind: how loud, how it moves and sounds, and how far and when it fades as you settle. */
 @Composable
-private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
-  GroupTitle(R.string.soundscape_bed_title, info = infoOf(null to R.string.soundscape_bed_helper, R.string.noise_color_label to R.string.noise_color_helper))
+private fun SeaAndWind(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
+  SoundLevel(R.string.sound_part_level, settings.noiseLevel) { onChange(settings.copy(noiseLevel = it)) }
   SettingLabel(stringResource(R.string.soundscape_bed_movement))
   Choices(
     listOf(
@@ -458,38 +467,6 @@ private fun SoundCharacter(settings: SoundscapeSettings, onChange: (SoundscapeSe
     ),
     settings.noiseColor,
   ) { onChange(settings.copy(noiseColor = it)) }
-
-  GroupTitle(
-    R.string.soundscape_drops_title,
-    info = stringResource(R.string.soundscape_drops_helper) + "\n\n" + stringResource(
-      R.string.drop_kinds_info,
-      stringResource(R.string.drop_kind_bamboo_helper),
-      stringResource(R.string.drop_kind_tent_helper),
-      stringResource(R.string.drop_kind_tuned_helper),
-    ),
-  )
-  SettingLabel(stringResource(R.string.drop_kind_title))
-  Choices(
-    listOf(
-      DropKind.BAMBOO to stringResource(R.string.drop_kind_bamboo),
-      DropKind.TENT to stringResource(R.string.drop_kind_tent),
-      DropKind.TUNED to stringResource(R.string.drop_kind_tuned),
-    ),
-    settings.dropKind,
-  ) { onChange(settings.copy(dropKind = it)) }
-
-  GroupTitle(R.string.soundscape_drone_title, info = infoOf(null to R.string.soundscape_drone_helper))
-  SettingLabel(stringResource(R.string.soundscape_drone_pitch))
-  Choices(DroneRoot.entries.map { it to it.noteName }, settings.droneRoot) { onChange(settings.copy(droneRoot = it)) }
-}
-
-/** How the sound follows you: when the sea quiets and how far, and how fast it all moves. */
-@Composable
-private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
-  GroupTitle(
-    R.string.soundscape_bed_title,
-    info = infoOf(R.string.bed_drop_title to R.string.bed_drop_helper, R.string.bed_curve_title to R.string.bed_curve_helper),
-  )
   SettingLabel(
     stringResource(R.string.bed_drop_title),
     dbText(-settings.bedSettledDropDb.roundToInt()),
@@ -514,8 +491,34 @@ private fun SoundResponses(settings: SoundscapeSettings, onChange: (SoundscapeSe
     )
     Text(stringResource(R.string.bed_curve_late), style = MaterialTheme.typography.labelMedium)
   }
+}
 
-  GroupTitle(R.string.soundscape_response_title, info = infoOf(null to R.string.soundscape_response_helper))
+/** The drops: how loud, and which kind. */
+@Composable
+private fun Drops(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
+  SoundLevel(R.string.sound_part_level, settings.dropsLevel) { onChange(settings.copy(dropsLevel = it)) }
+  SettingLabel(stringResource(R.string.drop_kind_title))
+  Choices(
+    listOf(
+      DropKind.BAMBOO to stringResource(R.string.drop_kind_bamboo),
+      DropKind.TENT to stringResource(R.string.drop_kind_tent),
+      DropKind.TUNED to stringResource(R.string.drop_kind_tuned),
+    ),
+    settings.dropKind,
+  ) { onChange(settings.copy(dropKind = it)) }
+}
+
+/** The drone: how loud, and its key. */
+@Composable
+private fun Drone(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
+  SoundLevel(R.string.sound_part_level, settings.droneLevel) { onChange(settings.copy(droneLevel = it)) }
+  SettingLabel(stringResource(R.string.soundscape_drone_pitch))
+  Choices(DroneRoot.entries.map { it to it.noteName }, settings.droneRoot) { onChange(settings.copy(droneRoot = it)) }
+}
+
+/** How fast every part follows a change in the feedback. */
+@Composable
+private fun Response(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
   Choices(
     listOf(
       SoundscapeSettings.RESPONSE_QUICK to stringResource(R.string.response_quick),

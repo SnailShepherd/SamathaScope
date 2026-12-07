@@ -20,7 +20,7 @@ internal enum class ReadyStep(@param:StringRes val line: Int, val action: ReadyA
   DEBUG_LOOP_WAITING(R.string.session_start_blocked_debug_replay_waiting),
   DEBUG_LOOP_READY(R.string.session_start_ready_debug_replay),
   ALLOW_BLUETOOTH(R.string.ready_step_allow_bluetooth, ReadyAction.GRANT_PERMISSIONS),
-  CONNECTING(R.string.session_start_blocked_connecting),
+  CONNECTING(R.string.connecting),
   PAIR(R.string.ready_step_pair, ReadyAction.BLUETOOTH_SETTINGS),
   CHOOSE(R.string.ready_step_choose),
   CONNECT(R.string.ready_step_connect, ReadyAction.CONNECT),
