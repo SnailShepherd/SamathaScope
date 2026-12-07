@@ -213,7 +213,7 @@ internal fun SettingsTab(
     // A tablet: both fit side by side, so there is nothing to switch.
     Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(16.dp)) {
       Column(modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
-        ScreenHeader(stringResource(R.string.tab_settings))
+        A11yScreenTitle(stringResource(R.string.tab_settings))
         Row(horizontalArrangement = spacing) {
           Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { generalPanels() }
           Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
@@ -221,27 +221,30 @@ internal fun SettingsTab(
       }
     }
   } else {
-    // One column, at a readable width on a tablet held upright or a phone on its side, with the
-    // two views behind a switch like Learn's. The caller keeps the view; each opens at its top.
-    key(view) {
-      Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(16.dp)) {
+    // One column, at a readable width on a tablet held upright or a phone on its side. The view
+    // switch stays above the scroll, like Practice's scene picker, so General and Sound are
+    // reachable from anywhere on the page; the caller keeps the view.
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = spacing) {
+      A11yScreenTitle(stringResource(R.string.tab_settings))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        SettingsView.entries.forEach { option ->
+          ChoiceButton(
+            label = stringResource(option.label),
+            selected = view == option,
+            onClick = { onViewChange(option) },
+            modifier = Modifier
+              .weight(1f)
+              .testTag("settings_view_${option.name.lowercase()}"),
+          )
+        }
+      }
+      Box(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberTabScrollState())) {
         Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
-          ScreenHeader(stringResource(R.string.tab_settings))
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SettingsView.entries.forEach { option ->
-              ChoiceButton(
-                label = stringResource(option.label),
-                selected = view == option,
-                onClick = { onViewChange(option) },
-                modifier = Modifier
-                  .weight(1f)
-                  .testTag("settings_view_${option.name.lowercase()}"),
-              )
+          key(view) {
+            when (view) {
+              SettingsView.GENERAL -> generalPanels()
+              SettingsView.SOUND -> soundPanels()
             }
-          }
-          when (view) {
-            SettingsView.GENERAL -> generalPanels()
-            SettingsView.SOUND -> soundPanels()
           }
         }
       }

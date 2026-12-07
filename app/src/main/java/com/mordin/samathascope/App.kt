@@ -311,8 +311,8 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
       ) {
         FittedLabel(
           tabLabel(tab),
-          style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.padding(horizontal = if (largeFont) 12.dp else 2.dp, vertical = 16.dp),
+          style = MaterialTheme.typography.labelLarge,
+          modifier = Modifier.padding(horizontal = if (largeFont) 10.dp else 6.dp, vertical = 12.dp),
         )
       }
     }
@@ -366,7 +366,7 @@ private fun AppRail(ui: UiState, onSelect: (AppTab) -> Unit) {
         selected = ui.selectedTab == tab,
         onClick = { onSelect(tab) },
         icon = { TabIcon(tab) },
-        label = { FittedLabel(tabLabel(tab), style = MaterialTheme.typography.titleMedium) },
+        label = { FittedLabel(tabLabel(tab), style = MaterialTheme.typography.labelLarge) },
         modifier = Modifier.testTag("tab_${tab.name.lowercase()}"),
       )
     }

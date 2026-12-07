@@ -170,7 +170,7 @@ internal fun DashboardTab(
       // Pause and Stop stay in view beside what the session is showing.
       Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          ScreenHeader(stringResource(R.string.tab_dashboard))
+          A11yScreenTitle(stringResource(R.string.tab_dashboard))
           sitCard()
           headset()
         }
@@ -182,7 +182,7 @@ internal fun DashboardTab(
     } else if (layout.width == WidthClass.EXPANDED) {
       Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
         Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          ScreenHeader(stringResource(R.string.tab_dashboard))
+          A11yScreenTitle(stringResource(R.string.tab_dashboard))
           sitCard()
           headset()
           metrics()
@@ -196,7 +196,7 @@ internal fun DashboardTab(
       // and the technical readings wait behind "Signal details". On a tablet held upright the
       // column keeps a readable width instead of stretching.
       Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
-        ScreenHeader(stringResource(R.string.tab_dashboard))
+        A11yScreenTitle(stringResource(R.string.tab_dashboard))
         sitCard()
         headset()
         metrics()

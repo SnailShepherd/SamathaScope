@@ -71,32 +71,30 @@ internal fun LearnTab(
   metric: PlotType,
   onMetricChange: (PlotType) -> Unit,
 ) {
-  key(page) {
-    // No wrapping panel: the cards sit straight on the page, as on Settings and the Practice guide.
-    // At a reading width on a tablet or a phone on its side, rather than lines across the screen.
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .verticalScroll(rememberTabScrollState())
-        .padding(16.dp)
-        .cappedWidth(COLUMN_MAX_WIDTH),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-      ScreenHeader(stringResource(R.string.tab_learn))
-      // Four in one row on a phone, like the Practice scenes; with large text, two and two.
-      ChoiceRow(LearnPage.entries) { option, itemModifier ->
-        ChoiceButton(
-          label = stringResource(option.label),
-          selected = page == option,
-          onClick = { onPageChange(option) },
-          modifier = itemModifier.testTag("learn_page_${option.name.lowercase()}"),
-        )
-      }
-      when (page) {
-        LearnPage.PRACTICE -> PracticePage()
-        LearnPage.SIGNAL -> SignalPage()
-        LearnPage.METRICS -> MetricsPage(metric, onMetricChange)
-        LearnPage.TEXTS -> TextsPage()
+  // The page row stays above the scroll, like Practice's scene picker, so the four pages are
+  // reachable from anywhere in the text. No wrapping panel: the cards sit straight on the page.
+  Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    A11yScreenTitle(stringResource(R.string.tab_learn))
+    // Four in one row on a phone, like the Practice scenes; with large text, two and two.
+    ChoiceRow(LearnPage.entries) { option, itemModifier ->
+      ChoiceButton(
+        label = stringResource(option.label),
+        selected = page == option,
+        onClick = { onPageChange(option) },
+        modifier = itemModifier.testTag("learn_page_${option.name.lowercase()}"),
+      )
+    }
+    Box(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberTabScrollState())) {
+      // At a reading width on a tablet or a phone on its side, rather than lines across the screen.
+      Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
+        key(page) {
+          when (page) {
+            LearnPage.PRACTICE -> PracticePage()
+            LearnPage.SIGNAL -> SignalPage()
+            LearnPage.METRICS -> MetricsPage(metric, onMetricChange)
+            LearnPage.TEXTS -> TextsPage()
+          }
+        }
       }
     }
   }

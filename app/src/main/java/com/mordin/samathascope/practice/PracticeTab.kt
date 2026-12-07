@@ -81,7 +81,7 @@ import com.mordin.samathascope.Panel
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.R
 import com.mordin.samathascope.ReservedSlot
-import com.mordin.samathascope.ScreenHeader
+import com.mordin.samathascope.A11yScreenTitle
 import com.mordin.samathascope.rememberTabScrollState
 import com.mordin.samathascope.UiState
 import com.mordin.samathascope.ui.theme.DarkPatch
@@ -795,13 +795,10 @@ private fun PracticeGuide(
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val spacing = Arrangement.spacedBy(16.dp)
     val scroll = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState())
-    // The guide is chrome, so it gets the screen headline; over a scene the scene leads and no
-    // headline is drawn.
-    val header = @Composable { ScreenHeader(stringResource(R.string.tab_practice)) }
+    A11yScreenTitle(stringResource(R.string.tab_practice))
     if (maxWidth >= GUIDE_TWO_COLUMNS) {
       // On a tablet, two columns: the introduction and the flame, then the fern and the tower.
       Column(modifier = scroll) {
-        header()
         Row(horizontalArrangement = spacing) {
           Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) {
             intro()
@@ -815,7 +812,6 @@ private fun PracticeGuide(
       }
     } else {
       Column(verticalArrangement = spacing, modifier = scroll) {
-        header()
         intro()
         kasina()
         fern()

@@ -89,18 +89,17 @@ import com.mordin.samathascope.ui.theme.LocalAppFonts
 // Small building blocks shared by the tabs.
 
 /**
- * The big screen headline at the top of a tab, in the app's current font at headline size and
- * announced as a heading. More space above it than below, so the first panel sits close under it.
+ * The screen's title for screen readers only: the tab bar already shows it, so drawing it again
+ * would duplicate the label and eat vertical space (decided 7 December 2026). One invisible
+ * heading keeps the screen's accessibility tree intact.
  */
 @Composable
-internal fun ScreenHeader(title: String, modifier: Modifier = Modifier) {
+internal fun A11yScreenTitle(title: String) {
   Text(
     title,
-    style = MaterialTheme.typography.headlineLarge,
-    color = MaterialTheme.colorScheme.onBackground,
-    modifier = modifier
-      .fillMaxWidth()
-      .padding(top = 10.dp, bottom = 2.dp)
+    modifier = Modifier
+      .size(1.dp)
+      .alpha(0f)
       .semantics { heading() },
   )
 }
