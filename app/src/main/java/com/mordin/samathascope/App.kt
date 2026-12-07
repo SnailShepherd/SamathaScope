@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -288,9 +287,9 @@ private fun MainScreen(vm: MainViewModel) {
           }
         } else {
           Column(modifier = Modifier.fillMaxSize()) {
-            // The tab row sits straight on the wash, separated by a hairline rather than a filled strip.
+            // The tab row sits straight on the wash: no indicator, no divider, just the labels
+            // (decided 7 December 2026).
             AppTabRow(ui = ui, largeFont = window.largeFont, onSelect = selectTab)
-            HorizontalDivider(color = divider)
             tabContent(Modifier.weight(1f).fillMaxWidth())
           }
         }
@@ -331,9 +330,11 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
         selectedTabIndex = ui.selectedTab.ordinal,
         containerColor = Color.Transparent,
         edgePadding = 0.dp,
-        // No indicator line under the selected tab (decided 7 December 2026): the filled label
-        // already says which tab is selected.
+        // No indicator line under the selected tab and no built-in divider (decided 7 December
+        // 2026): the filled label already says which tab is selected, and the hairline below the
+        // whole row is the only rule.
         indicator = {},
+        divider = {},
         modifier = Modifier.weight(1f),
         tabs = tabs,
       )
@@ -342,6 +343,7 @@ private fun AppTabRow(ui: UiState, largeFont: Boolean, onSelect: (AppTab) -> Uni
         selectedTabIndex = ui.selectedTab.ordinal,
         containerColor = Color.Transparent,
         indicator = {},
+        divider = {},
         modifier = Modifier.weight(1f),
         tabs = tabs,
       )

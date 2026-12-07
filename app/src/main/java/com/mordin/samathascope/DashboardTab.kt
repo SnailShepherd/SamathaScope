@@ -613,7 +613,7 @@ internal fun SitCard(
       AppButton(
         onClick = onStartSession,
         enabled = ui.eegStreamReady,
-        colors = legibleButtonColors(),
+        colors = washButtonColors(),
         modifier = Modifier
           .fillMaxWidth()
           .height(56.dp)
@@ -907,17 +907,20 @@ internal fun clock(seconds: Int): String {
 }
 
 /**
- * The ink-wash surface of the sit card: the teal wash of the Practice tower with a faint ridge line
- * low across it, deep in the dark theme and pale in the light one.
+ * The ink-wash surface of the sit card: the teal wash of the Practice tower with three ridge lines
+ * low across it, deep in the dark theme and pale in the light one. The ridges are drawn bold on
+ * purpose (7 December 2026); the card's buttons are translucent so the wash reads through them.
  */
 @Composable
 private fun InkWashCard(content: @Composable ColumnScope.() -> Unit) {
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-  val wash = if (dark) listOf(Color(0xFF0B2428), Color(0xFF173A3E)) else listOf(Color(0xFFB9E2DB), Color(0xFFEEF7F5))
-  val ridgeNear = if (dark) Color(0x332E6A6C) else Color(0x3362A09E)
-  val ridgeFar = if (dark) Color(0x1F3E7E80) else Color(0x2296C6C0)
-  val near = remember { InkRidges.heights(seed = 11L, peaks = 3, samples = 48) }
+  val wash = if (dark) listOf(Color(0xFF0A2226), Color(0xFF14383C)) else listOf(Color(0xFFAFDFD6), Color(0xFFEDF7F5))
+  val ridgeFar = if (dark) Color(0x2E4A8A90) else Color(0x2E8FB8B0)
+  val ridgeMid = if (dark) Color(0x4D3A7A7C) else Color(0x4D4E9E96)
+  val ridgeNear = if (dark) Color(0x8A2C4A52) else Color(0x8A39756F)
   val far = remember { InkRidges.heights(seed = 23L, peaks = 2, samples = 48) }
+  val mid = remember { InkRidges.heights(seed = 11L, peaks = 3, samples = 48) }
+  val near = remember { InkRidges.heights(seed = 37L, peaks = 4, samples = 48) }
   Box(
     modifier = Modifier
       .fillMaxWidth()
@@ -935,8 +938,9 @@ private fun InkWashCard(content: @Composable ColumnScope.() -> Unit) {
         path.close()
         drawPath(path, color)
       }
-      ridge(far, 0.86f, 0.22f, ridgeFar)
-      ridge(near, 0.97f, 0.16f, ridgeNear)
+      ridge(far, 0.82f, 0.28f, ridgeFar)
+      ridge(mid, 0.93f, 0.20f, ridgeMid)
+      ridge(near, 1.02f, 0.10f, ridgeNear)
     }
     Column(
       modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
@@ -945,6 +949,15 @@ private fun InkWashCard(content: @Composable ColumnScope.() -> Unit) {
     )
   }
 }
+
+/** The Start button's colours on the ink wash: translucent teal, so the ridges read through it. */
+@Composable
+private fun washButtonColors() = ButtonDefaults.buttonColors(
+  containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.82f),
+  contentColor = MaterialTheme.colorScheme.onPrimary,
+  disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+  disabledContentColor = disabledContent(),
+)
 
 /**
  * The technical readings for anyone checking contact or digging into the model, one tap away: the
