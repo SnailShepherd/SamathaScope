@@ -157,6 +157,7 @@ data class UserSettings(
   val notch50Enabled: Boolean = false,
   val recordingEnabled: Boolean = false,
   val feedbackMetric: PlotType = PlotType.MEDITATION_PROXY,
+  val sensitivity: SensitivityLevel = SensitivityLevel.L50,
   val visibleMetrics: Set<PlotType> = defaultVisibleMetrics(),
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val fontChoice: FontChoice = FontChoice.READABLE,
@@ -184,6 +185,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
       store.getString(KEY_FEEDBACK_SOUND, "noise") == "noise" &&
       store.getInt(KEY_G_MIN_DB, Int.MIN_VALUE) != Int.MIN_VALUE
     val oldRange = (gMax - store.getInt(KEY_G_MIN_DB, gMax - 22)).toFloat()
+    val sensitivity = SensitivityLevel.fromStorage(store.getString(KEY_SENSITIVITY, defaults.sensitivity.storageValue))
     val feedback = PlotType.entries.firstOrNull { it.name == store.getString(KEY_FEEDBACK_METRIC, "") }
       ?.takeIf { it in MetricGlossary.feedbackSourceMetrics() }
       ?: defaults.feedbackMetric
@@ -201,6 +203,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
       notch50Enabled = store.getBoolean(KEY_NOTCH, defaults.notch50Enabled),
       recordingEnabled = store.getBoolean(KEY_RECORDING, defaults.recordingEnabled),
       feedbackMetric = feedback,
+      sensitivity = sensitivity,
       visibleMetrics = visible,
       themeMode = ThemeMode.fromStorage(store.getString(KEY_THEME, defaults.themeMode.storageValue)),
       fontChoice = FontChoice.fromStorage(store.getString(KEY_FONT_CHOICE, defaults.fontChoice.storageValue)),
@@ -236,6 +239,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putBoolean(KEY_NOTCH, settings.notch50Enabled)
     store.putBoolean(KEY_RECORDING, settings.recordingEnabled)
     store.putString(KEY_FEEDBACK_METRIC, settings.feedbackMetric.name)
+    store.putString(KEY_SENSITIVITY, settings.sensitivity.storageValue)
     store.putString(KEY_VISIBLE_METRICS, settings.visibleMetrics.joinToString(",") { it.name })
     store.putString(KEY_THEME, settings.themeMode.storageValue)
     store.putString(KEY_FONT_CHOICE, settings.fontChoice.storageValue)
@@ -271,6 +275,7 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_NOTCH = "filter_notch_enabled"
     const val KEY_RECORDING = "recording_enabled"
     const val KEY_FEEDBACK_METRIC = "feedback_metric"
+    const val KEY_SENSITIVITY = "feedback_sensitivity"
     const val KEY_VISIBLE_METRICS = "visible_metrics"
     /** The metric stored before "Drowsiness" was renamed "Sinking" (built so a rename can't touch it). */
     val LEGACY_SINKING_NAME = "DROW" + "SY_SCORE"

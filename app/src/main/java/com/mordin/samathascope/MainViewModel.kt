@@ -72,6 +72,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       notch50Enabled = initialSettings.notch50Enabled,
       recordingEnabled = initialSettings.recordingEnabled,
       feedbackMetric = initialSettings.feedbackMetric,
+      sensitivity = initialSettings.sensitivity,
       visibleMetrics = initialSettings.visibleMetrics,
       selectedMetricInfo = initialSettings.feedbackMetric,
       themeMode = initialSettings.themeMode,
@@ -142,6 +143,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         notch50Enabled = state.notch50Enabled,
         recordingEnabled = state.recordingEnabled,
         feedbackMetric = state.feedbackMetric,
+        sensitivity = state.sensitivity,
         visibleMetrics = state.visibleMetrics,
         themeMode = state.themeMode,
         fontChoice = state.fontChoice,
@@ -1075,6 +1077,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     refreshMetricPlotSeries()
   }
 
+  fun setSensitivity(value: SensitivityLevel) = synchronized(lock) {
+    _ui.update { it.copy(sensitivity = value) }
+    persistUserSettings()
+  }
+
   fun setFeedbackMetric(value: PlotType) = synchronized(lock) {
     if (!rewardSelectableMetrics().contains(value)) return@synchronized
     _ui.update {
@@ -1595,7 +1602,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update { it.copy(metricPlotOffsetSeconds = it.metricPlotOffsetSeconds + 1) }
     }
 
-    val feedback = smoothed.feedbackValue(_ui.value.feedbackMetric)
+    // One sensitivity curve shapes the value before it drives both the sound and the scenes.
+    val feedback = applySensitivity(smoothed.feedbackValue(_ui.value.feedbackMetric), _ui.value.sensitivity.percent)
     _neuroInput.value = neuroAdapter.update(
       rawMetric = feedback,
       contaminated = output.quality.isContaminated,

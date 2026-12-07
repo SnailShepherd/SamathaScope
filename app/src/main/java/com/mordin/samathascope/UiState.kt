@@ -76,6 +76,24 @@ enum class FontChoice(val storageValue: String) {
   }
 }
 
+/**
+ * How soon the sound and scenes respond to the feedback source. [L50] is the app's original
+ * response; higher levels wait for a stronger reading, lower ones answer earlier. One value drives
+ * both the sound and the scenes, so they always agree.
+ */
+enum class SensitivityLevel(val percent: Int, val storageValue: String) {
+
+  L30(30, "30"),
+  L50(50, "50"),
+  L70(70, "70"),
+  L90(90, "90");
+
+  companion object {
+
+    fun fromStorage(value: String?): SensitivityLevel = entries.firstOrNull { it.storageValue == value } ?: L50
+  }
+}
+
 /** Whether the eyes stay open or closed during the session; picks the matching calibration baseline. */
 enum class SessionMode(val storageValue: String) {
   EYES_CLOSED("eyes_closed"),
@@ -273,6 +291,7 @@ data class UiState(
   val artefactEmgNormalizationHfRatio: Float = 0.45f,
 
   val feedbackMetric: PlotType = PlotType.MEDITATION_PROXY,
+  val sensitivity: SensitivityLevel = SensitivityLevel.L50,
 
   val audioEnabled: Boolean = true,
   val soundscape: SoundscapeSettings = SoundscapeSettings(),

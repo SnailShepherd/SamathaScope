@@ -88,6 +88,17 @@ internal fun SmoothedOutput.feedbackValue(source: PlotType): Float = when (sourc
 }
 
 /**
+ * The sensitivity curve applied to the feedback value before it drives the sound and the scenes,
+ * so both always respond the same way. Level 50 is the identity (the app's original response);
+ * higher levels hold the feedback back until the source passes a higher mark (90 waits for 40%),
+ * lower levels answer a little earlier. Linear below the mark's edge, so the sound never clicks.
+ */
+internal fun applySensitivity(value: Float, levelPercent: Int): Float {
+  val lo = (levelPercent - 50) / 100f
+  return ((value.coerceIn(0f, 1f) - lo) / (1f - lo)).coerceIn(0f, 1f)
+}
+
+/**
  * The features.csv row for this window. Times arrive on the monotonic clock; [wallClockOffsetMs]
  * turns them into wall-clock times for the recording.
  */

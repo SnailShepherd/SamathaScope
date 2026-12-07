@@ -43,6 +43,7 @@ internal fun SettingsTab(
   onAudioEnabledChange: (Boolean) -> Unit,
   onSoundscapeChange: (SoundscapeSettings) -> Unit,
   onSetFeedbackMetric: (PlotType) -> Unit,
+  onSensitivityChange: (SensitivityLevel) -> Unit,
   onGMaxDbChange: (Int) -> Unit,
   onToggleSoundPreview: () -> Unit,
   onSoundPreviewValueChange: (Float) -> Unit,
@@ -107,6 +108,19 @@ internal fun SettingsTab(
         onSelect = onSetFeedbackMetric,
       )
       Helper(R.string.feedback_source_line)
+    }
+
+    Panel {
+      PanelTitle(R.string.sensitivity_title, info = stringResource(R.string.sensitivity_info))
+      ChoiceRow(SensitivityLevel.entries) { level, itemModifier ->
+        CompactActionButton(
+          label = "${level.percent}%",
+          enabled = true,
+          filled = ui.sensitivity == level,
+          onClick = { onSensitivityChange(level) },
+          modifier = itemModifier.testTag("settings_sensitivity_${level.percent}"),
+        )
+      }
     }
 
     Panel {

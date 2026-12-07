@@ -14,6 +14,7 @@ class UserSettingsStoreTest {
       notch50Enabled = true,
       recordingEnabled = true,
       feedbackMetric = PlotType.ALERTNESS,
+      sensitivity = SensitivityLevel.L90,
       visibleMetrics = linkedSetOf(PlotType.CONTROL, PlotType.MEDITATION_PROXY),
       themeMode = ThemeMode.DARK,
       fontChoice = FontChoice.SYSTEM,
@@ -47,6 +48,7 @@ class UserSettingsStoreTest {
       putFloat(UserSettingsStore.KEY_SC_BED_CURVE, 9f)
       putString(UserSettingsStore.KEY_THEME, "sepia")
       putString(UserSettingsStore.KEY_FONT_CHOICE, "comic-sans")
+      putString(UserSettingsStore.KEY_SENSITIVITY, "120")
     }
 
     val loaded = UserSettingsStore(memory).load()
@@ -58,6 +60,7 @@ class UserSettingsStoreTest {
     assertThat(loaded.soundscape.bedCurve).isEqualTo(3.0f)
     assertThat(loaded.themeMode).isEqualTo(ThemeMode.SYSTEM)
     assertThat(loaded.fontChoice).isEqualTo(defaults.fontChoice)
+    assertThat(loaded.sensitivity).isEqualTo(defaults.sensitivity)
   }
 
   @Test
