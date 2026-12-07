@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.mordin.samathascope.ui.theme.AppPanelShape
 
 // Raw-EEG and metric plots, and the stable per-metric colours.
 
@@ -72,7 +73,7 @@ internal fun WaveformPlot(
       .fillMaxWidth()
       .height(heightDp)
       .background(colorScheme.surfaceVariant)
-      .border(1.dp, colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+      .border(1.dp, colorScheme.outline.copy(alpha = 0.55f), AppPanelShape)
       .pointerInput(pannable, windowSeconds) {
         if (!pannable) return@pointerInput
         // The trace follows the finger: the plot's width is one window of data.
@@ -134,9 +135,9 @@ internal fun MultiMetricPlot(
         modifier = Modifier
           .fillMaxWidth()
           .height(220.dp)
-          .clip(RoundedCornerShape(12.dp))
+          .clip(AppPanelShape)
           .background(colorScheme.surfaceVariant)
-          .border(1.dp, colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+          .border(1.dp, colorScheme.outline.copy(alpha = 0.55f), AppPanelShape)
           .pointerInput(pannable, windowSeconds) {
             if (!pannable) return@pointerInput
             // The trace follows the finger: the plot's width is one window of data.

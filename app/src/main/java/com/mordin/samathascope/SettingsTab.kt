@@ -15,8 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
+import com.mordin.samathascope.AppOutlinedButton
+import com.mordin.samathascope.AppTextButton
 
 // Settings tab: General (session, appearance, data and sharing, developer options) and Sound.
 
@@ -166,7 +166,7 @@ internal fun SettingsTab(
       ui.lastRecordingPath?.let { path ->
         recordingTime(path)?.let { Text(stringResource(R.string.saved_under, it), style = MaterialTheme.typography.bodySmall) }
       }
-      OutlinedButton(
+      AppOutlinedButton(
         onClick = onShareLatestSession,
         enabled = ui.recordedSessionAvailable && !ui.recordingActive,
         colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = disabledContent()),
@@ -270,7 +270,7 @@ private fun SoundReset(
   val scope = rememberCoroutineScope()
   val doneText = stringResource(R.string.sound_settings_reset_done)
   val undoText = stringResource(R.string.undo)
-  TextButton(onClick = {
+  AppTextButton(onClick = {
     val before = settings
     val volumeBefore = volumeDb
     onChange(SoundscapeSettings())
@@ -309,14 +309,14 @@ private fun DebugReplayCapture(
       }
       status?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
       if (ui.debugRawLoopCapturing) {
-        OutlinedButton(
+        AppOutlinedButton(
           onClick = onCancelDebugRawLoopCapture,
           modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         ) {
           Text(stringResource(R.string.debug_raw_replay_cancel_capture))
         }
       } else {
-        OutlinedButton(
+        AppOutlinedButton(
           onClick = onStartDebugRawLoopCapture,
           enabled = ui.connected && ui.eegStreamReady && !ui.debugRawLoopEnabled,
           colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = disabledContent()),

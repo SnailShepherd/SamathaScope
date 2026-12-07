@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import com.mordin.samathascope.AppOutlinedButton
 
 // The end of a sit, shared by the Dashboard's sit card and the Practice scenes.
 
@@ -86,7 +86,7 @@ internal fun SessionClosing(
       )
     }
     Text(stringResource(R.string.summary_note), style = MaterialTheme.typography.bodyMedium, color = quiet)
-    OutlinedButton(
+    AppOutlinedButton(
       onClick = onDone,
       colors = if (onScene) ButtonDefaults.outlinedButtonColors(contentColor = Color.White) else ButtonDefaults.outlinedButtonColors(),
       border = if (onScene) BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)) else ButtonDefaults.outlinedButtonBorder(),

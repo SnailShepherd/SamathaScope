@@ -85,12 +85,20 @@ private val DarkColors = darkColorScheme(
   surfaceContainerHighest = Color(0xFF1A3434),
 )
 
-// Rounder corners than Material's defaults: the app's surfaces are calm, not clerical.
+// Nearly square corners, decided 7 December 2026: the app's surfaces are calm and editorial, not
+// bubbly. Buttons and chips take AppButtonShape (8 dp); panels take large (6 dp).
 private val AppShapes = Shapes(
-  small = RoundedCornerShape(8.dp),
-  medium = RoundedCornerShape(12.dp),
-  large = RoundedCornerShape(16.dp),
+  small = RoundedCornerShape(3.dp),
+  medium = RoundedCornerShape(4.dp),
+  large = RoundedCornerShape(6.dp),
+  extraLarge = RoundedCornerShape(8.dp),
 )
+
+/** Buttons, choice chips and overlay pills: small rectangles, not pills. */
+val AppButtonShape = RoundedCornerShape(8.dp)
+
+/** Panels, plots and dialogs: near-square corners. Same as [AppShapes]'s large. */
+val AppPanelShape = RoundedCornerShape(6.dp)
 
 /**
  * The dark palette for one patch of UI inside the light theme: the controls over the Flame, whose

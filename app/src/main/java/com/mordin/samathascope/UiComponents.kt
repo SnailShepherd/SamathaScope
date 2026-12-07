@@ -32,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
@@ -79,6 +80,10 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.ButtonColors
+import androidx.compose.ui.graphics.Shape
+import com.mordin.samathascope.ui.theme.AppButtonShape
 import com.mordin.samathascope.ui.theme.LocalAppFonts
 
 // Small building blocks shared by the tabs.
@@ -110,7 +115,7 @@ internal fun panelContainerColor(): Color {
 /** The hairline around a panel: a full border in the outline tint, so the card edge reads on the wash. */
 @Composable
 internal fun panelBorder(): BorderStroke =
-  BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+  BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
 /**
  * A single-line label that shrinks its font to fit instead of wrapping or clipping, but never below
@@ -152,7 +157,7 @@ internal fun ChoiceButton(
     .semantics { this.selected = selected }
   if (selected) {
     val colors = MaterialTheme.colorScheme
-    Button(
+    AppButton(
       onClick = onClick,
       enabled = enabled,
       contentPadding = padding,
@@ -162,7 +167,7 @@ internal fun ChoiceButton(
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   } else {
-    OutlinedButton(
+    AppOutlinedButton(
       onClick = onClick,
       enabled = enabled,
       contentPadding = padding,
@@ -258,16 +263,73 @@ internal fun FoldRow(title: String, open: Boolean, onToggle: () -> Unit, modifie
 /** Material's minimum touch target. */
 internal val MIN_TOUCH = 48.dp
 
+/**
+ * The app's buttons as small rectangles, not Material 3 pills: [AppButtonShape] corners on every
+ * [Button], [OutlinedButton] and [TextButton] in the app (decided 7 December 2026).
+ */
+@Composable
+internal fun AppButton(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  shape: Shape = AppButtonShape,
+  colors: ButtonColors = ButtonDefaults.buttonColors(),
+  border: BorderStroke? = null,
+  contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+  content: @Composable RowScope.() -> Unit,
+) = Button(onClick, modifier, enabled, shape, colors, null, border, contentPadding, content = content)
+
+@Composable
+internal fun AppOutlinedButton(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  shape: Shape = AppButtonShape,
+  colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+  border: BorderStroke? = null,
+  contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+  content: @Composable RowScope.() -> Unit,
+) = OutlinedButton(
+  onClick, modifier, enabled, shape, colors, null,
+  // Unselected choices must read as buttons, not bare text: outline, not the fainter outlineVariant.
+  border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
+  contentPadding, content = content,
+)
+
+@Composable
+internal fun AppTextButton(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  shape: Shape = AppButtonShape,
+  colors: ButtonColors = ButtonDefaults.textButtonColors(),
+  border: BorderStroke? = null,
+  contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+  content: @Composable RowScope.() -> Unit,
+) = TextButton(onClick, modifier, enabled, shape, colors, null, border, contentPadding, content = content)
+
+@Composable
+internal fun AppFilledTonalButton(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  shape: Shape = AppButtonShape,
+  colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
+  border: BorderStroke? = null,
+  contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+  content: @Composable RowScope.() -> Unit,
+) = FilledTonalButton(onClick, modifier, enabled, shape, colors, null, border, contentPadding, content = content)
+
 /** How far a part of the sit card fades when it is on hold: the paused clock, a locked Eyes row. */
 internal const val DIMMED_ALPHA = 0.55f
 
 @Composable
 internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-  // A softly raised card on the washed background, with roomy corners, a hairline edge and, in
+  // A softly raised card on the washed background: near-square corners, a hairline edge and, in
   // the dark theme, the top tonal surface, so the panel lifts clearly off the deepened wash.
   Card(
     modifier = modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(16.dp),
+    shape = MaterialTheme.shapes.large,
     colors = CardDefaults.cardColors(containerColor = panelContainerColor()),
     border = panelBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -291,7 +353,7 @@ internal fun CompactActionButton(
   // Tight padding and a label that shrinks to fit, so four buttons in a row stay readable.
   val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
   if (filled) {
-    Button(
+    AppButton(
       onClick = onClick,
       enabled = enabled,
       contentPadding = padding,
@@ -301,7 +363,7 @@ internal fun CompactActionButton(
       FittedLabel(label, style = MaterialTheme.typography.labelLarge)
     }
   } else {
-    OutlinedButton(
+    AppOutlinedButton(
       onClick = onClick,
       enabled = enabled,
       contentPadding = padding,
@@ -449,7 +511,7 @@ private fun MetricTag(text: String) {
     style = MaterialTheme.typography.labelSmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = Modifier
-      .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+      .border(1.dp, MaterialTheme.colorScheme.outline, AppButtonShape)
       .padding(horizontal = 8.dp, vertical = 2.dp),
   )
 }
@@ -520,7 +582,7 @@ internal fun InfoButton(title: String, text: String, modifier: Modifier = Modifi
   if (open) {
     AlertDialog(
       onDismissRequest = { open = false },
-      confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.info_close)) } },
+      confirmButton = { AppTextButton(onClick = { open = false }) { Text(stringResource(R.string.info_close)) } },
       title = { Text(title) },
       text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
     )

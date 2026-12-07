@@ -21,7 +21,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -44,6 +43,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mordin.samathascope.ui.theme.AppPanelShape
+import com.mordin.samathascope.AppTextButton
 
 // Learn tab: four pages, read in order: the practice, what the headset hears, what the app makes of
 // it, and the texts and studies behind it.
@@ -267,7 +268,7 @@ private fun LearnCard(
     body?.let { LearnBody(stringResource(it)) }
     links.forEach { link ->
       Column {
-        TextButton(onClick = { uriHandler.openUri(link.url) }) {
+        AppTextButton(onClick = { uriHandler.openUri(link.url) }) {
           // The label may wrap; the mark keeps its size beside it rather than being squeezed.
           Text(stringResource(link.label), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
           ExternalLinkMark(
@@ -407,7 +408,7 @@ private fun LearnBox(highlighted: Boolean = false, content: @Composable () -> Un
       containerColor = if (highlighted) colors.primary.copy(alpha = 0.14f).compositeOver(panelContainerColor()) else panelContainerColor(),
       contentColor = colors.onSurface,
     ),
-    shape = RoundedCornerShape(16.dp),
+    shape = AppPanelShape,
     border = if (highlighted) BorderStroke(1.5.dp, colors.primary) else panelBorder(),
     elevation = CardDefaults.cardElevation(defaultElevation = if (highlighted) 0.dp else 1.dp),
   ) {

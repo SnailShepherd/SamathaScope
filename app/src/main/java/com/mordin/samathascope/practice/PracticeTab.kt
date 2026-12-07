@@ -54,7 +54,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import com.mordin.samathascope.PlainProgressBar
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -87,6 +86,9 @@ import com.mordin.samathascope.rememberTabScrollState
 import com.mordin.samathascope.UiState
 import com.mordin.samathascope.ui.theme.DarkPatch
 import kotlinx.coroutines.flow.StateFlow
+import com.mordin.samathascope.ui.theme.AppButtonShape
+import com.mordin.samathascope.ui.theme.AppPanelShape
+import com.mordin.samathascope.AppTextButton
 
 /**
  * The Practice tab: a page picker (the guide, then the scenes), the selected page, and a compact
@@ -227,7 +229,7 @@ internal fun PracticeTab(
       SideEffect { scene.onCalibration(calibration) }
       Box(
         modifier = modifier
-          .clip(RoundedCornerShape(16.dp))
+          .clip(AppPanelShape)
           .background(Color.Black)
           .then(noteTouches),
       ) {
@@ -384,7 +386,7 @@ internal fun PracticeTab(
             .weight(1f)
             .fillMaxWidth()
             // The band follows the scene's rounded corners.
-            .clip(RoundedCornerShape(16.dp))
+            .clip(AppPanelShape)
             // Touches on the band count too: using the controls keeps them in view.
             .then(noteTouches),
         ) {
@@ -637,7 +639,7 @@ private fun SceneBand(
   if (dark && lightTheme) DarkPatch(band) else band()
 }
 
-private val PillShape = RoundedCornerShape(999.dp)
+private val PillShape = AppButtonShape
 
 /** The page's paper over a light scene: the band and the pills share it. */
 private const val PAPER_ALPHA = 0.82f
@@ -667,7 +669,7 @@ private fun CalibrationControls(
           color = quiet,
           modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onSkipCalibration, modifier = Modifier.testTag("practice_skip_calibration")) {
+        AppTextButton(onClick = onSkipCalibration, modifier = Modifier.testTag("practice_skip_calibration")) {
           Text(stringResource(R.string.skip_calibration))
         }
       }
@@ -687,7 +689,7 @@ private fun CalibrationControls(
           color = quiet,
           modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onCancelArtefactCapture, modifier = Modifier.testTag("practice_cancel_artefact")) {
+        AppTextButton(onClick = onCancelArtefactCapture, modifier = Modifier.testTag("practice_cancel_artefact")) {
           Text(stringResource(R.string.artefact_cancel))
         }
       }

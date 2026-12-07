@@ -4,9 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -45,9 +43,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -81,6 +77,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.LaunchedEffect
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.mordin.samathascope.ui.theme.AppButtonShape
+import com.mordin.samathascope.ui.theme.AppPanelShape
+import com.mordin.samathascope.AppButton
+import com.mordin.samathascope.AppOutlinedButton
+import com.mordin.samathascope.AppTextButton
+import com.mordin.samathascope.AppFilledTonalButton
 
 // Dashboard tab: headset, raw EEG, session, metric explorer and diagnostics.
 
@@ -243,7 +245,7 @@ private fun HeadsetSection(
               .testTag("dashboard_headset_compact_trouble"),
           )
         }
-        TextButton(onClick = { manage = true }, modifier = Modifier.testTag("dashboard_headset_manage")) {
+        AppTextButton(onClick = { manage = true }, modifier = Modifier.testTag("dashboard_headset_manage")) {
           Text(stringResource(R.string.headset_manage))
         }
       }
@@ -254,7 +256,7 @@ private fun HeadsetSection(
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Text(stringResource(R.string.section_headset), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
       if (working) {
-        TextButton(onClick = { manage = false }) { Text(stringResource(R.string.headset_hide)) }
+        AppTextButton(onClick = { manage = false }) { Text(stringResource(R.string.headset_hide)) }
       }
     }
     // Ticking the loop starts a stream, which would fold the card from under the finger: it stays
@@ -286,7 +288,7 @@ private fun HeadsetControls(
   onConnectToggle: () -> Unit,
 ) {
   if (!ui.btPermissionGranted) {
-    OutlinedButton(onClick = onGrantPermissions) {
+    AppOutlinedButton(onClick = onGrantPermissions) {
       Text(stringResource(R.string.grant_permissions))
     }
   }
@@ -335,7 +337,7 @@ private fun HeadsetControls(
     // An empty list to choose from helps no one: say what is missing and where to fix it.
     val context = LocalContext.current
     Text(stringResource(R.string.ready_step_pair), style = MaterialTheme.typography.bodyMedium)
-    OutlinedButton(
+    AppOutlinedButton(
       onClick = { openBluetoothSettings(context) },
       modifier = Modifier
         .fillMaxWidth()
@@ -505,7 +507,7 @@ internal fun SitCard(
           modifier = Modifier.testTag("dashboard_ready_line"),
         )
         step.action?.let { action ->
-          FilledTonalButton(
+          AppFilledTonalButton(
             onClick = {
               when (action) {
                 ReadyAction.GRANT_PERMISSIONS -> onGrantPermissions()
@@ -608,7 +610,7 @@ internal fun SitCard(
 
     // The actions.
     if (!ui.sessionRunning) {
-      Button(
+      AppButton(
         onClick = onStartSession,
         enabled = ui.eegStreamReady,
         colors = legibleButtonColors(),
@@ -622,7 +624,7 @@ internal fun SitCard(
     } else {
       if (ui.calibrating) {
         if (stopUndoUntil == null) {
-          OutlinedButton(
+          AppOutlinedButton(
             onClick = onSkipCalibration,
             modifier = Modifier
               .fillMaxWidth()
@@ -658,7 +660,7 @@ internal fun SitCard(
 private fun PauseStopRow(ui: UiState, onTogglePause: () -> Unit, onStopSession: () -> Unit) {
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     // Teal tonal, from the app's own palette (the theme's secondary is an off-palette mauve).
-    FilledTonalButton(
+    AppFilledTonalButton(
       onClick = onTogglePause,
       // Nothing to resume into while the headset is away; the sit resumes when it returns.
       enabled = ui.linkHoldUntilMs == null,
@@ -672,7 +674,7 @@ private fun PauseStopRow(ui: UiState, onTogglePause: () -> Unit, onStopSession: 
     ) {
       Text(stringResource(if (ui.sessionPaused) R.string.resume_session else R.string.pause_session))
     }
-    OutlinedButton(onClick = onStopSession, modifier = Modifier.weight(1f).height(48.dp).testTag("dashboard_stop_session")) {
+    AppOutlinedButton(onClick = onStopSession, modifier = Modifier.weight(1f).height(48.dp).testTag("dashboard_stop_session")) {
       Text(stringResource(R.string.stop_session))
     }
   }
@@ -919,7 +921,7 @@ private fun InkWashCard(content: @Composable ColumnScope.() -> Unit) {
   Box(
     modifier = Modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
+      .clip(AppPanelShape)
       .background(Brush.verticalGradient(wash)),
   ) {
     Canvas(modifier = Modifier.matchParentSize()) {
@@ -1005,7 +1007,7 @@ private fun RawEegSection(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
       ) {
-        TextButton(onClick = onResetToLatest) {
+        AppTextButton(onClick = onResetToLatest) {
           Text(stringResource(R.string.plot_latest))
         }
       }
@@ -1071,7 +1073,7 @@ private fun MetricExplorerSection(
     }
     Spacer(Modifier.height(8.dp))
     if (ui.metricPlotOffsetSeconds > 0) {
-      TextButton(onClick = onResetToLatest) {
+      AppTextButton(onClick = onResetToLatest) {
         Text(stringResource(if (ui.sessionRunning) R.string.plot_back_to_live else R.string.plot_latest))
       }
     }
@@ -1194,7 +1196,7 @@ private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
       ),
-      shape = RoundedCornerShape(14.dp),
+      shape = AppPanelShape,
     ) {
       Text(
         stringResource(R.string.reliability_waiting_message),
@@ -1239,7 +1241,7 @@ private fun ReliabilityBadge(ui: UiState, measured: Boolean) {
       containerColor = containerColor,
       contentColor = contentColor,
     ),
-    shape = RoundedCornerShape(14.dp),
+    shape = AppPanelShape,
   ) {
     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
       Text(
@@ -1280,7 +1282,7 @@ private fun ArtefactCalibrationCallout(ui: UiState, onCancel: () -> Unit) {
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onCancel, modifier = Modifier.testTag("artefact_cancel")) {
+        AppTextButton(onClick = onCancel, modifier = Modifier.testTag("artefact_cancel")) {
           Text(stringResource(R.string.artefact_cancel))
         }
       }
@@ -1340,13 +1342,13 @@ internal fun MetricChipRow(
           .border(
             width = if (isVisible) 2.dp else 1.dp,
             color = if (isVisible) color else MaterialTheme.colorScheme.outline,
-            shape = RoundedCornerShape(24.dp),
+            shape = AppButtonShape,
           )
           .background(
             color = if (isVisible) color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(24.dp),
+            shape = AppButtonShape,
           )
-          .clip(RoundedCornerShape(24.dp))
+          .clip(AppButtonShape)
           .combinedClickable(
             role = Role.Checkbox,
             onClick = { onTap(option) },
@@ -1388,9 +1390,9 @@ internal fun FeedbackSourceDropdown(
   var expanded by remember { mutableStateOf(false) }
 
   Box(modifier = Modifier.fillMaxWidth()) {
-    OutlinedButton(
+    AppOutlinedButton(
       onClick = { expanded = true },
-      shape = RoundedCornerShape(12.dp),
+      shape = AppPanelShape,
       modifier = Modifier
         .fillMaxWidth()
         .height(52.dp),
@@ -1442,10 +1444,10 @@ private fun DevicePicker(
     ?: stringResource(R.string.select_device)
 
   Box(modifier = Modifier.fillMaxWidth()) {
-    OutlinedButton(
+    AppOutlinedButton(
       onClick = { if (enabled) expanded = true },
       enabled = enabled,
-      shape = RoundedCornerShape(12.dp),
+      shape = AppPanelShape,
       border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (expanded) 1f else 0.7f)),
       modifier = Modifier
         .fillMaxWidth()
