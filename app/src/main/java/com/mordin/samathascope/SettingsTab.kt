@@ -232,6 +232,7 @@ internal fun SettingsTab(
             label = stringResource(option.label),
             selected = view == option,
             onClick = { onViewChange(option) },
+            compact = true,
             modifier = Modifier
               .weight(1f)
               .testTag("settings_view_${option.name.lowercase()}"),

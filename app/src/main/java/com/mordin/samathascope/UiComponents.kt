@@ -149,10 +149,11 @@ internal fun ChoiceButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
+  compact: Boolean = false,
 ) {
   val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
   val choiceModifier = modifier
-    .heightIn(min = MIN_TOUCH)
+    .heightIn(min = if (compact) 40.dp else MIN_TOUCH)
     .semantics { this.selected = selected }
   if (selected) {
     val colors = MaterialTheme.colorScheme

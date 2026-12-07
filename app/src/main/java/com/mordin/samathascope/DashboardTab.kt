@@ -1073,7 +1073,8 @@ private fun MetricExplorerSection(
       endSecondsAgo = ui.metricPlotOffsetSeconds,
       onPan = onPanPlot,
     )
-    Spacer(Modifier.height(6.dp))
+    // Rhythm: the plot is one block, the window choices and chips another, separated more widely.
+    Spacer(Modifier.height(12.dp))
     // Five choices, in one row on a 360 dp phone: the widest label, "10 min", needs about 53 dp with
     // the button's padding. With large text they wrap to three and two.
     ChoiceRow(METRIC_WINDOW_OPTIONS, spacing = 4.dp, minItemWidth = 52.dp) { seconds, itemModifier ->
@@ -1084,8 +1085,8 @@ private fun MetricExplorerSection(
         modifier = itemModifier.testTag("dashboard_plot_window_$seconds"),
       )
     }
-    Spacer(Modifier.height(8.dp))
     if (ui.metricPlotOffsetSeconds > 0) {
+      Spacer(Modifier.height(4.dp))
       AppTextButton(onClick = onResetToLatest) {
         Text(stringResource(if (ui.sessionRunning) R.string.plot_back_to_live else R.string.plot_latest))
       }

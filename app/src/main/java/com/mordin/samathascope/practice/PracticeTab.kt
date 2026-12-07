@@ -211,6 +211,7 @@ internal fun PracticeTab(
         label = stringResource(sceneLabel(option)),
         selected = option == kind,
         onClick = { onSelectScene(option) },
+        compact = true,
         modifier = itemModifier.testTag("practice_scene_${option.storageValue}"),
       )
     }
