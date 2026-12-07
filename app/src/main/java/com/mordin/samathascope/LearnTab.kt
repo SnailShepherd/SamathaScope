@@ -51,7 +51,7 @@ import com.mordin.samathascope.AppTextButton
 
 /** Learn's pages, in reading order. */
 internal enum class LearnPage(val label: Int) {
-  PRACTICE(R.string.learn_page_practice),
+  FOUNDATIONS(R.string.learn_page_foundations),
   SIGNAL(R.string.learn_page_signal),
   METRICS(R.string.learn_page_metrics),
   TEXTS(R.string.learn_page_texts),
@@ -89,7 +89,7 @@ internal fun LearnTab(
       Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
         key(page) {
           when (page) {
-            LearnPage.PRACTICE -> PracticePage()
+            LearnPage.FOUNDATIONS -> FoundationsPage()
             LearnPage.SIGNAL -> SignalPage()
             LearnPage.METRICS -> MetricsPage(metric, onMetricChange)
             LearnPage.TEXTS -> TextsPage()
@@ -102,7 +102,7 @@ internal fun LearnTab(
 
 /** How to meet the wandering, then the words the rest of Learn uses. */
 @Composable
-private fun PracticePage() {
+private fun FoundationsPage() {
   LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
   LearnCard(
     R.string.learn_terms_title,

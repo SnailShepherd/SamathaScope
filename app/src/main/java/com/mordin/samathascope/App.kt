@@ -152,7 +152,7 @@ private fun MainScreen(vm: MainViewModel) {
 
   // Learn's page and chosen metric, and the Settings view, outlast a visit to another tab: coming
   // back finds the page you left, at its top. A fresh start opens on the first.
-  var learnPage by rememberSaveable { mutableStateOf(LearnPage.PRACTICE) }
+  var learnPage by rememberSaveable { mutableStateOf(LearnPage.FOUNDATIONS) }
   var learnMetric by rememberSaveable { mutableStateOf(PlotType.MEDITATION_PROXY) }
   var settingsView by rememberSaveable { mutableStateOf(SettingsView.GENERAL) }
 

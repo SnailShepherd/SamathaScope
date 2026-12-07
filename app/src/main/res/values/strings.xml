@@ -186,7 +186,7 @@
   <string name="learn_caveat_title">What it can\'t tell you</string>
   <string name="learn_caveat_body">A training aid, not a medical device. One dry electrode at Fp1 can\'t see the whole brain, how its regions connect, where a signal comes from, or how deep a meditation goes.</string>
   <!-- Learn's pages, in reading order. -->
-  <string name="learn_page_practice">Practice</string>
+  <string name="learn_page_foundations">Foundations</string>
   <string name="learn_page_signal">Signal</string>
   <string name="learn_page_metrics">Metrics</string>
   <string name="learn_page_texts">Texts</string>
