@@ -6,16 +6,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mordin.samathascope.ui.theme.SignalFairDark
+import com.mordin.samathascope.ui.theme.SignalFairLight
+import com.mordin.samathascope.ui.theme.SignalGoodDark
+import com.mordin.samathascope.ui.theme.SignalGoodLight
+import com.mordin.samathascope.ui.theme.SignalNoneDark
+import com.mordin.samathascope.ui.theme.SignalNoneLight
+import com.mordin.samathascope.ui.theme.SignalPoorDark
+import com.mordin.samathascope.ui.theme.SignalPoorLight
 
 /**
  * How far the signal can be trusted right now, for the dot shown on every tab: one scale, said the
@@ -65,11 +74,13 @@ internal const val RECENT_WINDOWS = 10
 @Composable
 internal fun SignalDot(ui: UiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
   val level = signalLevel(ui)
+  // The light theme takes the darker status steps: the plain hues fell under 3:1 on the pale wash.
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val color = when (level) {
-    SignalLevel.HIGH -> Color(0xFF43A047)
-    SignalLevel.MEDIUM -> Color(0xFFF9A825)
-    SignalLevel.LOW, SignalLevel.CONTAMINATED -> Color(0xFFE53935)
-    SignalLevel.NONE -> Color(0xFF9E9E9E)
+    SignalLevel.HIGH -> if (dark) SignalGoodDark else SignalGoodLight
+    SignalLevel.MEDIUM -> if (dark) SignalFairDark else SignalFairLight
+    SignalLevel.LOW, SignalLevel.CONTAMINATED -> if (dark) SignalPoorDark else SignalPoorLight
+    SignalLevel.NONE -> if (dark) SignalNoneDark else SignalNoneLight
   }
   val description = stringResource(
     when (level) {

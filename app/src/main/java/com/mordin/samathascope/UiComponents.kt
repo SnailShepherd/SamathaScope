@@ -276,8 +276,9 @@ internal fun AppOutlinedButton(
   content: @Composable RowScope.() -> Unit,
 ) = OutlinedButton(
   onClick, modifier, enabled, shape, colors, null,
-  // Unselected choices must read as buttons, not bare text: outline, not the fainter outlineVariant.
-  border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
+  // Unselected choices must read as buttons, not bare text: the full-strength outline, which keeps
+  // 3:1 on the panel in both themes (the 0.85 alpha dropped it under that, 8 December 2026).
+  border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
   contentPadding, content = content,
 )
 

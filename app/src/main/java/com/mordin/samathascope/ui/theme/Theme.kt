@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.mordin.samathascope.FontChoice
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
   primary = Teal500,
   onPrimary = OnTeal,
   primaryContainer = Teal200,
@@ -49,7 +49,7 @@ private val LightColors = lightColorScheme(
   surfaceContainerHighest = Color(0xFFE2EEEE),
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
   primary = Teal200,
   onPrimary = Color(0xFF062222),
   primaryContainer = Teal700,
@@ -70,7 +70,9 @@ private val DarkColors = darkColorScheme(
   onSurface = Color(0xFFE9F2F2),
   surfaceVariant = Color(0xFF123030),
   onSurfaceVariant = Color(0xFFCFE6E6),
-  outline = Color(0xFF3F7A7A),
+  // Lighter than before so outlined controls keep 3:1 on the dark panels (5A9C9C measures 4.21:1
+  // on surfaceContainerHighest; 3F7A7A only reached 2.70:1 there).
+  outline = Color(0xFF5A9C9C),
   outlineVariant = Color(0xFF284848),
   inverseSurface = Color(0xFFE9F2F2),
   inverseOnSurface = Color(0xFF0F1B1B),

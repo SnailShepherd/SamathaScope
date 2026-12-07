@@ -952,12 +952,13 @@ private fun InkWashCard(content: @Composable ColumnScope.() -> Unit) {
   }
 }
 
-/** The Start button's colours on the ink wash: translucent teal, so the ridges read through it. */
+/** The Start button's colours on the ink wash: solid teal, so its label keeps 4.5:1 in both themes
+ *  (white on primary measured 3.6:1 at the old 0.82 alpha in the light theme, 8 December 2026). */
 @Composable
 private fun washButtonColors() = ButtonDefaults.buttonColors(
-  containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.82f),
+  containerColor = MaterialTheme.colorScheme.primary,
   contentColor = MaterialTheme.colorScheme.onPrimary,
-  disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+  disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
   disabledContentColor = disabledContent(),
 )
 
