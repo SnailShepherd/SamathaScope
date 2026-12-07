@@ -496,7 +496,8 @@ internal fun SitCard(
         val context = LocalContext.current
         Text(
           stringResource(if (ui.eegStreamReady) R.string.sit_ready else R.string.sit_not_ready),
-          style = MaterialTheme.typography.headlineSmall,
+          // The same titleLarge as every panel and card heading in the app (8 December 2026).
+          style = MaterialTheme.typography.titleLarge,
         )
         Text(
           text = stringResource(step.line),
@@ -904,18 +905,21 @@ internal fun clock(seconds: Int): String {
 }
 
 /**
- * The ink-wash surface of the sit card: the teal wash of the Practice tower with three ridge lines
- * low across it, deep in the dark theme and pale in the light one. The ridges are drawn bold on
- * purpose (7 December 2026); the card's buttons are translucent so the wash reads through them.
+ * The ink-wash surface of the sit card: the teal wash of the Practice tower with four ridge lines
+ * climbing across it, deep in the dark theme and pale in the light one. The ridges are drawn bold
+ * on purpose (7 December 2026, taller with a fourth layer 8 December 2026); the card's buttons are
+ * translucent so the wash reads through them.
  */
 @Composable
 private fun InkWashCard(content: @Composable ColumnScope.() -> Unit) {
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val wash = if (dark) listOf(Color(0xFF0A2226), Color(0xFF14383C)) else listOf(Color(0xFFAFDFD6), Color(0xFFEDF7F5))
+  val ridgeTop = if (dark) Color(0x1A3E5A66) else Color(0x1A7FA89B)
   val ridgeFar = if (dark) Color(0x2E4A8A90) else Color(0x2E8FB8B0)
   val ridgeMid = if (dark) Color(0x4D3A7A7C) else Color(0x4D4E9E96)
   val ridgeNear = if (dark) Color(0x8A2C4A52) else Color(0x8A39756F)
-  val far = remember { InkRidges.heights(seed = 23L, peaks = 2, samples = 48) }
+  val top = remember { InkRidges.heights(seed = 53L, peaks = 2, samples = 48) }
+  val far = remember { InkRidges.heights(seed = 23L, peaks = 3, samples = 48) }
   val mid = remember { InkRidges.heights(seed = 11L, peaks = 3, samples = 48) }
   val near = remember { InkRidges.heights(seed = 37L, peaks = 4, samples = 48) }
   Box(
@@ -935,9 +939,10 @@ private fun InkWashCard(content: @Composable ColumnScope.() -> Unit) {
         path.close()
         drawPath(path, color)
       }
-      ridge(far, 0.82f, 0.28f, ridgeFar)
-      ridge(mid, 0.93f, 0.20f, ridgeMid)
-      ridge(near, 1.02f, 0.10f, ridgeNear)
+      ridge(top, 0.68f, 0.34f, ridgeTop)
+      ridge(far, 0.80f, 0.32f, ridgeFar)
+      ridge(mid, 0.92f, 0.24f, ridgeMid)
+      ridge(near, 1.02f, 0.12f, ridgeNear)
     }
     Column(
       modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),

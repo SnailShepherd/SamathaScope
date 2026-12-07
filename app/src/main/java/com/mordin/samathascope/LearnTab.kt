@@ -80,7 +80,6 @@ internal fun LearnTab(
         label = stringResource(option.label),
         selected = page == option,
         onClick = { onPageChange(option) },
-        compact = true,
         modifier = itemModifier.testTag("learn_page_${option.name.lowercase()}"),
       )
     }

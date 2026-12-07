@@ -123,9 +123,10 @@ internal fun FittedLabel(text: String, modifier: Modifier = Modifier, style: Tex
 private val MIN_FITTED_FONT = 12.sp
 
 /**
- * A compact one-of-several choice button whose label always fits on one line. Its selection is
- * announced, not only drawn. While disabled, the selected choice keeps its fill (so the current
- * choice stays readable) and the others fade.
+ * A one-of-several choice button whose label always fits on one line, at the same 40 dp height in
+ * every row of the app (decided 8 December 2026): the buttons are wide, so the smaller height costs
+ * no accuracy. Its selection is announced, not only drawn. While disabled, the selected choice
+ * keeps its fill (so the current choice stays readable) and the others fade.
  */
 @Composable
 internal fun ChoiceButton(
@@ -134,11 +135,10 @@ internal fun ChoiceButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
-  compact: Boolean = false,
 ) {
   val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
   val choiceModifier = modifier
-    .heightIn(min = if (compact) 40.dp else MIN_TOUCH)
+    .heightIn(min = 40.dp)
     .semantics { this.selected = selected }
   if (selected) {
     val colors = MaterialTheme.colorScheme

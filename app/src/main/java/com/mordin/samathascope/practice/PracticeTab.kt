@@ -210,7 +210,6 @@ internal fun PracticeTab(
         label = stringResource(sceneLabel(option)),
         selected = option == kind,
         onClick = { onSelectScene(option) },
-        compact = true,
         modifier = itemModifier.testTag("practice_scene_${option.storageValue}"),
       )
     }
@@ -832,15 +831,16 @@ private fun GuideScene(title: Int, rows: List<Pair<Int, Int>>, extra: @Composabl
   Panel {
     GuideTitle(title)
     rows.forEach { (what, why) ->
-      // Each sign and its meaning is one unit: a little air between pairs, none inside them.
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+      // Each sign and its meaning is one unit, stacked rather than side by side: on a phone the
+      // two columns wrapped the sign onto two lines and broke the row rhythm (8 December 2026).
+      // A little air between pairs, none inside them.
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
         Text(
           stringResource(what),
           style = MaterialTheme.typography.bodyMedium,
           fontWeight = FontWeight.SemiBold,
-          modifier = Modifier.weight(0.42f),
         )
-        Text(stringResource(why), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.58f))
+        Text(stringResource(why), style = MaterialTheme.typography.bodyMedium)
       }
     }
     extra()

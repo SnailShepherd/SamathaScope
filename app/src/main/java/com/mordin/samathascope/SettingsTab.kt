@@ -230,7 +230,6 @@ internal fun SettingsTab(
             label = stringResource(option.label),
             selected = view == option,
             onClick = { onViewChange(option) },
-            compact = true,
             modifier = Modifier
               .weight(1f)
               .testTag("settings_view_${option.name.lowercase()}"),
@@ -388,7 +387,14 @@ private fun SettingLabel(name: String, value: String? = null) {
       .heightIn(min = 24.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    // A setting's name is quieter than a group heading above it: medium weight and the variant
+    // tone against the group's semibold full-strength text (8 December 2026).
+    Text(
+      name,
+      style = MaterialTheme.typography.labelLarge,
+      fontWeight = FontWeight.Medium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Spacer(Modifier.weight(1f))
     value?.let {
       Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
