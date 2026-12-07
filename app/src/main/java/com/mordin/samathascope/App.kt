@@ -76,7 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 
 @Composable
 fun App(vm: MainViewModel) {
-  MainScreen(vm)
+  ReduceMotionProvider { MainScreen(vm) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

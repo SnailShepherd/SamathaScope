@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
+import com.mordin.samathascope.LocalReduceMotion
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlin.coroutines.coroutineContext
@@ -111,6 +112,7 @@ fun SceneCanvas(
 
   val eventSink by rememberUpdatedState(onEvents)
   val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val reduceMotion by rememberUpdatedState(LocalReduceMotion.current)
 
   LaunchedEffect(scene) {
     var lastFrameNs = 0L
@@ -139,14 +141,17 @@ fun SceneCanvas(
         val frameDt = if (lastFrameNs == 0L) 0f else (nowNs - lastFrameNs) / 1e9f
         if (lastFrameNs != 0L && nowNs - lastFrameNs in 4_000_000L until vsyncNs) vsyncNs = nowNs - lastFrameNs
         lastFrameNs = nowNs
+        // With the system's animations removed the scene holds still: a change of state redraws it
+        // at once, but nothing drifts, flickers or settles over time (8 December 2026).
+        val dt = if (reduceMotion) 0f else frameDt
         val sample = interpolator.current(nowMs)
         val settling = !isRunning && scene.animating
         if (isRunning || settling) {
-          repeat(clock.advance(frameDt)) { scene.step(clock.stepSec, sample) }
+          repeat(clock.advance(dt)) { scene.step(clock.stepSec, sample) }
         }
         if (isRunning) {
           val mistTarget = if (scene.usesMist && sample.quality == SignalQuality.HELD) MIST_HELD else 0f
-          frame.mist += (mistTarget - frame.mist) * (frameDt / MIST_EASE_SEC).coerceIn(0f, 1f)
+          frame.mist += (mistTarget - frame.mist) * (dt / MIST_EASE_SEC).coerceIn(0f, 1f)
         }
         frame.input = sample
         frame.active = isActive

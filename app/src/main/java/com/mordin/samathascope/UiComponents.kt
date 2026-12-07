@@ -217,8 +217,12 @@ internal val LocalTabReselect = compositionLocalOf { 0 }
 internal fun rememberTabScrollState(): ScrollState {
   val state = rememberScrollState()
   val reselect = LocalTabReselect.current
+  val reduceMotion = LocalReduceMotion.current
   LaunchedEffect(reselect) {
-    if (reselect > 0) state.animateScrollTo(0)
+    if (reselect > 0) {
+      // No scroll animation when the system's animations are off.
+      if (reduceMotion) state.scrollTo(0) else state.animateScrollTo(0)
+    }
   }
   return state
 }
