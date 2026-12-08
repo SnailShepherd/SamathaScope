@@ -5,30 +5,32 @@ import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 /**
- * The sensitivity curve shapes the feedback value once, before it drives the sound and the scenes,
- * so the two always agree. Level 50 must be the identity (the app's original response), the curve
- * must be monotonic and clamped, and level 90 holds the feedback at zero until the source passes
- * 40%. Decided 7 December 2026.
+ * The threshold curve shapes the feedback value once, before it drives the sound and the scenes,
+ * so the two always agree. It is a power curve, not a cutoff: 0% is the identity, the curve is
+ * monotonic and clamped, higher thresholds dampen mid readings, and no reading above 0 is ever
+ * silenced. Decided 8 December 2026 (slider replacing the 30/50/70/90 chips).
  */
 class SensitivityTest {
 
+  private val thresholds = SensitivityLevel.entries.map { it.threshold }
+
   @Test
-  fun level50_isTheIdentity() {
+  fun threshold0_isTheIdentity() {
     for (x in listOf(0f, 0.1f, 0.25f, 0.5f, 0.77f, 0.9f, 1f)) {
-      assertWithMessage("level 50 changed $x").that(applySensitivity(x, 50)).isEqualTo(x)
+      assertWithMessage("0% changed $x").that(applySensitivity(x, 0)).isEqualTo(x)
     }
   }
 
   @Test
-  fun curve_isMonotonicAndClamped_forEveryLevel() {
-    SensitivityLevel.entries.forEach { level ->
+  fun curve_isMonotonicAndClamped_forEveryThreshold() {
+    thresholds.forEach { t ->
       var prev = -1f
       var x = 0f
       while (x <= 1f) {
-        val y = applySensitivity(x, level.percent)
-        assertWithMessage("level ${level.percent} maps $x to $y, below 0").that(y).isAtLeast(0f)
-        assertWithMessage("level ${level.percent} maps $x to $y, above 1").that(y).isAtMost(1f)
-        assertWithMessage("level ${level.percent} not monotonic at $x").that(y).isAtLeast(prev)
+        val y = applySensitivity(x, t)
+        assertWithMessage("threshold $t maps $x to $y, below 0").that(y).isAtLeast(0f)
+        assertWithMessage("threshold $t maps $x to $y, above 1").that(y).isAtMost(1f)
+        assertWithMessage("threshold $t not monotonic at $x").that(y).isAtLeast(prev)
         prev = y
         x += 0.01f
       }
@@ -36,25 +38,37 @@ class SensitivityTest {
   }
 
   @Test
-  fun level90_holdsUntil40Percent() {
-    assertThat(applySensitivity(0.39f, 90)).isEqualTo(0f)
-    assertThat(applySensitivity(0.4f, 90)).isEqualTo(0f)
-    assertThat(applySensitivity(0.7f, 90)).isWithin(1e-6f).of(0.5f)
-    assertThat(applySensitivity(1f, 90)).isEqualTo(1f)
-  }
-
-  @Test
-  fun level30_answersEarlierThanTheRawValue() {
-    assertThat(applySensitivity(0f, 30)).isGreaterThan(0f)
-    assertThat(applySensitivity(0.5f, 30)).isGreaterThan(0.5f)
-  }
-
-  @Test
-  fun level_roundTripsThroughStorage() {
-    assertThat(SensitivityLevel.fromStorage(null)).isEqualTo(SensitivityLevel.L50)
-    SensitivityLevel.entries.forEach { level ->
-      assertThat(SensitivityLevel.fromStorage(level.storageValue)).isEqualTo(level)
+  fun noReadingAboveZero_isEverSilenced() {
+    thresholds.forEach { t ->
+      assertWithMessage("threshold $t silenced 0.01").that(applySensitivity(0.01f, t)).isGreaterThan(0f)
     }
-    assertThat(SensitivityLevel.fromStorage("120")).isEqualTo(SensitivityLevel.L50)
+  }
+
+  @Test
+  fun higherThreshold_dampensMidReadings_butStillFullAtOne() {
+    assertThat(applySensitivity(0.5f, 80)).isLessThan(applySensitivity(0.5f, 40))
+    assertThat(applySensitivity(0.5f, 40)).isLessThan(applySensitivity(0.5f, 0))
+    assertThat(applySensitivity(0.5f, 0)).isEqualTo(0.5f)
+    thresholds.forEach { t -> assertWithMessage("threshold $t at 1.0").that(applySensitivity(1f, t)).isEqualTo(1f) }
+  }
+
+  @Test
+  fun fromThreshold_snapsToTheNearestStop() {
+    assertThat(SensitivityLevel.fromThreshold(0)).isEqualTo(SensitivityLevel.T0)
+    assertThat(SensitivityLevel.fromThreshold(9)).isEqualTo(SensitivityLevel.T0)
+    assertThat(SensitivityLevel.fromThreshold(31)).isEqualTo(SensitivityLevel.T40)
+    assertThat(SensitivityLevel.fromThreshold(80)).isEqualTo(SensitivityLevel.T80)
+  }
+
+  @Test
+  fun fromStorage_migratesTheOldChipLevels() {
+    // Before the slider the chips were 30/50/70/90 with 90 meaning a 40% cutoff.
+    assertThat(SensitivityLevel.fromStorage("50")).isEqualTo(SensitivityLevel.T0)
+    assertThat(SensitivityLevel.fromStorage("30")).isEqualTo(SensitivityLevel.T0)
+    assertThat(SensitivityLevel.fromStorage("70")).isEqualTo(SensitivityLevel.T20)
+    assertThat(SensitivityLevel.fromStorage("90")).isEqualTo(SensitivityLevel.T40)
+    assertThat(SensitivityLevel.fromStorage("60")).isEqualTo(SensitivityLevel.T60)
+    assertThat(SensitivityLevel.fromStorage(null)).isEqualTo(SensitivityLevel.T0)
+    assertThat(SensitivityLevel.fromStorage("nonsense")).isEqualTo(SensitivityLevel.T0)
   }
 }

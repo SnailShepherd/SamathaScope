@@ -14,7 +14,7 @@ class UserSettingsStoreTest {
       notch50Enabled = true,
       recordingEnabled = true,
       feedbackMetric = PlotType.ALERTNESS,
-      sensitivity = SensitivityLevel.L90,
+      sensitivity = SensitivityLevel.T80,
       visibleMetrics = linkedSetOf(PlotType.CONTROL, PlotType.MEDITATION_PROXY),
       themeMode = ThemeMode.DARK,
       fontChoice = FontChoice.SYSTEM,

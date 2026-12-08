@@ -1,5 +1,8 @@
 package com.mordin.samathascope
 
+import kotlin.math.exp
+import kotlin.math.ln
+
 // What one scored analysis window turns into: session statistics, plot history, the feedback value,
 // the recorded CSV row and the dashboard state. Pure functions, so the ViewModel only sequences them.
 
@@ -88,14 +91,17 @@ internal fun SmoothedOutput.feedbackValue(source: PlotType): Float = when (sourc
 }
 
 /**
- * The sensitivity curve applied to the feedback value before it drives the sound and the scenes,
- * so both always respond the same way. Level 50 is the identity (the app's original response);
- * higher levels hold the feedback back until the source passes a higher mark (90 waits for 40%),
- * lower levels answer a little earlier. Linear below the mark's edge, so the sound never clicks.
+ * The threshold curve applied to the feedback value before it drives the sound and the scenes,
+ * so both always respond the same way. 0% is the identity; higher thresholds dampen small
+ * readings without ever silencing them, so the sound never clicks and never goes fully quiet.
  */
-internal fun applySensitivity(value: Float, levelPercent: Int): Float {
-  val lo = (levelPercent - 50) / 100f
-  return ((value.coerceIn(0f, 1f) - lo) / (1f - lo)).coerceIn(0f, 1f)
+internal fun applySensitivity(value: Float, thresholdPercent: Int): Float {
+  // Power curve, not a cutoff: 0% is the identity, higher thresholds dampen small readings
+  // (0.5 reads as ~0.05 at 80%) but never silence them; the response is full at a reading of 1.
+  val p = 1f + thresholdPercent / 25f
+  val x = value.coerceIn(0f, 1f).toDouble()
+  // exp(p * ln(x)); x = 0 gives ln = -inf, exp = 0, which is the correct silence at zero reading.
+  return exp(p * ln(x)).toFloat()
 }
 
 /**

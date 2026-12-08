@@ -157,7 +157,7 @@ data class UserSettings(
   val notch50Enabled: Boolean = false,
   val recordingEnabled: Boolean = false,
   val feedbackMetric: PlotType = PlotType.MEDITATION_PROXY,
-  val sensitivity: SensitivityLevel = SensitivityLevel.L50,
+  val sensitivity: SensitivityLevel = SensitivityLevel.T0,
   val visibleMetrics: Set<PlotType> = defaultVisibleMetrics(),
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val fontChoice: FontChoice = FontChoice.READABLE,

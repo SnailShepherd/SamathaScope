@@ -1603,7 +1603,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // One sensitivity curve shapes the value before it drives both the sound and the scenes.
-    val feedback = applySensitivity(smoothed.feedbackValue(_ui.value.feedbackMetric), _ui.value.sensitivity.percent)
+    val feedback = applySensitivity(smoothed.feedbackValue(_ui.value.feedbackMetric), _ui.value.sensitivity.threshold)
     _neuroInput.value = neuroAdapter.update(
       rawMetric = feedback,
       contaminated = output.quality.isContaminated,

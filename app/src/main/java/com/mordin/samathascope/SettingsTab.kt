@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -25,9 +26,12 @@ import androidx.compose.material3.SnackbarResult
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.layout
@@ -109,13 +113,24 @@ internal fun SettingsTab(
       )
       Helper(R.string.feedback_source_line)
       GroupTitle(R.string.sensitivity_title)
-      ChoiceRow(SensitivityLevel.entries) { level, itemModifier ->
-        CompactActionButton(
-          label = "${level.percent}%",
-          enabled = true,
-          filled = ui.sensitivity == level,
-          onClick = { onSensitivityChange(level) },
-          modifier = itemModifier.testTag("settings_sensitivity_${level.percent}"),
+      // One slider for the threshold, 0–80 in steps of 20; the label beside it shows the stop.
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Slider(
+          value = ui.sensitivity.threshold.toFloat(),
+          onValueChange = { onSensitivityChange(SensitivityLevel.fromThreshold(it.roundToInt())) },
+          valueRange = 0f..80f,
+          // Five stops: 0, 20, 40, 60, 80.
+          steps = 3,
+          modifier = Modifier
+            .weight(1f)
+            .testTag("settings_sensitivity_slider")
+            .semantics { contentDescription = "Threshold ${ui.sensitivity.threshold}%" },
+        )
+        Text(
+          "${ui.sensitivity.threshold}%",
+          style = MaterialTheme.typography.labelLarge,
+          modifier = Modifier.widthIn(min = 44.dp),
+          textAlign = TextAlign.End,
         )
       }
     }

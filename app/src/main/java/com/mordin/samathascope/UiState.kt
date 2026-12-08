@@ -77,20 +77,31 @@ enum class FontChoice(val storageValue: String) {
 }
 
 /**
- * How soon the sound and scenes respond to the feedback source. [L50] is the app's original
- * response; higher levels wait for a stronger reading, lower ones answer earlier. One value drives
- * both the sound and the scenes, so they always agree.
+ * How quietly the sound and scenes answer small changes in the feedback source: the [threshold]
+ * percent of the 0–1 reading that the response curve dampens. 0 answers every change; 80 keeps
+ * small changes very quiet and lets peaks through. Nothing is ever fully silent. One value drives
+ * both the sound and the scenes, so they always agree. Legacy stored levels ("30"/"50"/"70"/"90",
+ * where 90 meant a 40% cutoff) migrate to the nearest threshold.
  */
-enum class SensitivityLevel(val percent: Int, val storageValue: String) {
+enum class SensitivityLevel(val threshold: Int, val storageValue: String) {
 
-  L30(30, "30"),
-  L50(50, "50"),
-  L70(70, "70"),
-  L90(90, "90");
+  T0(0, "0"),
+  T20(20, "20"),
+  T40(40, "40"),
+  T60(60, "60"),
+  T80(80, "80");
 
   companion object {
 
-    fun fromStorage(value: String?): SensitivityLevel = entries.firstOrNull { it.storageValue == value } ?: L50
+    /** The level whose stop is nearest [percent] on the 0–80 slider. */
+    fun fromThreshold(percent: Int): SensitivityLevel = entries.minBy { kotlin.math.abs(it.threshold - percent) }
+
+    fun fromStorage(value: String?): SensitivityLevel {
+      // Levels stored before the slider: "50" was the identity (now 0), "70" a 20% cutoff,
+      // "90" a 40% cutoff; "30" answered early and has no threshold equivalent, so it maps to 0.
+      val legacy = mapOf("30" to T0, "50" to T0, "70" to T20, "90" to T40)
+      return legacy[value] ?: entries.firstOrNull { it.storageValue == value } ?: T0
+    }
   }
 }
 
@@ -291,7 +302,7 @@ data class UiState(
   val artefactEmgNormalizationHfRatio: Float = 0.45f,
 
   val feedbackMetric: PlotType = PlotType.MEDITATION_PROXY,
-  val sensitivity: SensitivityLevel = SensitivityLevel.L50,
+  val sensitivity: SensitivityLevel = SensitivityLevel.T0,
 
   val audioEnabled: Boolean = true,
   val soundscape: SoundscapeSettings = SoundscapeSettings(),
