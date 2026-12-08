@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -633,34 +634,41 @@ internal fun ChevronMark(color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
+ * Draws the "leaves the app" mark (an arrow out of the corner of a square) filling this scope.
+ * The stroke scales with the box, so the mark keeps its proportions at any size, including
+ * inline in text at the font's own size. Same stroke weight as [InfoIcon] at 12 dp.
+ */
+internal fun DrawScope.drawExternalLinkMark(color: Color) {
+  val stroke = size.minDimension * (1.4f / 12f)
+  val w = size.width
+  val h = size.height
+  val gap = w * 0.42f
+  // The square, open at its top-right corner where the arrow leaves it.
+  val box = Path().apply {
+    moveTo(gap, stroke / 2)
+    lineTo(stroke / 2, stroke / 2)
+    lineTo(stroke / 2, h - stroke / 2)
+    lineTo(w - stroke / 2, h - stroke / 2)
+    lineTo(w - stroke / 2, h - gap)
+  }
+  drawPath(box, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+  val tip = Offset(w - stroke / 2, stroke / 2)
+  drawLine(color, Offset(w * 0.45f, h * 0.55f), tip, strokeWidth = stroke, cap = StrokeCap.Round)
+  val head = Path().apply {
+    moveTo(w * 0.58f, tip.y)
+    lineTo(tip.x, tip.y)
+    lineTo(tip.x, h * 0.42f)
+  }
+  drawPath(head, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+/**
  * A drawn "leaves the app" mark: an arrow out of the corner of a square, for links that open the
  * browser. Same stroke as [InfoIcon].
  */
 @Composable
 internal fun ExternalLinkMark(color: Color, modifier: Modifier = Modifier) {
-  Canvas(modifier = modifier.size(12.dp)) {
-    val stroke = 1.4.dp.toPx()
-    val w = size.width
-    val h = size.height
-    val gap = w * 0.42f
-    // The square, open at its top-right corner where the arrow leaves it.
-    val box = Path().apply {
-      moveTo(gap, stroke / 2)
-      lineTo(stroke / 2, stroke / 2)
-      lineTo(stroke / 2, h - stroke / 2)
-      lineTo(w - stroke / 2, h - stroke / 2)
-      lineTo(w - stroke / 2, h - gap)
-    }
-    drawPath(box, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    val tip = Offset(w - stroke / 2, stroke / 2)
-    drawLine(color, Offset(w * 0.45f, h * 0.55f), tip, strokeWidth = stroke, cap = StrokeCap.Round)
-    val head = Path().apply {
-      moveTo(w * 0.58f, tip.y)
-      lineTo(tip.x, tip.y)
-      lineTo(tip.x, h * 0.42f)
-    }
-    drawPath(head, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-  }
+  Canvas(modifier = modifier.size(12.dp)) { drawExternalLinkMark(color) }
 }
 
 /** A drawn dropdown arrow, for controls that open a list. */

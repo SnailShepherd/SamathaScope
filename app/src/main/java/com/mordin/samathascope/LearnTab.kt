@@ -7,13 +7,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,14 +44,18 @@ import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.unit.dp
 import com.mordin.samathascope.ui.theme.AppPanelShape
 import com.mordin.samathascope.AppTextButton
@@ -62,9 +70,6 @@ internal enum class LearnPage(val label: Int) {
   METRICS(R.string.learn_page_metrics),
   TEXTS(R.string.learn_page_texts),
 }
-
-/** An external link shown under a Learn card, with [about], a line under it on what it is. */
-private data class LearnLink(val label: Int, val url: String, val about: Int? = null)
 
 /**
  * The page and the chosen metric are kept by the caller, so coming back to Learn finds the page you
@@ -195,44 +200,12 @@ private fun MetricChoices(options: List<MetricGlossaryEntry>, selected: PlotType
   }
 }
 
-/** The early texts, the study of the wandering cycle, and further reading. */
+/** The early texts, the study of the wandering cycle, and further reading: every source is a link in the text. */
 @Composable
 private fun TextsPage() {
-  LearnCard(
-    R.string.learn_suttas_title,
-    R.string.learn_suttas_body,
-    links = listOf(
-      LearnLink(R.string.learn_link_mn20, "https://suttacentral.net/mn20/en/sujato"),
-      LearnLink(R.string.learn_link_mn19, "https://suttacentral.net/mn19/en/sujato"),
-      LearnLink(R.string.learn_link_mn118, "https://suttacentral.net/mn118/en/sujato"),
-    ),
-  )
-  LearnCard(
-    R.string.learn_cycle_title,
-    R.string.learn_cycle_body,
-    links = listOf(
-      LearnLink(R.string.learn_link_hasenkamp, "https://doi.org/10.1016/j.neuroimage.2011.07.008"),
-      LearnLink(R.string.learn_link_brewer, "https://doi.org/10.1073/pnas.1112029108"),
-    ),
-  )
-  // No intro: each link says what it is.
-  LearnCard(
-    R.string.learn_sources_title,
-    body = null,
-    links = listOf(
-      LearnLink(
-        R.string.learn_source_1,
-        "https://www.accesstoinsight.org/tipitaka/an/an11/an11.002.than.html",
-        about = R.string.learn_source_1_about,
-      ),
-      LearnLink(R.string.learn_source_2, "https://suttacentral.net/an4.41/en/sujato", about = R.string.learn_source_2_about),
-      LearnLink(
-        R.string.learn_source_3,
-        "https://www.dhammatalks.org/books/WithEachAndEveryBreath/Section0005.html",
-        about = R.string.learn_source_3_about,
-      ),
-    ),
-  )
+  LearnCard(R.string.learn_suttas_title, R.string.learn_suttas_body)
+  LearnCard(R.string.learn_cycle_title, R.string.learn_cycle_body)
+  LearnCard(R.string.learn_sources_title, R.string.learn_sources_body)
 }
 
 @Composable
@@ -240,37 +213,10 @@ private fun LearnCard(
   title: Int,
   body: Int?,
   highlighted: Boolean = false,
-  links: List<LearnLink> = emptyList(),
 ) {
-  val uriHandler = LocalUriHandler.current
-  // Every link here leaves the app, so each carries the drawn mark, and TalkBack hears where it goes.
-  val leaves = stringResource(R.string.link_opens_in_browser)
   LearnBox(highlighted) {
     CardTitle(title)
     body?.let { LearnBody(stringResource(it)) }
-    links.forEach { link ->
-      Column {
-        AppTextButton(onClick = { uriHandler.openUri(link.url) }) {
-          // The label may wrap; the mark keeps its size beside it rather than being squeezed.
-          Text(stringResource(link.label), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
-          ExternalLinkMark(
-            color = LocalContentColor.current,
-            modifier = Modifier
-              .padding(start = 6.dp)
-              .semantics { contentDescription = leaves },
-          )
-        }
-        link.about?.let { about ->
-          Text(
-            stringResource(about),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            // Under the button's label, past its inner padding.
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
-          )
-        }
-      }
-    }
   }
 }
 
@@ -292,9 +238,13 @@ private fun LearnBody(text: String) {
 /** A `[text](url)` mark in a Learn body: [text] becomes a link that opens the url in the browser. */
 private val LINK_MARK = Regex("""\[([^\]]+)]\((https?://[^)\s]+)\)""")
 
+/** The inline-content id of the drawn mark that follows every link's text. */
+internal const val LINK_MARK_ID = "link_mark"
+
 /**
- * Appends [raw], turning each `[text](url)` mark into a link: drawn in [linkStyle] and annotated
- * as a url, so taps open it and screen readers announce it as a link.
+ * Appends [raw], turning each `[text](url)` mark into a link: the text drawn in [linkStyle],
+ * followed by the drawn link mark (inline content [LINK_MARK_ID], a font-sized box), the whole
+ * span annotated as a url so taps open it and screen readers announce it as a link.
  */
 internal fun AnnotatedString.Builder.appendLinked(raw: String, linkStyle: SpanStyle) {
   var last = 0
@@ -302,6 +252,8 @@ internal fun AnnotatedString.Builder.appendLinked(raw: String, linkStyle: SpanSt
     if (mark.range.first > last) append(raw.substring(last, mark.range.first))
     val start = length
     append(mark.groupValues[1])
+    // A no-break space, so the mark never wraps away from its link's last word.
+    appendInlineContent(LINK_MARK_ID, " ")
     addStyle(linkStyle, start, length)
     addStringAnnotation("url", mark.groupValues[2], start, length)
     addLink(LinkAnnotation.Url(mark.groupValues[2]), start, length)
@@ -343,13 +295,26 @@ private fun LearnLinkedText(raw: String, style: TextStyle, boldLead: Boolean = f
       }
     }
   }
-  ClickableText(
+  var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+  BasicText(
     text = annotated,
-    // ClickableText, unlike Text, does not take the colour from LocalContentColor; the styles
-    // leave it unspecified on purpose, so give it the card's content colour explicitly.
+    // BasicText, unlike material's Text, does not take the colour from LocalContentColor; the
+    // styles leave it unspecified on purpose, so give it the card's content colour explicitly.
     style = style.copy(color = LocalContentColor.current),
-    onClick = { offset ->
-      annotated.getStringAnnotations("url", offset, offset).firstOrNull()?.let { uriHandler.openUri(it.item) }
+    // Every link carries the drawn mark inline, in a box exactly the font's size.
+    inlineContent = mapOf(
+      LINK_MARK_ID to InlineTextContent(
+        Placeholder(style.fontSize, style.fontSize, PlaceholderVerticalAlign.TextCenter),
+      ) {
+        Canvas(modifier = Modifier.fillMaxSize()) { drawExternalLinkMark(links.color) }
+      },
+    ),
+    onTextLayout = { layout = it },
+    modifier = Modifier.pointerInput(annotated) {
+      detectTapGestures { position ->
+        val offset = layout?.getOffsetForPosition(position) ?: return@detectTapGestures
+        annotated.getStringAnnotations("url", offset, offset).firstOrNull()?.let { uriHandler.openUri(it.item) }
+      }
     },
   )
 }
