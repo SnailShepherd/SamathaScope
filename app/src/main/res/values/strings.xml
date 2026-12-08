@@ -426,11 +426,6 @@
   <string name="drops_info">Many and clearer when restless, a few soft ones when settled.\n\nBamboo: hollow wooden knocks.\n\nTent: dry ticks, like light rain.\n\nTuned: soft notes in the drone\'s chord.</string>
   <string name="soundscape_drone_title">Drone</string>
   <string name="soundscape_drone_helper">A low chord that wavers when you are restless and settles into a still fifth.</string>
-  <string name="soundscape_response_title">Response</string>
-  <string name="soundscape_response_helper">Quickly: every change is heard within a second or two.\n\nSteadily (the default): changes come through over a few seconds.\n\nSlowly: the sound drifts, smoothing over brief changes.</string>
-  <string name="response_quick">Quickly</string>
-  <string name="response_steady">Steadily</string>
-  <string name="response_slow">Slowly</string>
   <string name="overall_volume">Overall volume</string>
   <string name="calibration_chime_title">Calibration chime</string>
   <string name="db_value">%1$s dB</string>

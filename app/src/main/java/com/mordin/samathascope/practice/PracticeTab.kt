@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
@@ -82,6 +83,7 @@ import com.mordin.samathascope.Panel
 import com.mordin.samathascope.PracticeSceneKind
 import com.mordin.samathascope.R
 import com.mordin.samathascope.ReservedSlot
+import com.mordin.samathascope.rememberTabLazyListState
 import com.mordin.samathascope.rememberTabScrollState
 import com.mordin.samathascope.UiState
 import com.mordin.samathascope.ui.theme.DarkPatch
@@ -357,15 +359,15 @@ internal fun PracticeTab(
       horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       page(Modifier.weight(1f).fillMaxHeight())
-      Column(
+      LazyColumn(
+        state = rememberTabLazyListState(),
         modifier = Modifier
           .width(if (layout.width == WidthClass.EXPANDED) SIDE_PANEL_WIDE else SIDE_PANEL_NARROW)
-          .fillMaxHeight()
-          .verticalScroll(rememberTabScrollState()),
+          .fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        picker()
-        controlsInFlow()
+        item { picker() }
+        item { controlsInFlow() }
       }
     }
   } else {
@@ -795,10 +797,9 @@ private fun PracticeGuide(
 
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val spacing = Arrangement.spacedBy(16.dp)
-    val scroll = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState())
     if (maxWidth >= GUIDE_TWO_COLUMNS) {
       // On a tablet, two columns: the introduction and the kasina, then the fern and the tower.
-      Column(modifier = scroll) {
+      Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState())) {
         Row(horizontalArrangement = spacing) {
           Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) {
             intro()
@@ -811,11 +812,15 @@ private fun PracticeGuide(
         }
       }
     } else {
-      Column(verticalArrangement = spacing, modifier = scroll) {
-        intro()
-        kasina()
-        fern()
-        tower()
+      LazyColumn(
+        state = rememberTabLazyListState(),
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = spacing,
+      ) {
+        item(key = "guide_intro") { intro() }
+        item(key = "guide_kasina") { kasina() }
+        item(key = "guide_fern") { fern() }
+        item(key = "guide_tower") { tower() }
       }
     }
   }

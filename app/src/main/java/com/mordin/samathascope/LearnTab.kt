@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -27,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,90 +96,94 @@ internal fun LearnTab(
         modifier = itemModifier.testTag("learn_page_${option.name.lowercase()}"),
       )
     }
-    Box(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberTabScrollState())) {
-      // At a reading width on a tablet or a phone on its side, rather than lines across the screen.
-      Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
-        key(page) {
-          when (page) {
-            LearnPage.FOUNDATIONS -> FoundationsPage()
-            LearnPage.SIGNAL -> SignalPage()
-            LearnPage.METRICS -> MetricsPage(metric, onMetricChange)
-            LearnPage.TEXTS -> TextsPage()
-          }
-        }
+    // A lazy column, so a card far down the page is not composed while it is off screen. At a
+    // reading width on a tablet or a phone on its side, rather than lines across the screen.
+    LazyColumn(
+      state = rememberTabLazyListState(),
+      modifier = Modifier.weight(1f).fillMaxWidth().cappedWidth(COLUMN_MAX_WIDTH),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      when (page) {
+        LearnPage.FOUNDATIONS -> FoundationsPage()
+        LearnPage.SIGNAL -> SignalPage()
+        LearnPage.METRICS -> MetricsPage(metric, onMetricChange)
+        LearnPage.TEXTS -> TextsPage()
       }
     }
   }
 }
 
 /** How to meet the wandering, then the words the rest of Learn uses. */
-@Composable
-private fun FoundationsPage() {
-  LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
+private fun LazyListScope.FoundationsPage() {
+  item(key = "foundations_return") {
+    LearnCard(R.string.insight_return_long_title, R.string.insight_return_long_body, highlighted = true)
+  }
   // The term names in the body are the links, inline where they are explained.
-  LearnCard(R.string.learn_terms_title, R.string.learn_terms_body)
+  item(key = "foundations_terms") { LearnCard(R.string.learn_terms_title, R.string.learn_terms_body) }
 }
 
 /**
  * What the headset hears: the rhythms, why alpha turns over with the eyes, so the calibration takes
  * both, the optional capture, and the limits of one electrode.
  */
-@Composable
-private fun SignalPage() {
+private fun LazyListScope.SignalPage() {
   // The band names in the body are the links, inline where they are explained.
-  LearnCard(R.string.learn_bands_title, R.string.learn_bands_body)
-  LearnCard(R.string.learn_eyes_state_title, R.string.learn_eyes_state_body)
-  LearnCard(R.string.learn_calibration_title, R.string.learn_calibration_body)
-  LearnCard(R.string.learn_artifact_calibration_title, R.string.learn_artifact_calibration_body)
-  LearnCard(R.string.learn_eeg_assumptions_title, R.string.learn_eeg_assumptions_body)
-  LearnCard(R.string.learn_caveat_title, R.string.learn_caveat_body)
+  item(key = "signal_bands") { LearnCard(R.string.learn_bands_title, R.string.learn_bands_body) }
+  item(key = "signal_eyes") { LearnCard(R.string.learn_eyes_state_title, R.string.learn_eyes_state_body) }
+  item(key = "signal_calibration") { LearnCard(R.string.learn_calibration_title, R.string.learn_calibration_body) }
+  item(key = "signal_artifact") { LearnCard(R.string.learn_artifact_calibration_title, R.string.learn_artifact_calibration_body) }
+  item(key = "signal_assumptions") { LearnCard(R.string.learn_eeg_assumptions_title, R.string.learn_eeg_assumptions_body) }
+  item(key = "signal_caveat") { LearnCard(R.string.learn_caveat_title, R.string.learn_caveat_body) }
 }
 
 /**
  * What the app makes of the signal: how it scores, the two questions it asks, then each metric, and
  * last what the scenes do with the feedback.
  */
-@Composable
-private fun MetricsPage(metric: PlotType, onMetricChange: (PlotType) -> Unit) {
-  LearnCard(R.string.learn_score_title, R.string.learn_score_body)
-  LearnCard(R.string.learn_metric_difference_title, R.string.learn_metric_difference_body)
+private fun LazyListScope.MetricsPage(metric: PlotType, onMetricChange: (PlotType) -> Unit) {
+  item(key = "metrics_score") { LearnCard(R.string.learn_score_title, R.string.learn_score_body) }
+  item(key = "metrics_difference") { LearnCard(R.string.learn_metric_difference_title, R.string.learn_metric_difference_body) }
 
   // The six on the Dashboard; the model's steps, the signal's quality, the vendor's scores and the
   // raw trace wait behind a fold, the Dashboard's Show and Hide.
   val (core, other) = MetricGlossary.learnGroups()
   val otherChosen = other.any { it.type == metric }
-  var open by rememberSaveable { mutableStateOf(false) }
-  // Open while one of the seven is chosen, so the chosen name is always in view.
-  val showOther = open || otherChosen
-  LearnBox {
-    CardTitle(R.string.learn_deep_dive_title)
-    Text(stringResource(R.string.learn_how_metrics_body), style = MaterialTheme.typography.bodyMedium)
-    MetricChoices(core, metric, onMetricChange)
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 4.dp))
-    FoldRow(
-      title = stringResource(R.string.metrics_other),
-      open = showOther,
-      onToggle = {
-        if (showOther) {
-          open = false
-          // Folding away the chosen name goes back to the first of the six, so the card below
-          // always belongs to a name in view.
-          if (otherChosen) onMetricChange(core.first().type)
-        } else {
-          open = true
-        }
-      },
-      modifier = Modifier.testTag("learn_other_measures"),
-    )
-    if (showOther) MetricChoices(other, metric, onMetricChange)
+  item(key = "metrics_deep") {
+    var open by rememberSaveable { mutableStateOf(false) }
+    // Open while one of the seven is chosen, so the chosen name is always in view.
+    val showOther = open || otherChosen
+    LearnBox {
+      CardTitle(R.string.learn_deep_dive_title)
+      Text(stringResource(R.string.learn_how_metrics_body), style = MaterialTheme.typography.bodyMedium)
+      MetricChoices(core, metric, onMetricChange)
+      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 4.dp))
+      FoldRow(
+        title = stringResource(R.string.metrics_other),
+        open = showOther,
+        onToggle = {
+          if (showOther) {
+            open = false
+            // Folding away the chosen name goes back to the first of the six, so the card below
+            // always belongs to a name in view.
+            if (otherChosen) onMetricChange(core.first().type)
+          } else {
+            open = true
+          }
+        },
+        modifier = Modifier.testTag("learn_other_measures"),
+      )
+      if (showOther) MetricChoices(other, metric, onMetricChange)
+    }
   }
 
   // The same card as under the Dashboard's plot, with the longer meaning and the limits added.
-  LearnBox {
-    MetricExplainer(MetricGlossary.entryFor(metric), full = true)
+  item(key = "metrics_explainer") {
+    LearnBox {
+      MetricExplainer(MetricGlossary.entryFor(metric), full = true)
+    }
   }
 
-  LearnCard(R.string.learn_practice_title, R.string.learn_practice_body)
+  item(key = "metrics_practice") { LearnCard(R.string.learn_practice_title, R.string.learn_practice_body) }
 }
 
 /** One group of metric names to choose from. Full names: an abbreviation grid made people decode first. */
@@ -201,11 +205,10 @@ private fun MetricChoices(options: List<MetricGlossaryEntry>, selected: PlotType
 }
 
 /** The early texts, the study of the wandering cycle, and further reading: every source is a link in the text. */
-@Composable
-private fun TextsPage() {
-  LearnCard(R.string.learn_suttas_title, R.string.learn_suttas_body)
-  LearnCard(R.string.learn_cycle_title, R.string.learn_cycle_body)
-  LearnCard(R.string.learn_sources_title, R.string.learn_sources_body)
+private fun LazyListScope.TextsPage() {
+  item(key = "texts_suttas") { LearnCard(R.string.learn_suttas_title, R.string.learn_suttas_body) }
+  item(key = "texts_cycle") { LearnCard(R.string.learn_cycle_title, R.string.learn_cycle_body) }
+  item(key = "texts_sources") { LearnCard(R.string.learn_sources_title, R.string.learn_sources_body) }
 }
 
 @Composable

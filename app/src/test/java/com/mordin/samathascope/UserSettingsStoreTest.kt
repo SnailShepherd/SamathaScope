@@ -20,7 +20,7 @@ class UserSettingsStoreTest {
       fontChoice = FontChoice.SYSTEM,
       developerOptionsEnabled = true,
       practiceScene = PracticeSceneKind.TOWER,
-      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, droneRoot = DroneRoot.D3, responseSec = 6f, chimeLevel = 0.25f, bedSettledDropDb = 30f, bedCurve = 2f),
+      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, droneRoot = DroneRoot.D3, chimeLevel = 0.25f, bedSettledDropDb = 30f, bedCurve = 2f),
       autoEyesMode = false,
       artefactCaptureAfterBaseline = true,
       debugRawLoopOn = true,

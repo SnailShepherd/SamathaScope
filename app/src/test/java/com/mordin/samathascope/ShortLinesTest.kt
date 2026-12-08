@@ -42,7 +42,7 @@ class ShortLinesTest {
     // Settings.
     "feedback_source_line", "record_local", "notch_50_enabled", "audio_enabled", "share_last_session",
     "share_unavailable_recording", "share_none", "share_chooser_title", "preview_during_session", "theme_label",
-    "drop_kind_title", "soundscape_response_title", "response_steady", "texture_steady", "debug_raw_replay_use_saved",
+    "drop_kind_title", "texture_steady", "debug_raw_replay_use_saved",
     "debug_raw_replay_capture", "debug_raw_replay_capture_blocked", "debug_raw_replay_capture_needs_headset", "debug_raw_replay_status_active",
     "debug_raw_replay_status_ready", "debug_raw_replay_status_missing", "debug_raw_replay_status_capturing",
     "debug_raw_replay_headset_missing",

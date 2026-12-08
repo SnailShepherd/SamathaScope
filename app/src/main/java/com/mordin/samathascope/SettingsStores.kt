@@ -219,7 +219,6 @@ class UserSettingsStore(private val store: KeyValueStore) {
         chimeLevel = store.getFloat(KEY_SC_CHIME, sc.chimeLevel).coerceIn(SoundscapeSettings.LEVEL_RANGE),
         dropKind = DropKind.fromStorage(store.getString(KEY_SC_DROP_KIND, sc.dropKind.storageValue)),
         droneRoot = DroneRoot.fromStorage(store.getString(KEY_SC_ROOT, defaults.soundscape.droneRoot.storageValue)),
-        responseSec = store.getFloat(KEY_SC_RESPONSE, defaults.soundscape.responseSec).coerceIn(SoundscapeSettings.RESPONSE_RANGE),
         bedSettledDropDb = (if (fromNoise) oldRange else store.getFloat(KEY_SC_BED_DROP, sc.bedSettledDropDb))
           .coerceIn(SoundscapeSettings.BED_DROP_RANGE),
         bedCurve = (if (fromNoise) store.getFloat(KEY_GAMMA, sc.bedCurve) else store.getFloat(KEY_SC_BED_CURVE, sc.bedCurve))
@@ -251,7 +250,6 @@ class UserSettingsStore(private val store: KeyValueStore) {
     store.putFloat(KEY_SC_DROPS, settings.soundscape.dropsLevel)
     store.putFloat(KEY_SC_DRONE, settings.soundscape.droneLevel)
     store.putString(KEY_SC_ROOT, settings.soundscape.droneRoot.storageValue)
-    store.putFloat(KEY_SC_RESPONSE, settings.soundscape.responseSec)
     store.putFloat(KEY_SC_CHIME, settings.soundscape.chimeLevel)
     store.putString(KEY_SC_DROP_KIND, settings.soundscape.dropKind.storageValue)
     store.putFloat(KEY_SC_BED_DROP, settings.soundscape.bedSettledDropDb)
@@ -293,7 +291,6 @@ class UserSettingsStore(private val store: KeyValueStore) {
     const val KEY_SC_DROPS = "soundscape_drops"
     const val KEY_SC_DRONE = "soundscape_drone"
     const val KEY_SC_ROOT = "soundscape_root"
-    const val KEY_SC_RESPONSE = "soundscape_response"
     const val KEY_SC_CHIME = "soundscape_chime"
     const val KEY_SC_DROP_KIND = "soundscape_drop_kind"
     const val KEY_SC_BED_DROP = "soundscape_bed_settled_drop_db"

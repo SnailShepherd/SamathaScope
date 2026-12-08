@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -248,6 +250,24 @@ internal fun rememberTabScrollState(): ScrollState {
     if (reselect > 0) {
       // No scroll animation when the system's animations are off.
       if (reduceMotion) state.scrollTo(0) else state.animateScrollTo(0)
+    }
+  }
+  return state
+}
+
+/**
+ * The lazy counterpart of [rememberTabScrollState]: same reselect-scrolls-to-top, on a
+ * [LazyListState] for the tabs whose cards are composed as lazy items.
+ */
+@Composable
+internal fun rememberTabLazyListState(): LazyListState {
+  val state = rememberLazyListState()
+  val reselect = LocalTabReselect.current
+  val reduceMotion = LocalReduceMotion.current
+  LaunchedEffect(reselect) {
+    if (reselect > 0) {
+      // No scroll animation when the system's animations are off.
+      if (reduceMotion) state.scrollToItem(0) else state.animateScrollToItem(0)
     }
   }
   return state

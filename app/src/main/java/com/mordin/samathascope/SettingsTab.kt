@@ -1,7 +1,6 @@
 package com.mordin.samathascope
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,14 +11,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -91,14 +89,8 @@ internal fun SettingsTab(
       PanelTitle(R.string.soundscape_drone_title, info = stringResource(R.string.soundscape_drone_helper))
       Drone(ui.soundscape, onSoundscapeChange)
     }
-    // The reset covers every sound panel, so it sits under them rather than inside the last.
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Panel {
-        PanelTitle(R.string.soundscape_response_title, info = stringResource(R.string.soundscape_response_helper))
-        Response(ui.soundscape, onSoundscapeChange)
-      }
-      SoundReset(ui.soundscape, ui.gMaxDb, onSoundscapeChange, onGMaxDbChange)
-    }
+    // The reset covers every sound panel, so it sits under them.
+    SoundReset(ui.soundscape, ui.gMaxDb, onSoundscapeChange, onGMaxDbChange)
   }
   // What the session follows, appearance, recording and developer options.
   val generalPanels: @Composable () -> Unit = {
@@ -226,11 +218,16 @@ internal fun SettingsTab(
   val spacing = Arrangement.spacedBy(16.dp)
   if (layout.width == WidthClass.EXPANDED) {
     // A tablet: both fit side by side, so there is nothing to switch.
-    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberTabScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)) {
-      Column(modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
-        Row(horizontalArrangement = spacing) {
-          Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { generalPanels() }
-          Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
+    LazyColumn(
+      state = rememberTabLazyListState(),
+      modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+    ) {
+      item {
+        Column(modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
+          Row(horizontalArrangement = spacing) {
+            Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { generalPanels() }
+            Column(verticalArrangement = spacing, modifier = Modifier.weight(1f)) { soundPanels() }
+          }
         }
       }
     }
@@ -251,9 +248,13 @@ internal fun SettingsTab(
           )
         }
       }
-      Box(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberTabScrollState())) {
-        Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
-          key(view) {
+      LazyColumn(
+        state = rememberTabLazyListState(),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        verticalArrangement = spacing,
+      ) {
+        item(key = view) {
+          Column(verticalArrangement = spacing, modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
             when (view) {
               SettingsView.GENERAL -> generalPanels()
               SettingsView.SOUND -> soundPanels()
@@ -558,18 +559,6 @@ private fun Drone(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -
   Choices(DroneRoot.entries.map { it to it.noteName }, settings.droneRoot) { onChange(settings.copy(droneRoot = it)) }
 }
 
-/** How fast every part follows a change in the feedback. */
-@Composable
-private fun Response(settings: SoundscapeSettings, onChange: (SoundscapeSettings) -> Unit) {
-  Choices(
-    listOf(
-      SoundscapeSettings.RESPONSE_QUICK to stringResource(R.string.response_quick),
-      SoundscapeSettings.RESPONSE_STEADY to stringResource(R.string.response_steady),
-      SoundscapeSettings.RESPONSE_SLOW to stringResource(R.string.response_slow),
-    ),
-    nearest(settings.responseSec, SoundscapeSettings.RESPONSE_QUICK, SoundscapeSettings.RESPONSE_STEADY, SoundscapeSettings.RESPONSE_SLOW),
-  ) { onChange(settings.copy(responseSec = it)) }
-}
 
 /**
  * The fade curve's slider position for a stored exponent, and back (the mirror is its own inverse):
@@ -579,7 +568,6 @@ internal fun mirrorCurve(value: Float): Float =
   SoundscapeSettings.CURVE_RANGE.start + SoundscapeSettings.CURVE_RANGE.endInclusive - value
 
 /** The option closest to [value], so values saved from the old sliders still select a button. */
-private fun nearest(value: Float, vararg options: Float): Float = options.minBy { kotlin.math.abs(it - value) }
 
 /**
  * When the last recording was made, from its folder name (yyyyMMdd_HHmmss), as people say it:

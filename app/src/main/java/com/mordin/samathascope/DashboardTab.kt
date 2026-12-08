@@ -33,10 +33,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -159,47 +159,50 @@ internal fun DashboardTab(
     SignalDetails(ui = ui, rawPreview = rawPreview, onPanRaw = onPanRawPlot, onResetRaw = onResetRawPlot)
   }
 
-  Box(
+  LazyColumn(
+    state = rememberTabLazyListState(),
     modifier = Modifier
       .fillMaxSize()
-      .verticalScroll(rememberTabScrollState())
-      .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
+      .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     if (layout.sideBySide && layout.shortHeight) {
       // A phone on its side: the sit and the headset on the left, the plot on the right, so Start,
       // Pause and Stop stay in view beside what the session is showing. (sideBySide already
       // excludes short-but-narrow panes, where two columns would be unreadably narrow.)
-      Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          sitCard()
-          headset()
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          metrics()
-          signal()
+      item {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
+          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            sitCard()
+            headset()
+          }
+          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            metrics()
+            signal()
+          }
         }
       }
     } else if (layout.width == WidthClass.EXPANDED) {
-      Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
-        Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          sitCard()
-          headset()
-          metrics()
-        }
-        Column(modifier = Modifier.weight(0.95f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-          signal()
+      item {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(TWO_COLUMN_MAX_WIDTH)) {
+          Column(modifier = Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            sitCard()
+            headset()
+            metrics()
+          }
+          Column(modifier = Modifier.weight(0.95f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            signal()
+          }
         }
       }
     } else {
       // The sit first: it is what this screen is for. The headset folds to one line once it works,
-      // and the technical readings wait behind "Signal details". On a tablet held upright the
-      // column keeps a readable width instead of stretching.
-      Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) {
-        sitCard()
-        headset()
-        metrics()
-        signal()
-      }
+      // and the technical readings wait behind "Signal details". On a tablet held upright each
+      // card keeps a readable width instead of stretching.
+      item { Box(modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) { sitCard() } }
+      item { Box(modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) { headset() } }
+      item { Box(modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) { metrics() } }
+      item { Box(modifier = Modifier.cappedWidth(COLUMN_MAX_WIDTH)) { signal() } }
     }
   }
 }

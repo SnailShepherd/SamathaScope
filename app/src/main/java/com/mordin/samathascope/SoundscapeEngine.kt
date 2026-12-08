@@ -61,7 +61,7 @@ enum class NoiseTexture(val storageValue: String) {
  * - Levels (how loud each sound is): [noiseLevel], [dropsLevel], [droneLevel] and the calibration
  *   [chimeLevel] are multipliers (1 = default, 0 = off), shown in dB.
  * - Responses (how the sound follows you): [bedSettledDropDb] and [bedCurve] say how far and when the
- *   sea or wind quiets as you settle, and [responseSec] is how quickly the soundscape follows the value.
+ *   sea or wind quiets as you settle; the soundscape always follows the value at [RESPONSE_STEADY].
  */
 data class SoundscapeSettings(
   val noiseLevel: Float = 1f,
@@ -72,7 +72,6 @@ data class SoundscapeSettings(
   val droneLevel: Float = 1f,
   val chimeLevel: Float = 1f,
   val droneRoot: DroneRoot = DroneRoot.A2,
-  val responseSec: Float = RESPONSE_STEADY,
   val bedSettledDropDb: Float = 22f,
   val bedCurve: Float = 1.3f,
 ) {
@@ -84,12 +83,9 @@ data class SoundscapeSettings(
     val BED_DROP_RANGE = 0f..40f
     /** Curve exponents: below 1 the sea quiets late (only when clearly settled), above 1 early. */
     val CURVE_RANGE = 0.6f..3f
-    val RESPONSE_RANGE = 1f..10f
 
-    /** Named choices the Settings screen offers for [responseSec]. */
-    const val RESPONSE_QUICK = 1.5f
+    /** The one response speed the soundscape follows the value with (the setting was removed 8 December 2026). */
     const val RESPONSE_STEADY = 3f
-    const val RESPONSE_SLOW = 6f
 
     /** Noise colours offered for the bed; blue is too hissy for a long sit. */
     val BED_COLORS = listOf(NoiseColor.BROWN, NoiseColor.PINK, NoiseColor.WHITE)
@@ -161,7 +157,7 @@ internal class SoundscapeSynth(
    */
   fun render(out: FloatArray, frames: Int, feedback: Float, levelDb: Float, tuning: SoundscapeSettings = SoundscapeSettings()) {
     val blockSec = frames * dt
-    calm += (feedback.coerceIn(0f, 1f) - calm) * (1f - exp(-blockSec / tuning.responseSec.coerceAtLeast(0.1f)))
+    calm += (feedback.coerceIn(0f, 1f) - calm) * (1f - exp(-blockSec / SoundscapeSettings.RESPONSE_STEADY))
     level += (dbToAmp(levelDb) - level) * (1f - exp(-blockSec / 0.2f))
     root = tuning.droneRoot.hz
 
