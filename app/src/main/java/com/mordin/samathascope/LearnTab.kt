@@ -253,7 +253,8 @@ internal fun AnnotatedString.Builder.appendLinked(raw: String, linkStyle: SpanSt
     val start = length
     append(mark.groupValues[1])
     // A no-break space, so the mark never wraps away from its link's last word.
-    appendInlineContent(LINK_MARK_ID, " ")
+    append(" ")
+    appendInlineContent(LINK_MARK_ID, " ")
     addStyle(linkStyle, start, length)
     addStringAnnotation("url", mark.groupValues[2], start, length)
     addLink(LinkAnnotation.Url(mark.groupValues[2]), start, length)

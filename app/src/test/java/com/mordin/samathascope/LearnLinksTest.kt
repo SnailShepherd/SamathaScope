@@ -23,23 +23,23 @@ class LearnLinksTest {
   fun aMark_rendersItsTextPlusTheMarkAndCarriesTheUrl() {
     val text = linked("See [Delta](https://en.wikipedia.org/wiki/Delta_wave), 0.5–4 Hz.")
     // The link's text, then the inline mark's placeholder space.
-    assertThat(text.text).isEqualTo("See Delta , 0.5–4 Hz.")
+    assertThat(text.text).isEqualTo("See Delta  , 0.5–4 Hz.")
     // The url annotation spans the text and the mark, so a tap on either opens it.
-    val marks = text.getStringAnnotations("url", 4, 10)
+    val marks = text.getStringAnnotations("url", 4, 11)
     assertThat(marks).hasSize(1)
     assertThat(marks.first().item).isEqualTo("https://en.wikipedia.org/wiki/Delta_wave")
     assertThat(marks.first().start).isEqualTo(4)
-    assertThat(marks.first().end).isEqualTo(10)
+    assertThat(marks.first().end).isEqualTo(11)
     // The link text and mark are styled as a link.
-    assertThat(text.spanStyles.first { it.start == 4 && it.end == 10 }.item).isEqualTo(linkStyle)
+    assertThat(text.spanStyles.first { it.start == 4 && it.end == 11 }.item).isEqualTo(linkStyle)
   }
 
   @Test
   fun severalMarks_eachKeepTheirOwnUrl() {
     val text = linked("[Samatha](https://a) and [Kasina](https://b)")
-    assertThat(text.text).isEqualTo("Samatha  and Kasina ")
-    assertThat(text.getStringAnnotations("url", 0, 8).first().item).isEqualTo("https://a")
-    assertThat(text.getStringAnnotations("url", 13, 20).first().item).isEqualTo("https://b")
+    assertThat(text.text).isEqualTo("Samatha   and Kasina  ")
+    assertThat(text.getStringAnnotations("url", 0, 9).first().item).isEqualTo("https://a")
+    assertThat(text.getStringAnnotations("url", 14, 22).first().item).isEqualTo("https://b")
   }
 
   @Test
