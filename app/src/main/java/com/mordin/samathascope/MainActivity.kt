@@ -35,8 +35,9 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setContent {
-      // Only the theme setting: the root shouldn't recompose on every UI-state update.
+      // Only the theme and font settings: the root shouldn't recompose on every UI-state update.
       val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+      val fontChoice by vm.fontChoice.collectAsStateWithLifecycle()
       val darkTheme = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -53,7 +54,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         onDispose {}
       }
-      SamathaScopeTheme(darkTheme = darkTheme) {
+      SamathaScopeTheme(darkTheme = darkTheme, fontChoice = fontChoice) {
         App(vm)
       }
     }

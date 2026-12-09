@@ -303,7 +303,7 @@ class SoundscapeTuningTest {
     for (texture in NoiseTexture.entries) for (color in SoundscapeSettings.BED_COLORS) {
       val tuning = SoundscapeSettings(
         noiseLevel = 1.5f, noiseColor = color, texture = texture, dropsLevel = 1.5f,
-        droneLevel = 1.5f, responseSec = 1f,
+        droneLevel = 1.5f, 
       )
       repeat(rate * 30 / 480) {
         synth.render(block, 480, feedback = if (it < 1500) 0f else 1f, levelDb = 0f, tuning = tuning)

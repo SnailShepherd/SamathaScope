@@ -14,12 +14,17 @@ class UserSettingsStoreTest {
       notch50Enabled = true,
       recordingEnabled = true,
       feedbackMetric = PlotType.ALERTNESS,
+      sensitivity = SensitivityLevel.T80,
       visibleMetrics = linkedSetOf(PlotType.CONTROL, PlotType.MEDITATION_PROXY),
       themeMode = ThemeMode.DARK,
+      fontChoice = FontChoice.SYSTEM,
       developerOptionsEnabled = true,
       practiceScene = PracticeSceneKind.TOWER,
-      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, droneRoot = DroneRoot.D3, responseSec = 6f, chimeLevel = 0.25f, bedSettledDropDb = 30f, bedCurve = 2f),
+      soundscape = SoundscapeSettings(noiseLevel = 0.5f, noiseColor = NoiseColor.PINK, texture = NoiseTexture.WIND, dropsLevel = 0f, droneLevel = 1.25f, droneRoot = DroneRoot.D3, chimeLevel = 0.25f, bedSettledDropDb = 30f, bedCurve = 2f),
       autoEyesMode = false,
+      artefactCaptureAfterBaseline = true,
+      debugRawLoopOn = true,
+      practiceFadeHintSeen = true,
     )
 
     UserSettingsStore(memory).save(settings)
@@ -42,6 +47,8 @@ class UserSettingsStoreTest {
       putInt(UserSettingsStore.KEY_G_MAX_DB, 20) // Above the range.
       putFloat(UserSettingsStore.KEY_SC_BED_CURVE, 9f)
       putString(UserSettingsStore.KEY_THEME, "sepia")
+      putString(UserSettingsStore.KEY_FONT_CHOICE, "comic-sans")
+      putString(UserSettingsStore.KEY_SENSITIVITY, "120")
     }
 
     val loaded = UserSettingsStore(memory).load()
@@ -52,6 +59,8 @@ class UserSettingsStoreTest {
     assertThat(loaded.gMaxDb).isEqualTo(0)
     assertThat(loaded.soundscape.bedCurve).isEqualTo(3.0f)
     assertThat(loaded.themeMode).isEqualTo(ThemeMode.SYSTEM)
+    assertThat(loaded.fontChoice).isEqualTo(defaults.fontChoice)
+    assertThat(loaded.sensitivity).isEqualTo(defaults.sensitivity)
   }
 
   @Test

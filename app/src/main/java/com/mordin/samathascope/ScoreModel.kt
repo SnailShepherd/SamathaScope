@@ -61,7 +61,7 @@ data class FeatureZScores(
   val zTar: Float,
   val zAbr: Float,
   val zEntropy: Float,
-  /** z(EMG); feeds Frontal Tension. */
+  /** z(EMG); feeds Face tension. */
   val zEmg: Float,
 ) {
   companion object {

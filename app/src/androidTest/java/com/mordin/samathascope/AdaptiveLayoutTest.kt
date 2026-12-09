@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,15 @@ class AdaptiveLayoutTest {
   }
 
   @Test
+  fun phoneUpright_plotWindowsInOneRow() {
+    show(360, 760)
+    // Five plot-window choices share one row on a 360 dp phone at the usual text size.
+    val first = composeRule.onNodeWithTag("dashboard_plot_window_60").getUnclippedBoundsInRoot()
+    val last = composeRule.onNodeWithTag("dashboard_plot_window_0").getUnclippedBoundsInRoot()
+    assertEquals(first.top, last.top)
+  }
+
+  @Test
   fun smallPhone_largeText_keepsTargetsAndTabs() {
     show(320, 640, fontScale = 2f)
     assertTrue(!tabsAreARail())
@@ -70,6 +81,29 @@ class AdaptiveLayoutTest {
     val last = composeRule.onNodeWithTag("dashboard_plot_window_0").getUnclippedBoundsInRoot()
     assertTrue("plot-window choices should wrap", last.top > first.top)
     composeRule.onNodeWithTag("dashboard_plot_window_60").assertHeightIsAtLeast(48.dp)
+  }
+
+  /** The regrouped Sound view (7 December 2026, finding 5) at 2× text on a small phone, and on its side. */
+  private fun assertSoundViewFits(width: Int) {
+    composeRule.onNodeWithTag("tab_settings").performClick()
+    composeRule.onNodeWithTag("settings_view_sound").performClick()
+    composeRule.waitForIdle()
+    val panel = composeRule.onNodeWithTag("settings_sound_panel").getUnclippedBoundsInRoot()
+    assertTrue("the Sound panel runs past the screen: $panel", panel.right <= width.dp)
+    composeRule.onNodeWithTag("settings_sound_preview").performScrollTo().assertHeightIsAtLeast(48.dp)
+    composeRule.onNodeWithTag("settings_bed_curve").performScrollTo().assertHeightIsAtLeast(48.dp)
+  }
+
+  @Test
+  fun smallPhone_largeText_soundViewFits() {
+    show(320, 640, fontScale = 2f)
+    assertSoundViewFits(320)
+  }
+
+  @Test
+  fun phoneOnItsSide_soundViewFits() {
+    show(760, 340)
+    assertSoundViewFits(760)
   }
 
   @Test

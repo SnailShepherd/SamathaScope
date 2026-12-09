@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -51,6 +52,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private val sessionModeStore = createSessionModeStore(ctx)
   private val userSettingsStore = createUserSettingsStore(ctx)
   private val initialSettings = userSettingsStore.load()
+  /**
+   * The Eyes choice a sit starts with, as set outside a sit. A change during a sit lives only in
+   * [UiState.eyesChoice] and is dropped when the sit ends.
+   */
+  private var rememberedEyesChoice = EyesChoice.of(initialSettings.autoEyesMode, sessionModeStore.load())
   private val debugRawLoopStore = createDebugRawLoopStore(ctx)
   /** Loaded off the main thread in init; null until then or if there is none. */
   private var debugRawLoopRecord: DebugRawLoopRecord? = null
@@ -66,12 +72,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       notch50Enabled = initialSettings.notch50Enabled,
       recordingEnabled = initialSettings.recordingEnabled,
       feedbackMetric = initialSettings.feedbackMetric,
+      sensitivity = initialSettings.sensitivity,
       visibleMetrics = initialSettings.visibleMetrics,
       selectedMetricInfo = initialSettings.feedbackMetric,
       themeMode = initialSettings.themeMode,
+      fontChoice = initialSettings.fontChoice,
       developerOptionsEnabled = initialSettings.developerOptionsEnabled,
       practiceScene = initialSettings.practiceScene,
-      autoEyesMode = initialSettings.autoEyesMode,
+      practiceFadeHintSeen = initialSettings.practiceFadeHintSeen,
+      eyesChoice = rememberedEyesChoice,
+      artefactCaptureOn = initialSettings.artefactCaptureAfterBaseline,
       soundscape = initialSettings.soundscape,
     )
   )
@@ -81,6 +91,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   val themeMode: StateFlow<ThemeMode> = _ui
     .map { it.themeMode }
     .stateIn(viewModelScope, SharingStarted.Eagerly, _ui.value.themeMode)
+
+  /** The font choice alone, so the activity root recomposes only when it changes. */
+  val fontChoice: StateFlow<FontChoice> = _ui
+    .map { it.fontChoice }
+    .stateIn(viewModelScope, SharingStarted.Eagerly, _ui.value.fontChoice)
 
   // The raw preview changes ~16 times a second, so it has its own flow: only the raw plot recomposes.
   private val _rawPreview = MutableStateFlow(IntArray(0))
@@ -109,6 +124,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   /** Contamination of the last [RECENT_WINDOWS] scored windows, for the signal level. */
   private val recentContamination = ArrayDeque<Boolean>(RECENT_WINDOWS)
   private var autoEyesJob: Job? = null
+  /** Ends the sit when a pending [requestStop] runs out; null when no stop is pending. */
+  private var stopJob: Job? = null
+  /** Whether the sit was already paused when Stop was pressed, so Undo leaves it that way. */
+  private var pausedBeforeStop = false
+  /** A sit's wait for a dropped headset link, and the loop that retries and decides it. */
+  private val linkHold = LinkHold()
+  private var linkHoldJob: Job? = null
   /** The Settings preview's own sound, separate from the session's. */
   private var previewAudio: FeedbackAudio? = null
 
@@ -121,12 +143,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         notch50Enabled = state.notch50Enabled,
         recordingEnabled = state.recordingEnabled,
         feedbackMetric = state.feedbackMetric,
+        sensitivity = state.sensitivity,
         visibleMetrics = state.visibleMetrics,
         themeMode = state.themeMode,
+        fontChoice = state.fontChoice,
         developerOptionsEnabled = state.developerOptionsEnabled,
         practiceScene = state.practiceScene,
-        autoEyesMode = state.autoEyesMode,
+        autoEyesMode = rememberedEyesChoice == EyesChoice.AUTO,
+        artefactCaptureAfterBaseline = state.artefactCaptureOn,
         soundscape = state.soundscape,
+        debugRawLoopOn = state.debugRawLoopEnabled,
+        practiceFadeHintSeen = state.practiceFadeHintSeen,
       )
     )
   }
@@ -201,6 +228,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     startStreamMonitor()
     startRawPreviewTicker()
     loadStoredDataInBackground()
+    startNotificationBridge()
+  }
+
+  /**
+   * The session notification's two-way line: its buttons arrive here as commands, and each change it
+   * shows (pause, stop pending, a dropped link; not every tick) goes out as a [SessionNotice].
+   */
+  private fun startNotificationBridge() {
+    viewModelScope.launch {
+      SessionControl.commands.collect { command ->
+        when (command) {
+          SessionCommand.PAUSE -> setPaused(true)
+          SessionCommand.RESUME -> setPaused(false)
+          SessionCommand.STOP -> requestStop()
+          SessionCommand.UNDO_STOP -> undoStop()
+        }
+      }
+    }
+    viewModelScope.launch {
+      _ui
+        .map {
+          listOf(
+            it.sessionRunning,
+            it.sessionPaused,
+            it.calibrating,
+            it.artefactCalibrationState.running,
+            it.practiceStartSec != null,
+            it.stopUndoUntilMs != null,
+            it.linkHoldUntilMs,
+          )
+        }
+        .distinctUntilChanged()
+        .collect { SessionControl.publish(synchronized(lock) { sessionNoticeLocked() }) }
+    }
+  }
+
+  private fun sessionNoticeLocked(): SessionNotice {
+    val ui = _ui.value
+    if (!ui.sessionRunning) return SessionNotice()
+    val now = nowMs()
+    val wallNow = System.currentTimeMillis()
+    val pausedFor = if (ui.sessionPaused && pausedAtMs > 0L) now - pausedAtMs else 0L
+    val elapsedMs = (now - sessionStartMs - pausedAccumMs - pausedFor).coerceAtLeast(0L)
+    val capturing = !ui.calibrating && ui.artefactCalibrationState.running
+    // Both lead-in phases count down to their end; a pause republishes on resume, so the end moves on.
+    val phaseRemainingMs = when {
+      ui.calibrating -> calibration.remainingMs()
+      capturing -> {
+        val promptsLeft = (artefactPromptOrder.size - artefactPromptIndex).coerceAtLeast(0)
+        val intoPrompt = if (ui.sessionPaused && pausedAtMs > 0L) pausedAtMs - artefactPromptStartMs else now - artefactPromptStartMs
+        (promptsLeft * ARTEFACT_PROMPT_SECONDS * 1000L - intoPrompt).coerceAtLeast(0L)
+      }
+      else -> null
+    }
+    return SessionNotice(
+      running = true,
+      paused = ui.sessionPaused,
+      calibrating = ui.calibrating,
+      capturing = capturing,
+      stopPending = ui.stopUndoUntilMs != null,
+      practiceElapsedMs = ui.practiceStartSec?.let { (elapsedMs - it * 1000L).coerceAtLeast(0L) },
+      phaseEndsAtWallMs = phaseRemainingMs?.let { wallNow + it },
+      atWallMs = wallNow,
+      linkHoldEndsAtWallMs = ui.linkHoldUntilMs?.let { wallNow + (it - now) },
+    )
   }
 
   /** Disk reads that would otherwise block the main thread while the app starts. */
@@ -216,6 +308,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             recordedSessionAvailable = it.recordedSessionAvailable || hasRecordedSession,
             debugRawLoopAvailable = debugRawLoopRecord != null,
           )
+        }
+        // The loop was the EEG source when the app last ran: play it again, as it was left, unless
+        // the user has reached for the headset in the meantime.
+        val ui = _ui.value
+        if (initialSettings.debugRawLoopOn && ui.developerOptionsEnabled && debugRawLoopRecord != null &&
+          !ui.sessionRunning && !ui.connected && !ui.headsetConnecting
+        ) {
+          setDebugRawLoopEnabled(true)
         }
       }
     }
@@ -272,21 +372,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private fun nowMs(): Long = SystemClock.elapsedRealtime()
 
   /**
-   * Before a session: the eyes state to start with (remembered). During a session: switches the eyes
-   * state now, scoring against the matching baseline from then on.
+   * The Eyes control. Outside a sit: the choice the next sit starts with, remembered. During a sit:
+   * that sit's choice only; Open or Closed switches now, scoring against the matching baseline from
+   * then on, and Auto follows the app's visibility again. Ignored while calibrating, which records
+   * both states itself.
    */
-  fun setSessionMode(mode: SessionMode) = synchronized(lock) {
-    if (_ui.value.sessionRunning) {
-      switchSessionMode(mode, automatic = false)
+  fun setEyesChoice(choice: EyesChoice) = synchronized(lock) {
+    val ui = _ui.value
+    if (!ui.sessionRunning) {
+      rememberedEyesChoice = choice
+      choice.fixedMode?.let { mode ->
+        sessionModeStore.save(mode)
+        _ui.update { it.copy(sessionMode = mode) }
+      }
+      _ui.update { it.copy(eyesChoice = choice) }
+      persistUserSettings()
       return@synchronized
     }
-    _ui.update { it.copy(sessionMode = mode) }
-    sessionModeStore.save(mode)
-  }
-
-  fun setAutoEyesMode(value: Boolean) = synchronized(lock) {
-    _ui.update { it.copy(autoEyesMode = value) }
-    persistUserSettings()
+    // On hold while calibrating, and while a stop can be undone: the sit card dims the row then.
+    if (ui.calibrating || ui.stopUndoUntilMs != null) return@synchronized
+    _ui.update { it.copy(eyesChoice = choice) }
+    choice.fixedMode?.let { switchSessionMode(it, automatic = false) }
     scheduleAutoEyesMode()
   }
 
@@ -297,6 +403,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // background app, confines it to the little cores and starves its audio (it breaks up badly,
     // worst while a screen recorder competes). So the preview only plays while the app is visible.
     if (!visible) stopSoundPreview()
+    // Back from Android's Bluetooth settings with no headset listed: pick up a newly paired one
+    // without a Refresh. Only then, so a connect error on screen is not wiped by a glance away.
+    val state = _ui.value
+    if (visible && state.btPermissionGranted && state.bondedDevices.isEmpty() && !state.sessionRunning) {
+      refreshBondedDevices()
+    }
     scheduleAutoEyesMode()
   }
 
@@ -309,7 +421,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     autoEyesJob?.cancel()
     autoEyesJob = null
     val ui = _ui.value
-    if (!ui.autoEyesMode || !ui.sessionRunning || ui.calibrating) return
+    if (ui.eyesChoice != EyesChoice.AUTO || !ui.sessionRunning || ui.calibrating) return
     val target = if (appVisible) SessionMode.EYES_OPEN else SessionMode.EYES_CLOSED
     if (ui.sessionMode == target) return
     autoEyesJob = viewModelScope.launch {
@@ -466,12 +578,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return@synchronized
           }
           connectedAtMs = 0L
-          val message = ctx.getString(
-            if (_ui.value.connected) R.string.bt_error_connection_lost else R.string.bt_error_connect_failed
-          )
+          val wasConnected = _ui.value.connected
           client = null
           cancelDebugRawLoopCaptureLocked()
           resetStreamTracking()
+          // A sit isn't ended by a dropped link: it is held, paused, while the app reconnects, and
+          // ends only if the link stays away for a minute. A reconnect that fails keeps the hold.
+          if (_ui.value.sessionRunning && (wasConnected || linkHold.holding)) {
+            holdSitForLinkLocked()
+            return@synchronized
+          }
+          val message = ctx.getString(if (wasConnected) R.string.bt_error_connection_lost else R.string.bt_error_connect_failed)
           stopSessionLocked()
           _ui.update {
             it.copy(
@@ -519,8 +636,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   /**
-   * [mode] is the eyes state for this session only (Practice uses eyes open); null uses automatic
-   * eyes mode's eyes open, or the remembered state. It is never saved.
+   * [mode] is the eyes state for this session only (Practice uses eyes open); null starts as the
+   * remembered Eyes choice says (Auto starts open, the app being on screen). It is never saved.
    */
   fun startSession(mode: SessionMode? = null) {
     stopSoundPreview()
@@ -531,7 +648,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       eegProcessor.setNotchEnabled(_ui.value.notch50Enabled)
       // Calibrate the eyes state the session will use first, so a skip after that half is enough.
       // The session starts in that state too, so calibration finishes with its baseline.
-      val firstHalf = mode ?: if (_ui.value.autoEyesMode) SessionMode.EYES_OPEN else _ui.value.sessionMode
+      val firstHalf = mode ?: rememberedEyesChoice.startingState(appVisible)
+      // The sit's own choice: the remembered one, unless a fixed state was overridden for this sit
+      // (Practice starting open), so the Eyes control shows the state really in use. Auto stays Auto.
+      val sitEyesChoice = if (rememberedEyesChoice == EyesChoice.AUTO) EyesChoice.AUTO else EyesChoice.of(firstHalf)
       calibration.reset(firstHalf)
       val firstPhase = calibrationPhaseOf(firstHalf)
       scorer.reset()
@@ -583,7 +703,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(
           sessionRunning = true,
           sessionPaused = false,
+          stopUndoUntilMs = null,
           sessionMode = firstHalf,
+          eyesChoice = sitEyesChoice,
           calibrating = true,
           calibrationPhase = firstPhase,
           calibrationInstruction = calibrationInstructionFor(firstPhase, calibration.calibrationSeconds),
@@ -592,6 +714,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
           baselineProvisional = false,
           baselineDrowsy = false,
           sessionElapsedSec = 0,
+          practiceStartSec = null,
           meditationProxy = 0f,
           settledness = 0f,
           control = 0f,
@@ -676,7 +799,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
+  /** Ends the sit now, with no chance to undo: for code paths and tests. The Stop button uses [requestStop]. */
   fun stopSession() = synchronized(lock) { stopSessionLocked() }
+
+  /**
+   * The Stop button: the sit pauses at once (the sound fades, the scene stills) and ends after
+   * [STOP_UNDO_MS] unless [undoStop] comes first, so a stray tap cannot end a long sit.
+   */
+  fun requestStop() = synchronized(lock) {
+    val ui = _ui.value
+    if (!ui.sessionRunning || ui.stopUndoUntilMs != null) return@synchronized
+    pausedBeforeStop = ui.sessionPaused
+    if (!ui.sessionPaused) pauseLocked()
+    _ui.update { it.copy(stopUndoUntilMs = nowMs() + STOP_UNDO_MS) }
+    stopJob = viewModelScope.launch {
+      delay(STOP_UNDO_MS)
+      synchronized(lock) {
+        stopJob = null
+        if (_ui.value.stopUndoUntilMs != null) stopSessionLocked()
+      }
+    }
+  }
+
+  /** Takes back a pending [requestStop]: the sit carries on, paused only if it was paused before. */
+  fun undoStop() = synchronized(lock) {
+    if (_ui.value.stopUndoUntilMs == null) return@synchronized
+    stopJob?.cancel()
+    stopJob = null
+    _ui.update { it.copy(stopUndoUntilMs = null) }
+    if (!pausedBeforeStop && _ui.value.sessionRunning) resumeLocked()
+  }
 
   /** Closes the drowsy-baseline note shown after a calibration that measured slow alpha. */
   fun dismissBaselineDrowsyNotice() = synchronized(lock) {
@@ -701,15 +853,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   private fun stopSessionLocked() {
     // The closing card, for a sit long enough to have one.
     val ran = _ui.value.sessionRunning
-    val elapsed = _ui.value.sessionElapsedSec
-    // Only for a sit that got past calibration to at least one scored window.
-    val summary = if (ran && elapsed >= SUMMARY_MIN_SECONDS && _ui.value.hasScore) {
-      SessionSummary(durationSec = elapsed, settledSec = sessionStats.secondsSettled, returns = sessionStats.returns)
+    // Practice time: from the first scored window, so the baseline and the artefact capture don't
+    // count as practice. Pauses are already left out. The same count the sit card's clock shows.
+    val practiced = _ui.value.practiceElapsedSec ?: 0
+    // Only for a sit with enough practice after calibration to say something about.
+    val summary = if (ran && practiced >= SUMMARY_MIN_SECONDS && _ui.value.hasScore) {
+      SessionSummary(
+        durationSec = practiced,
+        settledSec = sessionStats.secondsSettled,
+        returns = sessionStats.returns,
+        avgMeditationProxy = _ui.value.avgMeditationProxy,
+      )
     } else {
       null
     }
     sessionJob?.cancel()
     sessionJob = null
+    stopJob?.cancel()
+    stopJob = null
+    linkHoldJob?.cancel()
+    linkHoldJob = null
+    linkHold.clear()
     if (_ui.value.sessionRunning) SessionKeepAliveService.stop(ctx)
 
     BellSoundPlayer.stopTask()
@@ -735,9 +899,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       it.copy(
         sessionRunning = false,
         sessionPaused = false,
+        stopUndoUntilMs = null,
+        linkHoldUntilMs = null,
         pausedByAudioFocus = false,
-        // Switches during the session don't change the remembered starting state.
+        // Switches during the session don't change the remembered starting state or choice.
         sessionMode = sessionModeStore.load(),
+        eyesChoice = rememberedEyesChoice,
         recordingActive = false,
         calibrating = false,
         calibrationPhase = null,
@@ -747,6 +914,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         baselineProvisional = false,
         baselineDrowsy = false,
         sessionElapsedSec = 0,
+        practiceStartSec = null,
         hasScore = false,
         sessionSummary = summary ?: it.sessionSummary,
         audioRunning = false,
@@ -756,8 +924,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun togglePause() = synchronized(lock) {
-    if (!_ui.value.sessionRunning) return@synchronized
+    // While a stop is pending, Undo is the only way back.
+    if (!_ui.value.sessionRunning || _ui.value.stopUndoUntilMs != null) return@synchronized
+    // Nothing to resume into while the headset is away: the sit resumes by itself when it returns.
+    if (linkHold.holding && _ui.value.sessionPaused) return@synchronized
     if (_ui.value.sessionPaused) resumeLocked() else pauseLocked()
+  }
+
+  /**
+   * Pause or Resume as a state, not a toggle: for the notification, whose button may be a moment
+   * behind the app's own.
+   */
+  private fun setPaused(paused: Boolean) = synchronized(lock) {
+    if (!_ui.value.sessionRunning || _ui.value.stopUndoUntilMs != null) return@synchronized
+    if (paused != _ui.value.sessionPaused) togglePause()
   }
 
   /** Another app took the audio output: pause, as if the user pressed Pause. They resume manually. */
@@ -765,6 +945,83 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     if (!_ui.value.sessionRunning || _ui.value.sessionPaused) return@synchronized
     pauseLocked()
     _ui.update { it.copy(pausedByAudioFocus = true) }
+  }
+
+  /**
+   * The link dropped during a sit: pause it (unless it already was), chime so a sitter with closed
+   * eyes knows, and start retrying. A further drop while held only updates the headset state.
+   */
+  private fun holdSitForLinkLocked() {
+    if (!linkHold.holding) {
+      if (linkHold.drop(nowMs(), alreadyPaused = _ui.value.sessionPaused)) pauseLocked()
+      playCalibrationCue()
+      writeRecorderSafely { it.appendMeta(mapOf("link_lost" to "${System.currentTimeMillis()}")) }
+      startLinkHoldWatchLocked()
+    }
+    _ui.update {
+      it.copy(
+        headsetConnecting = false,
+        connected = false,
+        connectionError = null,
+        eegStreamStatus = EegStreamStatus.DISCONNECTED,
+        eegStreamReady = false,
+        streamStallMs = 0,
+        samplesPerSecond = 0f,
+        batteryPercent = null,
+        linkHoldUntilMs = linkHold.endsAtMs,
+      )
+    }
+  }
+
+  /** Retries the saved headset every few seconds until the stream is back or the minute is up. */
+  private fun startLinkHoldWatchLocked() {
+    linkHoldJob?.cancel()
+    linkHoldJob = viewModelScope.launch {
+      var lastAttemptMs = 0L
+      while (true) {
+        delay(LINK_HOLD_POLL_MS)
+        val settled = synchronized(lock) {
+          val ui = _ui.value
+          val now = nowMs()
+          when {
+            !ui.sessionRunning || !linkHold.holding -> true
+            ui.connected && ui.eegStreamReady -> {
+              linkBackLocked()
+              true
+            }
+            linkHold.expired(now) -> {
+              writeRecorderSafely { it.appendMeta(mapOf("link_hold_expired" to "${System.currentTimeMillis()}")) }
+              linkHoldJob = null
+              stopSessionLocked()
+              _ui.update { it.copy(connectionError = ctx.getString(R.string.bt_error_connection_lost_sit_ended)) }
+              true
+            }
+            else -> {
+              if (!ui.connected && !ui.headsetConnecting && now - lastAttemptMs >= LINK_RETRY_MS) {
+                lastAttemptMs = now
+                connectAttempt()
+              }
+              false
+            }
+          }
+        }
+        if (settled) break
+      }
+    }
+  }
+
+  /** The stream is back: chime, and carry on the sit if the drop is what paused it. */
+  private fun linkBackLocked() {
+    linkHoldJob = null
+    val back = linkHold.linkBack()
+    writeRecorderSafely { it.appendMeta(mapOf("link_restored" to "${System.currentTimeMillis()}")) }
+    playCalibrationCue()
+    _ui.update { it.copy(linkHoldUntilMs = null) }
+    if (back == LinkHold.Return.RESUME) {
+      // Stop was pressed while waiting: leave the ending to its Undo, which now carries the sit on.
+      if (_ui.value.stopUndoUntilMs != null) pausedBeforeStop = false
+      else if (_ui.value.sessionPaused) resumeLocked()
+    }
   }
 
   private fun pauseLocked() {
@@ -800,7 +1057,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     if (type == PlotType.RAW) return@synchronized
     val next = LinkedHashSet(_ui.value.visibleMetrics)
     if (next.contains(type)) {
-      if (next.size > 1) next.remove(type)
+      // Keep at least one line drawn: a chosen line without a chip doesn't count.
+      if (_ui.value.shownMetrics.size > 1 || type !in _ui.value.shownMetrics) next.remove(type)
     } else {
       next.add(type)
     }
@@ -811,6 +1069,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   fun focusMetricInfo(type: PlotType) {
     _ui.update { it.copy(selectedMetricInfo = type) }
+  }
+
+  /** Opens or folds the Dashboard's other measures; their chosen lines come and go with them. */
+  fun setOtherMetricsOpen(value: Boolean) = synchronized(lock) {
+    _ui.update { it.copy(otherMetricsOpen = value) }
+    refreshMetricPlotSeries()
+  }
+
+  fun setSensitivity(value: SensitivityLevel) = synchronized(lock) {
+    _ui.update { it.copy(sensitivity = value) }
+    persistUserSettings()
   }
 
   fun setFeedbackMetric(value: PlotType) = synchronized(lock) {
@@ -865,10 +1134,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     _ui.update { it.copy(developerOptionsEnabled = value) }
     persistUserSettings()
+    // Developer options add or take away the other measures' fold, and their lines with it.
+    refreshMetricPlotSeries()
   }
 
   fun setThemeMode(value: ThemeMode) {
     _ui.update { it.copy(themeMode = value) }
+    persistUserSettings()
+  }
+
+  fun setFontChoice(value: FontChoice) {
+    _ui.update { it.copy(fontChoice = value) }
     persistUserSettings()
   }
 
@@ -929,6 +1205,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       _ui.update {
         it.copy(
           debugRawLoopEnabled = true,
+          // A failed headset connect no longer applies once the loop is the source; left in place it
+          // kept the Headset card open, warning under a working stream.
+          connectionError = null,
           poorSignal = loopRecord.metadata.poorSignal,
           attention = loopRecord.metadata.attention,
           meditation = loopRecord.metadata.meditation,
@@ -941,6 +1220,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
       }
       startDebugRawReplay(loopRecord.samples)
+      persistUserSettings()
       return@synchronized
     }
 
@@ -960,6 +1240,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         metricPlotOffsetSeconds = 0,
       )
     }
+    persistUserSettings()
     refreshRawPreview()
     refreshMetricPlotSeries()
   }
@@ -975,7 +1256,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   fun panMetricPlotBy(deltaSeconds: Int) = synchronized(lock) {
     // The metric plot can be scrolled during a session too (it then stays on that stretch).
     val windowSeconds = effectiveMetricWindowSeconds()
-    val maxOffset = _ui.value.visibleMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
+    val maxOffset = _ui.value.shownMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
     _ui.update { it.copy(metricPlotOffsetSeconds = (it.metricPlotOffsetSeconds + deltaSeconds).coerceIn(0, maxOffset)) }
     refreshMetricPlotSeries()
   }
@@ -1014,8 +1295,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     refreshMetricPlotSeries()
   }
 
-  fun startArtefactCalibration() = synchronized(lock) {
-    if (!_ui.value.sessionRunning || _ui.value.calibrating) return@synchronized
+  /**
+   * Whether each sit runs the artefact capture straight after its baseline. Chosen before the sit and
+   * remembered; a change during a sit applies when its baseline ends, if it has not yet.
+   */
+  fun setArtefactCaptureOn(on: Boolean) = synchronized(lock) {
+    _ui.update { it.copy(artefactCaptureOn = on) }
+    persistUserSettings()
+  }
+
+  /** The one-time hint over a scene ("Tap to show the controls") has shown; it won't again. */
+  fun markPracticeFadeHintSeen() = synchronized(lock) {
+    if (_ui.value.practiceFadeHintSeen) return@synchronized
+    _ui.update { it.copy(practiceFadeHintSeen = true) }
+    persistUserSettings()
+  }
+
+  /** Starts the guided artefact capture. Called with [lock] held, when the baseline ends. */
+  private fun startArtefactCaptureLocked() {
     calibration.resetArtefactCapture()
     artefactPromptIndex = 0
     artefactPromptStartMs = nowMs()
@@ -1023,14 +1320,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     _ui.update {
       it.copy(
         artefactCalibrationState = ArtefactCalibrationUiState(
-          available = true,
           running = true,
-          completed = false,
-          skipped = false,
           prompt = artefactPromptOrder.first(),
           promptLabel = artefactPromptLabel(artefactPromptOrder.first()),
           remainingSec = ARTEFACT_PROMPT_SECONDS,
-          completedPrompts = 0,
         ),
         selectedMetricInfo = PlotType.ARTEFACT_SCORE,
       )
@@ -1038,32 +1331,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     syncFeedbackAudioState()
   }
 
-  fun dismissArtefactCalibrationOffer() {
-    _ui.update {
-      it.copy(
-        artefactCalibrationState = it.artefactCalibrationState.copy(
-          available = true,
-          dismissed = true,
-        )
-      )
-    }
-  }
-
-  fun skipArtefactCalibration() = synchronized(lock) {
+  /**
+   * Stops a running artefact capture. What it gathered is dropped: the sit keeps the default blink
+   * and muscle thresholds.
+   */
+  fun cancelArtefactCapture() = synchronized(lock) {
+    if (!_ui.value.artefactCalibrationState.running) return@synchronized
     BellSoundPlayer.stopTask()
-    _ui.update {
-      it.copy(
-        artefactCalibrationState = it.artefactCalibrationState.copy(
-          available = false,
-          dismissed = false,
-          skipped = true,
-          running = false,
-          prompt = null,
-          promptLabel = "",
-          remainingSec = 0,
-        )
-      )
-    }
+    calibration.resetArtefactCapture()
+    _ui.update { it.copy(artefactCalibrationState = ArtefactCalibrationUiState()) }
     syncFeedbackAudioState()
   }
 
@@ -1316,14 +1592,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val contaminatedShare = recentContamination.count { it }.toFloat() / recentContamination.size
     _ui.update { it.copy(recentContaminatedShare = contaminatedShare) }
     sessionStats.add(smoothed.meditationProxy, atMs = now, state = smoothed.displayedState)
-    if (!_ui.value.hasScore) _ui.update { it.copy(hasScore = true) }
+    if (!_ui.value.hasScore) {
+      // Practice begins here: the clock everywhere restarts from 0:00.
+      _ui.update { it.copy(hasScore = true, practiceStartSec = it.sessionElapsedSec) }
+    }
     metricHistory.add(smoothed.metricHistorySample(_ui.value.meditation, _ui.value.attention))
     // Scrolled back: keep the view on the same stretch of the session while new points arrive.
     if (_ui.value.metricPlotOffsetSeconds > 0) {
       _ui.update { it.copy(metricPlotOffsetSeconds = it.metricPlotOffsetSeconds + 1) }
     }
 
-    val feedback = smoothed.feedbackValue(_ui.value.feedbackMetric)
+    // One sensitivity curve shapes the value before it drives both the sound and the scenes.
+    val feedback = applySensitivity(smoothed.feedbackValue(_ui.value.feedbackMetric), _ui.value.sensitivity.threshold)
     _neuroInput.value = neuroAdapter.update(
       rawMetric = feedback,
       contaminated = output.quality.isContaminated,
@@ -1405,14 +1685,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         calibrationPhase = CalibrationPhase.BASELINE_COMPLETE,
         calibrationInstruction = calibrationInstructionFor(CalibrationPhase.BASELINE_COMPLETE),
         calibrationRemainingSec = 0,
-        artefactCalibrationState = ArtefactCalibrationUiState(available = true),
+        artefactCalibrationState = ArtefactCalibrationUiState(),
         baselineProvisional = baseline == null,
         baselineDrowsy = baseline != null && baseline.alphaCentroid.median < DROWSY_ALPHA_CENTROID_HZ,
       )
     }
 
-    if (!skipped) playCalibrationCue()
-    syncFeedbackAudioState()
+    if (_ui.value.artefactCaptureOn) {
+      // Chosen before the sit: the capture follows at once, and its first task's chime marks the change.
+      startArtefactCaptureLocked()
+    } else {
+      if (!skipped) playCalibrationCue()
+      syncFeedbackAudioState()
+    }
     // Calibration ran both eyes states itself; from now on the session may follow the app's visibility.
     scheduleAutoEyesMode()
   }
@@ -1428,15 +1713,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update {
           it.copy(
             sessionElapsedSec = elapsedSec,
-            artefactCalibrationState = it.artefactCalibrationState.copy(
-              available = false,
-              dismissed = false,
-              running = false,
+            artefactCalibrationState = ArtefactCalibrationUiState(
               completed = true,
-              prompt = null,
-              promptLabel = "",
-              remainingSec = 0,
               completedPrompts = artefactPromptOrder.size,
+              savedNoticeUntilMs = now + ARTEFACT_SAVED_NOTICE_MS,
             ),
             artefactBlinkNormalizationHz = artefactCalibrationProfile.blinkNormalizationHz,
             artefactEmgNormalizationHfRatio = artefactCalibrationProfile.emgNormalizationHfRatio,
@@ -1456,8 +1736,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       it.copy(
         sessionElapsedSec = elapsedSec,
         artefactCalibrationState = it.artefactCalibrationState.copy(
-          available = true,
-          dismissed = false,
           running = true,
           completed = false,
           prompt = prompt,
@@ -1621,9 +1899,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun refreshMetricPlotSeries() {
     val windowSeconds = effectiveMetricWindowSeconds()
-    val maxOffset = _ui.value.visibleMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
+    val maxOffset = _ui.value.shownMetrics.maxOfOrNull { metricHistory.maxOffsetSeconds(it, windowSeconds) } ?: 0
     val clampedOffset = _ui.value.metricPlotOffsetSeconds.coerceIn(0, maxOffset)
-    val series = _ui.value.visibleMetrics.associateWith { type ->
+    // Only lines with a chip: one chosen under developer options waits until they are back on.
+    val series = _ui.value.shownMetrics.associateWith { type ->
       val values = convertSeriesForDisplay(type, metricHistory.series(type, windowSeconds, clampedOffset))
       PlotMath.downsample(values, MAX_PLOT_POINTS)
     }
@@ -1631,6 +1910,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       it.copy(
         metricPlotSeries = series,
         metricPlotOffsetSeconds = clampedOffset,
+        metricPlotSpanSeconds = windowSeconds,
       )
     }
   }
@@ -1700,17 +1980,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
-  private fun artefactPromptLabel(prompt: ArtefactPrompt): String {
-    return when (prompt) {
-      ArtefactPrompt.LOOK_LEFT_RIGHT -> ctx.getString(R.string.artifact_prompt_look_left_right)
-      ArtefactPrompt.LOOK_UP_DOWN -> ctx.getString(R.string.artifact_prompt_look_up_down)
-      ArtefactPrompt.BLINK -> ctx.getString(R.string.artifact_prompt_blink)
-      ArtefactPrompt.EYE_SQUEEZE -> ctx.getString(R.string.artifact_prompt_eye_squeeze)
-      ArtefactPrompt.JAW_CLENCH -> ctx.getString(R.string.artifact_prompt_jaw_clench)
-      ArtefactPrompt.FROWN -> ctx.getString(R.string.artifact_prompt_frown)
-      ArtefactPrompt.RELAX -> ctx.getString(R.string.artifact_prompt_relax)
-    }
-  }
+  private fun artefactPromptLabel(prompt: ArtefactPrompt): String = ctx.getString(artefactPromptText(prompt))
 
   private fun canPanPlots(): Boolean {
     return !_ui.value.sessionRunning || _ui.value.sessionPaused
@@ -1730,6 +2000,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
       client = null
     }
     SessionKeepAliveService.stop(ctx)
+    SessionControl.publish(SessionNotice())
   }
 
   private companion object {
@@ -1745,7 +2016,12 @@ internal fun calibrationEyesClosedCountdownValue(remainingSeconds: Int): Int? {
 
 /** Plot window choices in seconds; [WHOLE_SESSION_WINDOW] shows everything since the session began. */
 internal const val WHOLE_SESSION_WINDOW = 0
-/** A session shorter than this gets no closing card. */
+/** How long Stop waits for Undo before the sit ends. */
+internal const val STOP_UNDO_MS = 5_000L
+/** While a dropped link is held: how often to look for its return, and how often to try reconnecting. */
+private const val LINK_HOLD_POLL_MS = 500L
+private const val LINK_RETRY_MS = 3_000L
+/** A sit with less practice than this (after calibration and capture) gets no closing card. */
 private const val SUMMARY_MIN_SECONDS = 30
 /**
  * An eyes-open calibration whose alpha centroid median falls below this (Hz) measured a drowsy
@@ -1757,6 +2033,9 @@ internal const val DROWSY_ALPHA_CENTROID_HZ = 9.5f
 internal val METRIC_WINDOW_OPTIONS = listOf(60, 180, 300, 600, WHOLE_SESSION_WINDOW)
 /** Long series are averaged down to this many points for drawing. */
 internal const val MAX_PLOT_POINTS = 1_200
+
+/** How long "Artefact capture saved" stays in view after the capture ends. */
+internal const val ARTEFACT_SAVED_NOTICE_MS = 5_000L
 
 private const val RAW_PREVIEW_REFRESH_MS = 62L
 /** Stream stalls are shown in steps of this size; the jitter below it means nothing. */

@@ -222,7 +222,7 @@ class EegProcessor(
     FloatArray(windowSize) { i -> source[(start + i) % windowSize] }
 
   /**
-   * Line noise and clipping are always measured on the raw signal so quality checks stay
+   * Mains hum and clipping are always measured on the raw signal so quality checks stay
    * notch-independent; everything else uses the notched signal when the notch is enabled.
    */
   private fun computeFeatures(): EegFeatures {

@@ -24,9 +24,12 @@ internal data class LayoutClass(
   val width: WidthClass,
   val shortHeight: Boolean,
   val largeFont: Boolean,
+  val height: Dp = 800.dp,
 ) {
-  /** Side by side rather than stacked: a phone on its side, or a tablet. */
-  val sideBySide: Boolean get() = shortHeight || width == WidthClass.EXPANDED
+  /** Side by side rather than stacked: a phone on its side (wide and short), or a tablet. A short
+   *  but narrow pane (half of a split screen) stays stacked: two columns there are unreadably
+   *  narrow (measured 8 December 2026). */
+  val sideBySide: Boolean get() = width == WidthClass.EXPANDED || (shortHeight && width != WidthClass.COMPACT)
 
   companion object {
     val PHONE = LayoutClass(WidthClass.COMPACT, shortHeight = false, largeFont = false)
@@ -39,6 +42,7 @@ internal data class LayoutClass(
       },
       shortHeight = height < SHORT_HEIGHT,
       largeFont = fontScale >= LARGE_FONT_SCALE,
+      height = height,
     )
   }
 }
@@ -61,8 +65,9 @@ internal val EXPANDED_WIDTH = 840.dp
 internal val SHORT_HEIGHT = 480.dp
 internal const val LARGE_FONT_SCALE = 1.5f
 
-/** A single column of panels (settings, explanations) at most this wide. */
-internal val COLUMN_MAX_WIDTH = 640.dp
+/** A single column of panels (settings, explanations) at most this wide: about 73 characters of
+ *  body text, inside the comfortable 60–75 measure (560 dp at 14 sp, 8 December 2026). */
+internal val COLUMN_MAX_WIDTH = 560.dp
 
 /** Two columns side by side at most this wide together. */
 internal val TWO_COLUMN_MAX_WIDTH = 1_100.dp

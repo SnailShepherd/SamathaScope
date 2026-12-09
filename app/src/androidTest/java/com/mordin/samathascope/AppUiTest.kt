@@ -2,7 +2,9 @@
 
 import android.Manifest
 import android.os.Build
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isOff
@@ -37,64 +39,82 @@ class AppUiTest {
 
   @Test
   fun tabLabels_areVisible() {
-    composeRule.onNodeWithText("Dashboard").assertIsDisplayed()
-    composeRule.onNodeWithText("Practice").assertIsDisplayed()
-    composeRule.onNodeWithText("Settings").assertIsDisplayed()
-    composeRule.onNodeWithText("Learn").assertIsDisplayed()
+    composeRule.onNodeWithTag("tab_dashboard").assertIsDisplayed()
+    composeRule.onNodeWithTag("tab_practice").assertIsDisplayed()
+    composeRule.onNodeWithTag("tab_settings").assertIsDisplayed()
+    composeRule.onNodeWithTag("tab_learn").assertIsDisplayed()
   }
 
   @Test
   fun learnTab_showsCalibrationAndGlossaryContent() {
-    composeRule.onNodeWithText("Learn").performClick()
-    composeRule.onNodeWithText("How metrics work").performClick()
-    composeRule.onNodeWithText("Deep dive: choose a metric").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("tab_learn").performClick()
+    composeRule.onNodeWithTag("learn_page_metrics").performClick()
+    composeRule.onNodeWithText("Choose a metric").performScrollTo().assertIsDisplayed()
     composeRule.onAllNodesWithText("Meditation Proxy (MP)")[0].performScrollTo().assertIsDisplayed()
-    composeRule.onNodeWithText("Foundations").performClick()
+    composeRule.onNodeWithTag("learn_page_signal").performClick()
     composeRule.onNodeWithText("How the calibration works").performScrollTo().assertIsDisplayed()
+  }
+
+  /** The seven other measures wait behind a fold; choosing one keeps it open until Hide. */
+  @Test
+  fun learnTab_otherMeasures_foldAwayUnderTheSix() {
+    composeRule.onNodeWithTag("tab_learn").performClick()
+    composeRule.onNodeWithTag("learn_page_metrics").performClick()
+    composeRule.onNodeWithText("Control").assertDoesNotExist()
+    composeRule.onNodeWithTag("learn_other_measures").performScrollTo().performClick()
+    composeRule.onNodeWithText("Control").performScrollTo().performClick()
+    composeRule.onNodeWithText("The balance of theta and low beta.").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("learn_other_measures").performScrollTo().performClick()
+    composeRule.onNodeWithText("Control").assertDoesNotExist()
+    composeRule.onAllNodesWithText("Meditation Proxy (MP)")[0].performScrollTo().assertIsDisplayed()
+  }
+
+  /** With developer options, the Dashboard's five other measures wait behind a fold under the six. */
+  @Test
+  fun dashboard_otherMeasures_foldAwayUnderTheSix() {
+    switchOnDeveloperOptions()
+    composeRule.onNodeWithTag("tab_dashboard").performClick()
+    composeRule.onNodeWithTag("metric_chip_SINKING_SCORE").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("metric_chip_CONTROL").assertDoesNotExist()
+    composeRule.onNodeWithTag("dashboard_other_measures").performScrollTo().performClick()
+    composeRule.onNodeWithTag("metric_chip_CONTROL").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("metric_chip_ESENSE_ATTENTION").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("dashboard_other_measures").performScrollTo().performClick()
+    composeRule.onNodeWithTag("metric_chip_CONTROL").assertDoesNotExist()
+  }
+
+  /** Learn keeps its page across a visit to another tab. */
+  @Test
+  fun learnTab_keepsItsPage() {
+    composeRule.onNodeWithTag("tab_learn").performClick()
+    composeRule.onNodeWithTag("learn_page_texts").performClick()
+    composeRule.onNodeWithTag("tab_dashboard").performClick()
+    composeRule.onNodeWithTag("tab_learn").performClick()
+    composeRule.onNodeWithText("From the early texts").performScrollTo().assertIsDisplayed()
   }
 
   @Test
   fun dashboard_showsRawEegAndMetricExplorer() {
-    composeRule.onNodeWithText("Dashboard").performClick()
+    composeRule.onNodeWithTag("tab_dashboard").performClick()
     composeRule.onNodeWithText("Metric explorer").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("dashboard_signal_details").performScrollTo().assertIsDisplayed()
   }
 
   @Test
   fun settingsTab_showsAudioControls() {
-    composeRule.onNodeWithText("Settings").performClick()
-    composeRule.onNodeWithText("Audio").assertIsDisplayed()
-    composeRule.onNodeWithText("Enable audio feedback").assertIsDisplayed()
+    composeRule.onNodeWithTag("tab_settings").performClick()
+    // Sound has its own view on a phone; a tablet shows both columns and no switch.
+    composeRule.onAllNodes(hasTestTag("settings_view_sound")).fetchSemanticsNodes().takeIf { it.isNotEmpty() }?.let {
+      composeRule.onNodeWithTag("settings_view_sound").performClick()
+    }
+    // The first panel is titled "Sound", like the view switch, so it is found by its tag.
+    composeRule.onNodeWithTag("settings_sound_panel").assertIsDisplayed()
+    composeRule.onNodeWithText("Sound during sits").assertIsDisplayed()
   }
 
   @Test
   fun debugLoop_skipCalibrationKeepsSessionRunning() {
-    // Debug replay is hidden until developer options are on. Settings persist across installs, so
-    // they may already be on: only switch them on, never toggle.
-    composeRule.onNodeWithText("Settings").performClick()
-    val developerOptionsOff = composeRule
-      .onAllNodes(hasTestTag("settings_developer_options_toggle") and isOff())
-      .fetchSemanticsNodes().isNotEmpty()
-    if (developerOptionsOff) {
-      composeRule.onNodeWithTag("settings_developer_options_toggle").performScrollTo().performClick()
-    }
-
-    composeRule.onNodeWithText("Dashboard").performClick()
-    composeRule.waitForIdle()
-    composeRule.waitUntil(timeoutMillis = 5000) {
-      composeRule.onAllNodesWithTag("dashboard_debug_raw_replay_toggle")
-        .fetchSemanticsNodes().isNotEmpty()
-    }
-    composeRule.onNodeWithTag("dashboard_debug_raw_replay_toggle").performScrollTo().performClick()
-
-    // Start unlocks after a full 2 s rate window at ~512 samples/s.
-    composeRule.waitUntil(timeoutMillis = 8000) {
-      composeRule.onAllNodes(hasTestTag("dashboard_start_session") and isEnabled())
-        .fetchSemanticsNodes().isNotEmpty()
-    }
-
-    composeRule.onNodeWithTag("dashboard_start_session").performScrollTo().performClick()
-    composeRule.waitForIdle()
+    startDebugLoopSit()
 
     // Skip early, before the baseline has enough windows; the session must keep running.
     Thread.sleep(2000)
@@ -109,5 +129,64 @@ class AppUiTest {
     // Still running: Stop is offered.
     composeRule.onNodeWithTag("dashboard_stop_session").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("dashboard_stop_session").performClick()
+  }
+
+  @Test
+  fun pause_showsTheLargeHeadline() {
+    startDebugLoopSit()
+
+    composeRule.onNodeWithTag("dashboard_pause_session").performScrollTo().performClick()
+    composeRule.waitForIdle()
+    // "Paused" wins over the calibration countdown.
+    composeRule.onNodeWithTag("dashboard_paused_headline").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("dashboard_paused_headline").assertTextEquals("Paused")
+
+    composeRule.onNodeWithTag("dashboard_pause_session").performClick()
+    composeRule.waitForIdle()
+    composeRule.onAllNodesWithTag("dashboard_paused_headline").assertCountEquals(0)
+    composeRule.onNodeWithTag("dashboard_stop_session").performScrollTo().performClick()
+  }
+
+  /**
+   * Settings persist across installs, so developer options may already be on: only switch them on,
+   * never toggle.
+   */
+  private fun switchOnDeveloperOptions() {
+    composeRule.onNodeWithTag("tab_settings").performClick()
+    val developerOptionsOff = composeRule
+      .onAllNodes(hasTestTag("settings_developer_options_toggle") and isOff())
+      .fetchSemanticsNodes().isNotEmpty()
+    if (developerOptionsOff) {
+      composeRule.onNodeWithTag("settings_developer_options_toggle").performScrollTo().performClick()
+    }
+  }
+
+  /** Starts a sit on the saved debug loop from the Dashboard, switching on only what is off. */
+  private fun startDebugLoopSit() {
+    // Debug replay is hidden until developer options are on.
+    switchOnDeveloperOptions()
+
+    composeRule.onNodeWithTag("tab_dashboard").performClick()
+    composeRule.waitForIdle()
+    composeRule.waitUntil(timeoutMillis = 5000) {
+      composeRule.onAllNodesWithTag("dashboard_debug_raw_replay_toggle")
+        .fetchSemanticsNodes().isNotEmpty()
+    }
+    // The loop is remembered, and may already be playing.
+    val loopOff = composeRule
+      .onAllNodes(hasTestTag("dashboard_debug_raw_replay_toggle") and isOff())
+      .fetchSemanticsNodes().isNotEmpty()
+    if (loopOff) {
+      composeRule.onNodeWithTag("dashboard_debug_raw_replay_toggle").performScrollTo().performClick()
+    }
+
+    // Start unlocks after a full 2 s rate window at ~512 samples/s.
+    composeRule.waitUntil(timeoutMillis = 8000) {
+      composeRule.onAllNodes(hasTestTag("dashboard_start_session") and isEnabled())
+        .fetchSemanticsNodes().isNotEmpty()
+    }
+
+    composeRule.onNodeWithTag("dashboard_start_session").performScrollTo().performClick()
+    composeRule.waitForIdle()
   }
 }

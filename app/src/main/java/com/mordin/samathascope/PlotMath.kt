@@ -53,22 +53,39 @@ object PlotMath {
     return values.subList(startInclusive, endExclusive)
   }
 
+  /**
+   * Places [values] across [width]. With [slots] (the points a full window holds) larger than the
+   * values, the axis stays pinned to the window: the points keep their spacing and end at the right
+   * edge, and the space to their left is time not yet recorded. By default they fill the width.
+   */
   fun toPlotPoints(
     values: List<Float>,
     yMin: Float,
     yMax: Float,
     width: Float,
     height: Float,
+    slots: Int = values.size,
   ): List<PlotPoint> {
     if (values.size < 2) return emptyList()
     val safeMax = if (yMax <= yMin) yMin + 1f else yMax
-    val step = width / (values.size - 1).toFloat()
+    val span = maxOf(slots, values.size)
+    val step = width / (span - 1).toFloat()
+    val first = span - values.size
     return values.mapIndexed { index, value ->
       val clamped = value.coerceIn(yMin, safeMax)
-      val x = index * step
+      val x = (first + index) * step
       val y = height - ((clamped - yMin) / (safeMax - yMin)) * height
       PlotPoint(x = x, y = y)
     }
+  }
+
+  /** A time on the plot's axis, counted back from now: "−5:00", "−1:15". Zero is now, labelled apart. */
+  fun timeAgoLabel(seconds: Int): String {
+    val s = seconds.coerceAtLeast(0)
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) "−%d:%02d:%02d".format(h, m, sec) else "−%d:%02d".format(m, sec)
   }
 
   /**

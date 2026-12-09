@@ -32,6 +32,30 @@ class PlotMathTest {
   }
 
   @Test
+  fun toPlotPoints_withSlots_pinsAPartialWindowToTheRightEdge() {
+    // 3 points of a 5-point window: they keep the window's spacing and end at the right edge.
+    val points = PlotMath.toPlotPoints(listOf(10f, 20f, 30f), yMin = 0f, yMax = 100f, width = 8f, height = 1f, slots = 5)
+
+    assertThat(points.map { it.x }).containsExactly(4f, 6f, 8f).inOrder()
+  }
+
+  @Test
+  fun toPlotPoints_withSlots_leavesAFullWindowAsItWas() {
+    val values = listOf(1f, 2f, 3f, 4f, 5f)
+    val pinned = PlotMath.toPlotPoints(values, yMin = 0f, yMax = 10f, width = 8f, height = 1f, slots = 5)
+    val filled = PlotMath.toPlotPoints(values, yMin = 0f, yMax = 10f, width = 8f, height = 1f)
+
+    assertThat(pinned).isEqualTo(filled)
+  }
+
+  @Test
+  fun timeAgoLabel_countsBackInMinutesAndSeconds() {
+    assertThat(PlotMath.timeAgoLabel(300)).isEqualTo("−5:00")
+    assertThat(PlotMath.timeAgoLabel(75)).isEqualTo("−1:15")
+    assertThat(PlotMath.timeAgoLabel(3_725)).isEqualTo("−1:02:05")
+  }
+
+  @Test
   fun calibratedRawRangeFromSd_staysSymmetricAndBounded() {
     val (min, max) = PlotMath.calibratedRawRangeFromSd(sd = 20.0)
 

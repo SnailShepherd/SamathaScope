@@ -1,6 +1,6 @@
 # Frontal-State Feedback Methodology
 
-This document describes the EEG analysis and feedback pipeline in SamathaScope `v0.90`. Every number here matches the code; the source file for each part is named so it can be checked.
+This document describes the EEG analysis and feedback pipeline in SamathaScope `v0.91`. Every number here matches the code; the source file for each part is named so it can be checked.
 
 ## System intent
 
@@ -16,24 +16,30 @@ Design goals:
 ## Abbreviations
 
 - `Dr`: Drift, how far attention has left the object, whatever the cause
-- `W`: Mind Wandering, the part of drift with faster-than-baseline alpha
+- `W`: Mind wandering, the part of drift with faster-than-baseline alpha
 - `Sk`: Sinking, the part of drift with slower-than-baseline alpha
 - `S`: Settledness, awake and resting on the object
 - `MP`: Meditation Proxy
-- `QC`: Quality Confidence
+- `QC`: Quality confidence
 - `zT`, `zA`, `zBl`, `zFa`: robust z-scores of log theta power, log alpha power, log low-beta power and alpha centroid
 - `s`: eyes-state sign, `-1` eyes closed, `+1` eyes open
 - `TBR`, `TAR`, `ABR`: theta/beta, theta/alpha and alpha/beta log ratios (recorded diagnostics)
 - `EMG`: high-frequency muscle contamination proxy
 - `HF`: high-frequency band used for artefact diagnostics (`20-40 Hz`)
 
+The app shows `FrontalTension` and the `emg` artefact component as Face tension, and `lineNoise` as Mains hum. Code, settings and recordings keep the names used here.
+
 ## App workflow
 
-- `Dashboard`: headset connection, session control (eyes mode, feedback source), raw EEG, metric explorer, diagnostics
-- `Settings`: audio, recording and sharing, mains notch, developer options (debug replay), appearance (the plot window sits under the metric plot on the Dashboard)
-- `Learn`: glossary, formulas, caveats
+- `Dashboard`: headset connection, sit control (eyes mode, the artefact-capture switch, pause and stop), raw EEG, metric explorer, diagnostics. The sit card counts down the calibration (`Calibrating · 56 s`) and the artefact capture (all seven tasks' remaining time, `ArtefactCalibrationUiState.totalRemainingSec`), then shows `Practising` over the practice clock, which starts at `0:00` with the first scored window (see the closing card below). In the sit card every line above Pause and Stop sits in a slot as tall as the tallest line it may hold (`ReservedSlot` in `UiComponents.kt`), so a state change, a pause or a note never moves the buttons; the baseline notes sit below them. While a stop can be undone (`UiState.stopUndoUntilMs`), "Sit ending" by Undo is the card's one message: the line over the clock and the reading slot are empty and the clock is dimmed, or during calibration the countdown is dimmed and the instruction slot empty. The plot-window buttons sit in one row from `360 dp` (`ChoiceRow` lays out a single row as a plain `Row`, so Material's `58 dp` button minimum can't force a wrap). Determinate bars draw no end dot (`PlainProgressBar`). The Eyes row is dimmed (`DIMMED_ALPHA`, `0.55`, the same as the dimmed clock) and takes no taps while calibrating and while a stop can be undone; `MainViewModel.setEyesChoice` refuses then too. The reading slot stays blank for `UNCERTAIN`. With the debug loop playing, the Headset card shows only the loop's switch, and folds to "Debug loop".
+- The metric explorer shows six chips (`MetricGlossary.coreMetrics()`): MP, Settledness, Alertness, Mind wandering, Sinking and Face tension. With developer options on, an `Other measures` fold under them holds Control, Drift, Artefact score, eSense Meditation and eSense Attention (`dashboardOthers()`), folded at each start (`UiState.otherMetricsOpen`, not stored). A chosen line whose chip is out of view, folded away or with developer options off, stays in `visibleMetrics` but isn't plotted (`UiState.shownMetrics`, from `dashboardMetrics(developer, othersOpen)`), so it comes back with its chip; new installs show MP, Settledness and Alertness. The chips carry no values, so none changes width during a sit. Signal details carries no score bars, since the chips show the scores; until a sit is scored it shows only the live signal, the headset's own numbers and battery.
+- `Settings`, on a phone in two views (a tablet shows both side by side):
+  - `General`: `Feedback source` with its `Threshold` slider (the curve below), appearance, recording and sharing, mains notch, developer options (the debug loop; the choice to use it is remembered)
+  - `Sound`: one panel per part, `Sound` (on or off, overall volume, calibration chime, preview), `Sea and wind`, `Drops`, `Drone`, then a reset that includes overall volume, with Undo
+- `Practice`: the Guide and the three scenes. Over a running scene the controls fade `5 s` after the last touch or change of scene; the first fade on an install shows "Tap to show the controls" for `4 s` (`practice_fade_hint_seen`). The top pill stays empty until practice begins, except for Paused and Headset lost, and while a stop can be undone neither it nor Reset scene shows. In the light theme the pills over the Tower and Fern take the band's paper (`0.82`) with a hairline in `outline` at `0.5`; the Flame keeps dark pills. The band's prompt reserves the height of the tallest calibration instruction and artefact prompt (`PromptSlot`), so Pause and Stop stay put from prompt to prompt.
+- `Learn`: four pages in reading order (`LearnPage`): `Foundations` (the return, key terms), `Signal` (rhythms, alpha and the eyes, calibration, artefact capture, assumptions, limits), `Metrics` (scoring, settled and sinking, each metric's meaning, what it rises (or falls) with, its formula and limits, then how the scenes respond) and `Texts` (the early texts, the wandering cycle, sources). Metrics follow the Dashboard's order (`MetricGlossary.order`) in two groups (`learnGroups()`): the six, then `Other measures` behind a fold, open while one of them is chosen. The page, the chosen metric and the Settings view are kept in `MainScreen` while the app runs.
 
-The audio feedback source is chosen in the `Session` card from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press).
+The plot window sits under the metric plot on the Dashboard. The feedback source, which drives both the sound and the Practice scenes, is chosen in Settings (General, `Feedback source`) from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press). Tapping the tab already shown scrolls it back to its top (`LocalTabReselect`, `rememberTabLazyListState`).
 
 ## Signal intake (`ThinkGearParser.kt`, `EegStream.kt`)
 
@@ -63,7 +69,7 @@ Each lost sample is replaced by the last value held, so analysis windows keep re
 6. Extract features, normalise them against the calibration baseline, then run the quality gate and the drift model.
 7. Smooth the outputs and drive audio feedback, plots and recording.
 
-**Mains.** The app compares raw power at `50 Hz` and `60 Hz` (each `±0.75 Hz`) and switches the detected mains frequency only when one is more than twice the other. The optional notch is an IIR biquad (`Q = 10`) at that frequency. Both notches run continuously, so toggling needs no warm-up. The notched signal feeds blink detection and both spectral branches. Line noise and clipping are always measured on the raw signal.
+**Mains.** The app compares raw power at `50 Hz` and `60 Hz` (each `±0.75 Hz`) and switches the detected mains frequency only when one is more than twice the other. The optional notch is an IIR biquad (`Q = 10`) at that frequency. Both notches run continuously, so toggling needs no warm-up. The notched signal feeds blink detection and both spectral branches. Line noise (Mains hum in the app) and clipping are always measured on the raw signal.
 
 ## Extracted features
 
@@ -118,9 +124,9 @@ Rules:
 
 **Adaptation during the session.** Once a baseline exists, clean session windows with `S > 0.5` and `Sk < 0.35` go into a rolling 30-minute window. The baseline used is the calibration baseline blended with that window's statistics, at weight `n / (n + 600)`: 50% after 10 minutes of clean signal, at most 75%. Electrode settling is followed, while a sustained good state is not quickly re-centred to neutral, and a slow slide towards sinking is not absorbed into the baseline. Without a calibration baseline, every clean window goes into the rolling window (the scores are neutral until a baseline exists), and the session window alone is used once it holds 20 clean windows.
 
-### 2. Optional artefact calibration
+### 2. Optional artefact capture
 
-After the clean baseline, the app offers a `42 s` artefact capture: `6 s` each of looking left/right, looking up/down, blinking about once a second, squeezing the eyes shut, jaw clench, frown, and relaxing. The calibration chime (the same single tone that marks the clean baseline's switch and end) announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink task sets the person's blink height (the median height of the blinks detected in its windows), which the blink detector then uses (above). The muscle limit is `max(0.45, 0.6 * max(jaw, frown, eye-squeeze peak hfRatio))`; it is both the contamination gate and the top of the EMG component's scale. These windows never enter the clean baseline. Each task's sounds are rendered into one buffer so they keep exact time: the chime at its start, then (an octave lower, through a 900 Hz low-pass) ticks at `1, 2, 3, 4 s` for the look and blink tasks, or a tone held from `1` to `4.5 s` for the squeeze, clench and frown tasks.
+With the remembered `Artefact capture after the baseline` switch on, a `42 s` artefact capture follows the clean baseline straight away, whether the baseline finished or was skipped (`finishCleanCalibration`); `Cancel` stops it and applies nothing. It takes `6 s` each of looking left/right, looking up/down, blinking about once a second, squeezing the eyes shut, jaw clench, frown, and relaxing. The calibration chime (the same single tone that marks the clean baseline's switch and end) announces each task, since the eyes may be busy. Analysis windows are `5 s` long, so a window counts towards a task only when at least `2.5 s` of it lies inside the task, after a `0.5 s` reaction time (`artefactWindowCounts`); without that, windows would mix neighbouring tasks. The blink task sets the person's blink height (the median height of the blinks detected in its windows), which the blink detector then uses (above). The muscle limit is `max(0.45, 0.6 * max(jaw, frown, eye-squeeze peak hfRatio))`; it is both the contamination gate and the top of the EMG component's scale. These windows never enter the clean baseline. Each task's sounds are rendered into one buffer so they keep exact time: the chime at its start, then (an octave lower, through a 900 Hz low-pass) ticks at `1, 2, 3, 4 s` for the look and blink tasks, or a tone held from `1` to `4.5 s` for the squeeze, clench and frown tasks.
 
 ## Stage 1: quality gate (`ScoreModel.kt`)
 
@@ -160,6 +166,8 @@ A window is contaminated if any of these holds:
 
 A contaminated window is labelled `SIGNAL_CONTAMINATED` and the reward path is suppressed. Only windows that pass stricter thresholds (e.g. `signalGapMs < 100`, `blinkFraction < 0.3`, `hfRatio < 0.7 × personalizedEmgUpper`) count as clean for calibration and adaptation. When fewer than `20` clean windows exist (for example after a skipped calibration), the least contaminated of the last `2 min` of usable windows fill in, so a baseline forms within about `20-30 s` of usable signal.
 
+**Signal level** (`SignalStatus.kt`). The signal dot and the Signal details heading share one scale. During a scored sit, over the last `10` windows: contaminated when at least half were contaminated; else poor when `QC < 0.40`; else fair when at least a fifth were contaminated or `QC < 0.70`; else good. Outside a scored sit the headset's own `poorSignal` decides: `51` or more is poor, above `0` fair, `0` good. Poor and contaminated share the dot's colour and quarter fill; only the words differ.
+
 ## Stage 2: drift and its direction (`ScoreModel.kt`)
 
 From one frontal channel the app estimates two things: whether attention has left the object, and, tentatively, where it went. The first rests on theta and alpha power. The second rests only on alpha frequency and is the part most in need of validation.
@@ -178,7 +186,7 @@ Scores:
 
 ```text
 Dr = sigmoid( zT + s*zA - 0.5*zBl )    Drift: attention has left the object, towards thought or towards sleep
-W  = Dr * sigmoid( zFa )                Mind Wandering: the part of drift with faster alpha
+W  = Dr * sigmoid( zFa )                Mind wandering: the part of drift with faster alpha
 Sk = Dr * sigmoid( -zFa )               Sinking: the part of drift with slower alpha
 S  = sigmoid( -s*zA - 0.5*zT )          Settledness: awake and resting on the object
 ```
@@ -224,9 +232,11 @@ The geometric mean means MP is high only when settledness and alertness are high
 
 In band-power terms, with eyes closed MP rises when alpha power and alpha frequency are at or above baseline and theta is at or below it; with eyes open it rises when alpha and theta stay at or below baseline and alpha frequency stays at or above it. Through `Dr`, low beta has a small weight in Alertness and MP, so forehead tension can raise them slightly; QualityConfidence partly offsets this.
 
+The chosen source's value then passes the threshold curve (`applySensitivity` in `WindowScore.kt`): `v^p` with `p = 1 + threshold/25`, the threshold `0-80%` from the Settings slider. `0%` is the identity; at `80%` a reading of `0.5` maps to about `0.05`. It is a power curve, not a cutoff, so a non-zero reading is never silenced and the sound never clicks or goes fully quiet; a reading of `0` still maps to `0`.
+
 ## Smoothing and display (`OutputSmoothing.kt`)
 
-All outputs update once per second. They are smoothed with an exponential moving average, `smoothed = 0.3*new + 0.7*old` (time constant about 3 s). That covers the state probabilities (`Dr`, `W`, `Sk`, `S`), alertness, control, settledness, frontal tension, artefact score, quality confidence and MP.
+All outputs update once per second. They are smoothed with an exponential moving average, `smoothed = 0.3*new + 0.7*old` (time constant about 3 s). That covers the state probabilities (`Dr`, `W`, `Sk`, `S`), alertness, control, settledness, `FrontalTension`, artefact score, quality confidence and MP.
 
 Displayed sinking:
 
@@ -242,7 +252,15 @@ Displayed state:
 
 ## Plots, audio, recording
 
-Closing card (`SessionStats` in `WindowScore.kt`): after a session of at least `30 s`, the Dashboard shows its length, the time in the displayed `SETTLED` state (the interval since the previous scored window, summed over settled windows) and the number of returns: settled windows that follow a `MIND_WANDERING`, `SINKING` or `OFF_OBJECT` window with no settled window between. Lines that would read zero are omitted. Until the running session scores its first window, the Dashboard shows dashes rather than values.
+Closing card (`SessionStats` in `WindowScore.kt`): after a sit with at least `30 s` of practice, the Dashboard shows the practice time, the time in the displayed `SETTLED` state (the interval since the previous scored window, summed over settled windows) and the number of returns: settled windows that follow a `MIND_WANDERING`, `SINKING` or `OFF_OBJECT` window with no settled window between. Lines that would read zero are omitted. The settled time is shown rounded to the nearest `10 s` (`roundedSettledSeconds`), so under `5 s` it is left out; returns read once, about twice, about three times, then about the number (`returnsWords`). The headline is set with `LineBreak.Heading`, so it fits one line at `360 dp` and breaks evenly at larger text. Practice time runs from the first scored window, so the baseline and the artefact capture don't count, and pauses are left out. The sit card's clock, the Practice pill and the notification show the same count (`UiState.practiceElapsedSec`), so they always agree with the closing card; the notification counts down the calibration and the artefact capture before it. It is said in seconds under a minute, then in minutes rounded to the nearest one, and from an hour as hours and minutes. Until the running sit scores its first window, the Dashboard shows dashes rather than values.
+
+Dropped headset link (`LinkHold.kt`): a Bluetooth socket that closes during a sit holds the sit rather than ending it.
+- The sit pauses, unless it already was. The paused time is left out of the clock, and `SessionStats` marks a gap on resume, as for any pause.
+- The calibration chime plays, and the saved headset is retried every `3 s`.
+- When the stream is ready again, the chime plays, and the sit resumes if the drop is what paused it.
+- After `60 s` without a link, the sit ends as a Stop would.
+- The baseline, the smoothing and the recording are kept through the gap. `meta.txt` gets `link_lost`, `link_restored` or `link_hold_expired`, each with the wall-clock time.
+- A stream that stalls while the socket stays open is not treated as a drop.
 
 Plots:
 
@@ -254,16 +272,16 @@ Audio (`FeedbackAudio.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `Soundscap
 
 - the feedback sound is the soundscape, on a streaming engine (`PcmStreamEngine`) that owns mute, fade-in and fade-out; it runs at urgent-audio priority with a `200 ms` buffer
 - the engine is created for the session and muted during calibration, artefact capture and pauses
-- it holds audio focus; if another app takes it (a call, a video), the session pauses
+- it holds audio focus; if another app takes it (a call, a video), the sit pauses
 - stop, disconnect, audio-off and app shutdown fade the noise out over `0.6 s`
 
 - soundscape: the feedback value, eased over `3 s`, sets
-  - noise-bed level `-D * (1 - (1 - v)^c)` dB, with `D` the chosen fade (default `22 dB`) and `c` the curve (default `1.3`; above `1` fades early): brown, pink or white noise (each normalised to about the same loudness) through two cascaded `2.4 kHz` low-passes, then a texture: *Steady* (`900 Hz` low-pass), *Wind* (two band-pass resonances at `200-1100 Hz` and `650-1950 Hz` drifting at random, plus gusts; restlessness speeds them up and deepens the gusts) or *Waves* (swells every `6.5-12.5 s`, slower when settled, with the low-pass opening from `350 Hz` to `1.5 kHz` at each crest). A slow level control (`1.2 s`) holds the bed at a fixed perceived loudness (the geometric mean of the A-weighted and the plain power, i.e. halfway in dB), after a per-colour correction for the expected change (wind resonances weighted by `f^(0.5 - 2*tilt)`, wave openings by `(750 / cutoff)^tilt`), and the texture adds only a `0.84-1` swell: half-second levels stay within about `4 dB`, so waves and wind are heard as movement in colour. Filters are topology-preserving state-variable filters.
+  - noise-bed level `-D * (1 - (1 - v)^c)` dB, with `D` the chosen fade (default `22 dB`) and `c` the curve (default `1.3`; above `1` fades early; Settings shows it as *When it fades*, Early to Late, with the slider mirrored so its left end is the largest `c`): brown, pink or white noise (each normalised to about the same loudness) through two cascaded `2.4 kHz` low-passes, then a texture: *Still* (`900 Hz` low-pass), *Wind* (two band-pass resonances at `200-1100 Hz` and `650-1950 Hz` drifting at random, plus gusts; restlessness speeds them up and deepens the gusts) or *Waves* (swells every `6.5-12.5 s`, slower when settled, with the low-pass opening from `350 Hz` to `1.5 kHz` at each crest). A slow level control (`1.2 s`) holds the bed at a fixed perceived loudness (the geometric mean of the A-weighted and the plain power, i.e. halfway in dB), after a per-colour correction for the expected change (wind resonances weighted by `f^(0.5 - 2*tilt)`, wave openings by `(750 / cutoff)^tilt`), and the texture adds only a `0.84-1` swell: half-second levels stay within about `4 dB`, so waves and wind are heard as movement in colour. Filters are topology-preserving state-variable filters.
   - drops `1.5 + 22 * (1 - v)` per second, each a short noise burst exciting fixed-pitch resonances, with no pitch glide, through a `2.8 kHz` low-pass: *Bamboo* (a struck hollow tube: `420-800 Hz`, Q `30-40`, plus a mode at about `3x`, as in a tube closed at one end, and a short `2.4 kHz` click), *Tent* (`300-900 Hz`, Q `2.5-5`, a dry tap), *Tuned* (`3, 4, 6 or 8` times the drone root, Q `70-110`, with a kalimba-like overtone at `5.4x`); per-kind gains match their loudness
   - drops also soften by half the bed's fade in dB
   - drone: root, fifth and octave, plus the twelfth, double octave and the fifth above it, which open as `smoothstep(0.35, 0.9, v)` eased over `4 s`; detuning `0.012 * (1 - v)` per partial (beating when restless, pure intervals when settled); each partial breathes on its own slow cycle (`0.03-0.11 Hz`)
-  - *Steady*'s low-pass moves from `1.5 kHz` when restless to `450 Hz` when settled
-  - the easing time is `1.5`, `3` or `6 s` (follows quickly, gently or slowly)
+  - *Still*'s low-pass moves from `1.5 kHz` when restless to `450 Hz` when settled
+  - the easing time is fixed at `3 s` (the Response setting was removed in `v0.91`)
   - overall volume is `gMaxDb`; part levels are multipliers set in whole dB (`-40` to `+6`, or off)
 
 ## Practice scenes (`practice/`)
@@ -296,7 +314,7 @@ Recording (`SessionRecorder.kt`, `SessionExport.kt`):
 - `features.csv`: per window, the eyes state (`eyes_mode`), wall-clock timestamps, raw and z-scored features, `signal_gap_ms`, `mains_hz`, artefact components and calibration profile, `zT`, `zA`, `zBl`, `zFa`, the alpha centroid, `Dr`, `W`, `Sk`, `S`, raw and smoothed probabilities, raw and displayed labels, feedback source and value
 - `practice_events.csv`: Practice scene events (`timestamp_ms,scene,event,value`), only when a scene ran
 - `meta.txt`: app version, start time, window length, eyes mode (and an `eyes_mode_switch` line for each switch), notch, feedback source; the baseline (median and MAD per feature, or `none_provisional`) when calibration ends; end time and duration
-- *Share last session* zips the newest session folder for Android's share sheet
+- *Share last sit* zips the newest session folder for Android's share sheet
 
 ## Rationale
 
@@ -312,7 +330,7 @@ Recording (`SessionRecorder.kt`, `SessionExport.kt`):
 
 **Frontal theta.** Theta at frontal sites carries a control signal as well as a drift signal. In an auditory feature-binding task (32-channel EEG, n = 79), theta at Fz and Cz rose 150-500 ms after errors, and the size of the rise correlated with overall accuracy (r = 0.48; n = 56 after excluding outliers); alpha at Pz was higher on correct trials just before an error (Molchanova, 2015). In a related sample (n = 37), lower-alpha power before the stimulus was lower before errors (Lazarev et al., 2014), so the direction of the alpha effect depended on the time window. Frontal-midline theta is also higher during focused meditation than during mind-wandering in experienced meditators (Brandmeyer & Delorme, 2018). `Dr`, and so `W` and `Sk`, read theta only as drift, a known source of error during effortful practice. Fp1 is too far from Fz to separate the two.
 
-**Features kept out of the scores.** Spectral entropy: studies disagree on its direction during mind-wandering (Cnudde et al., 2023; Krile et al., 2025; Lu & Rodriguez-Larios, 2022), and with eyes closed 4-30 Hz entropy mostly reflects how sharply the alpha peak stands out, so it largely duplicates `zA`. Theta/beta ratio: it failed as a diagnostic marker for ADHD (Arns et al., 2013) but varies within a person with mind-wandering during breath counting (van Son et al., 2019); `Control` keeps it as a display. No study reports a forehead spectral signature of deliberate refocusing, so no focus score is computed; a beta-based one at Fp1 would mostly track muscle tension, which `FrontalTension` shows directly.
+**Features kept out of the scores.** Spectral entropy: studies disagree on its direction during mind-wandering (Cnudde et al., 2023; Krile et al., 2025; Lu & Rodriguez-Larios, 2022), and with eyes closed 4-30 Hz entropy mostly reflects how sharply the alpha peak stands out, so it largely duplicates `zA`. Theta/beta ratio: it failed as a diagnostic marker for ADHD (Arns et al., 2013) but varies within a person with mind-wandering during breath counting (van Son et al., 2019); `Control` keeps it as a display. No study reports a forehead spectral signature of deliberate refocusing, so no focus score is computed; a beta-based one at Fp1 would mostly track muscle tension, which `FrontalTension` (Face tension in the app) shows directly.
 
 **Weights.** Without labelled data the weights are round and close to equal. Equal-weight combinations perform almost as well as fitted ones when little data is available to fit them (Dawes, 1979).
 

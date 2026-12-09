@@ -204,6 +204,12 @@ class CalibrationManager(
     return (calibrationSeconds - elapsed).coerceAtLeast(0)
   }
 
+  /** Time left, to the millisecond: for the notification's countdown, which runs on by itself. */
+  fun remainingMs(): Long {
+    if (startedAtMs == UNSET) return calibrationSeconds * 1000L
+    return (calibrationSeconds * 1000L - activeElapsedMs()).coerceAtLeast(0L)
+  }
+
   fun isDone(): Boolean = remainingSeconds() <= 0 && samples.size >= MIN_BASELINE_SAMPLES
 
   /**
