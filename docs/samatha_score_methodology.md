@@ -1,6 +1,6 @@
 # Frontal-State Feedback Methodology
 
-This document describes the EEG analysis and feedback pipeline in SamathaScope `v0.90`. Every number here matches the code; the source file for each part is named so it can be checked.
+This document describes the EEG analysis and feedback pipeline in SamathaScope `v0.91`. Every number here matches the code; the source file for each part is named so it can be checked.
 
 ## System intent
 
@@ -34,12 +34,12 @@ The app shows `FrontalTension` and the `emg` artefact component as Face tension,
 - `Dashboard`: headset connection, sit control (eyes mode, the artefact-capture switch, pause and stop), raw EEG, metric explorer, diagnostics. The sit card counts down the calibration (`Calibrating · 56 s`) and the artefact capture (all seven tasks' remaining time, `ArtefactCalibrationUiState.totalRemainingSec`), then shows `Practising` over the practice clock, which starts at `0:00` with the first scored window (see the closing card below). In the sit card every line above Pause and Stop sits in a slot as tall as the tallest line it may hold (`ReservedSlot` in `UiComponents.kt`), so a state change, a pause or a note never moves the buttons; the baseline notes sit below them. While a stop can be undone (`UiState.stopUndoUntilMs`), "Sit ending" by Undo is the card's one message: the line over the clock and the reading slot are empty and the clock is dimmed, or during calibration the countdown is dimmed and the instruction slot empty. The plot-window buttons sit in one row from `360 dp` (`ChoiceRow` lays out a single row as a plain `Row`, so Material's `58 dp` button minimum can't force a wrap). Determinate bars draw no end dot (`PlainProgressBar`). The Eyes row is dimmed (`DIMMED_ALPHA`, `0.55`, the same as the dimmed clock) and takes no taps while calibrating and while a stop can be undone; `MainViewModel.setEyesChoice` refuses then too. The reading slot stays blank for `UNCERTAIN`. With the debug loop playing, the Headset card shows only the loop's switch, and folds to "Debug loop".
 - The metric explorer shows six chips (`MetricGlossary.coreMetrics()`): MP, Settledness, Alertness, Mind wandering, Sinking and Face tension. With developer options on, an `Other measures` fold under them holds Control, Drift, Artefact score, eSense Meditation and eSense Attention (`dashboardOthers()`), folded at each start (`UiState.otherMetricsOpen`, not stored). A chosen line whose chip is out of view, folded away or with developer options off, stays in `visibleMetrics` but isn't plotted (`UiState.shownMetrics`, from `dashboardMetrics(developer, othersOpen)`), so it comes back with its chip; new installs show MP, Settledness and Alertness. The chips carry no values, so none changes width during a sit. Signal details carries no score bars, since the chips show the scores; until a sit is scored it shows only the live signal, the headset's own numbers and battery.
 - `Settings`, on a phone in two views (a tablet shows both side by side):
-  - `General`: `Feedback source`, appearance, recording and sharing, mains notch, developer options (the debug loop; the choice to use it is remembered)
-  - `Sound`: one panel per part, `Sound` (on or off, overall volume, calibration chime, preview), `Sea and wind`, `Drops`, `Drone` and `Response`, then a reset that includes overall volume, with Undo
+  - `General`: `Feedback source` with its `Threshold` slider (the curve below), appearance, recording and sharing, mains notch, developer options (the debug loop; the choice to use it is remembered)
+  - `Sound`: one panel per part, `Sound` (on or off, overall volume, calibration chime, preview), `Sea and wind`, `Drops`, `Drone`, then a reset that includes overall volume, with Undo
 - `Practice`: the Guide and the three scenes. Over a running scene the controls fade `5 s` after the last touch or change of scene; the first fade on an install shows "Tap to show the controls" for `4 s` (`practice_fade_hint_seen`). The top pill stays empty until practice begins, except for Paused and Headset lost, and while a stop can be undone neither it nor Reset scene shows. In the light theme the pills over the Tower and Fern take the band's paper (`0.82`) with a hairline in `outline` at `0.5`; the Flame keeps dark pills. The band's prompt reserves the height of the tallest calibration instruction and artefact prompt (`PromptSlot`), so Pause and Stop stay put from prompt to prompt.
 - `Learn`: four pages in reading order (`LearnPage`): `Foundations` (the return, key terms), `Signal` (rhythms, alpha and the eyes, calibration, artefact capture, assumptions, limits), `Metrics` (scoring, settled and sinking, each metric's meaning, what it rises (or falls) with, its formula and limits, then how the scenes respond) and `Texts` (the early texts, the wandering cycle, sources). Metrics follow the Dashboard's order (`MetricGlossary.order`) in two groups (`learnGroups()`): the six, then `Other measures` behind a fold, open while one of them is chosen. The page, the chosen metric and the Settings view are kept in `MainScreen` while the app runs.
 
-The plot window sits under the metric plot on the Dashboard. The feedback source, which drives both the sound and the Practice scenes, is chosen in Settings (General, `Feedback source`) from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press). Tapping the tab already shown scrolls it back to its top (`LocalTabReselect`, `rememberTabScrollState`).
+The plot window sits under the metric plot on the Dashboard. The feedback source, which drives both the sound and the Practice scenes, is chosen in Settings (General, `Feedback source`) from `Meditation Proxy`, `Settledness` or `Alertness`. The metric explorer only toggles plot visibility (tap) and opens a metric's explainer (long-press). Tapping the tab already shown scrolls it back to its top (`LocalTabReselect`, `rememberTabLazyListState`).
 
 ## Signal intake (`ThinkGearParser.kt`, `EegStream.kt`)
 
@@ -232,6 +232,8 @@ The geometric mean means MP is high only when settledness and alertness are high
 
 In band-power terms, with eyes closed MP rises when alpha power and alpha frequency are at or above baseline and theta is at or below it; with eyes open it rises when alpha and theta stay at or below baseline and alpha frequency stays at or above it. Through `Dr`, low beta has a small weight in Alertness and MP, so forehead tension can raise them slightly; QualityConfidence partly offsets this.
 
+The chosen source's value then passes the threshold curve (`applySensitivity` in `WindowScore.kt`): `v^p` with `p = 1 + threshold/25`, the threshold `0-80%` from the Settings slider. `0%` is the identity; at `80%` a reading of `0.5` maps to about `0.05`. It is a power curve, not a cutoff, so a non-zero reading is never silenced and the sound never clicks or goes fully quiet; a reading of `0` still maps to `0`.
+
 ## Smoothing and display (`OutputSmoothing.kt`)
 
 All outputs update once per second. They are smoothed with an exponential moving average, `smoothed = 0.3*new + 0.7*old` (time constant about 3 s). That covers the state probabilities (`Dr`, `W`, `Sk`, `S`), alertness, control, settledness, `FrontalTension`, artefact score, quality confidence and MP.
@@ -279,7 +281,7 @@ Audio (`FeedbackAudio.kt`, `FeedbackSynth.kt`, `NoiseAudioEngine.kt`, `Soundscap
   - drops also soften by half the bed's fade in dB
   - drone: root, fifth and octave, plus the twelfth, double octave and the fifth above it, which open as `smoothstep(0.35, 0.9, v)` eased over `4 s`; detuning `0.012 * (1 - v)` per partial (beating when restless, pure intervals when settled); each partial breathes on its own slow cycle (`0.03-0.11 Hz`)
   - *Still*'s low-pass moves from `1.5 kHz` when restless to `450 Hz` when settled
-  - the easing time is `1.5`, `3` or `6 s` (*Response*: Quickly, Steadily or Slowly; Steadily is the default)
+  - the easing time is fixed at `3 s` (the Response setting was removed in `v0.91`)
   - overall volume is `gMaxDb`; part levels are multipliers set in whole dB (`-40` to `+6`, or off)
 
 ## Practice scenes (`practice/`)

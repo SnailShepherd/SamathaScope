@@ -43,14 +43,14 @@ One fully synthesised, never-repeating soundscape, for eyes open or closed. Any 
 - **Drops:** many and clearer when restless, a few soft ones when settled — bamboo knocks, tent ticks or soft tuned notes.
 - **Drone:** a low chord that beats when restless and resolves to a pure fifth as you settle; its key is selectable.
 
-Settings → Sound has one panel per part, each with one ⓘ: **Sound**, **Sea and wind**, **Drops**, **Drone** and **Response**. **Preview** plays it outside a sit with a Restless/Settled slider. If another app takes the audio the sit pauses; stopping a sit fades the sound out instead of cutting it.
+Settings → Sound has one panel per part, each with one ⓘ: **Sound**, **Sea and wind**, **Drops** and **Drone**. **Preview** plays it outside a sit with a Restless/Settled slider. If another app takes the audio the sit pauses; stopping a sit fades the sound out instead of cutting it.
 
 ## Settings
 
 All settings are saved and restored on the next launch. On a phone they come in two views, switched at the top; a tablet shows both side by side.
 
-- **General:** **Feedback source** (which drives the sound and the scenes), **Appearance** (theme), **Data and filters** (**Record each sit on this phone**, **Share last sit**, and the **Mains hum filter** — 50 or 60 Hz is detected from the signal), and **Developer** (off by default: the **debug loop** captures 60 seconds of raw EEG once and loops it as the signal source, to test the whole app without wearing the headset; a sample loop ships with the app, and the choice to use it is remembered across restarts; developer options also add five lines to the metric explorer).
-- **Sound:** **Sound** (Sound during sits, Overall volume, Calibration chime level and **Preview**), **Sea and wind** (level, movement, noise colour, how far it quiets as you settle and **When it fades**, from Early to Late), **Drops** (level and kind), **Drone** (level and key), **Response** (Quickly, Steadily or Slowly), and **Reset all sound settings**, which includes Overall volume and has an Undo.
+- **General:** **Feedback source** (which drives the sound and the scenes) with a **Threshold** slider (0–80%, how quietly the sound and scenes answer small changes), **Appearance** (theme), **Data and filters** (**Record each sit on this phone**, **Share last sit**, and the **Mains hum filter** — 50 or 60 Hz is detected from the signal), and **Developer** (off by default: the **debug loop** captures 60 seconds of raw EEG once and loops it as the signal source, to test the whole app without wearing the headset; a sample loop ships with the app, and the choice to use it is remembered across restarts; developer options also add five lines to the metric explorer).
+- **Sound:** **Sound** (Sound during sits, Overall volume, Calibration chime level and **Preview**), **Sea and wind** (level, movement, noise colour, how far it quiets as you settle and **When it fades**, from Early to Late), **Drops** (level and kind), **Drone** (level and key), and **Reset all sound settings**, which includes Overall volume and has an Undo.
 
 ## Learn
 
